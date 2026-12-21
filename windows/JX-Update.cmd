@@ -45,7 +45,8 @@ set "exitcode=0"
 goto finish
 :install_error
 set "result=ADB_INSTALL_ERROR_%code% - See the ADB output above."
-for /f "tokens=2 delims=[:]" %%G in ('findstr /i /c:"Failure [" "%out%"') do set "result=%%G"
+powershell.exe -NoProfile -Command "if ((Get-Content -Raw -LiteralPath $env:out) -match '(INSTALL_[A-Z0-9_]+)') { Set-Content -LiteralPath $env:out -Value $Matches[1] -Encoding Ascii; exit 0 }; exit 1"
+if not errorlevel 1 set /p "result="<"%out%"
 :failed
 set "exitcode=1"
 set "result=CHECK - %result%"

@@ -27,7 +27,7 @@ jobs:
               }
               if (command.StartsWith("-d install")) {
                 if (mode == "denied") {
-                  Console.Error.WriteLine("Failure [INSTALL_FAILED_USER_RESTRICTED: cancelled]"); return 1;
+                  Console.Error.WriteLine("adb: failed to install app.apk: Failure [INSTALL_FAILED_USER_RESTRICTED: cancelled]"); return 1;
                 }
                 Console.WriteLine("Success");
               }
