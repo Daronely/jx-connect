@@ -13,10 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch and verify the published APK
         run: |
-          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.2.0/JX-SMS-Inbox-0.2.apk -o inbox.apk
-          echo "78c3f5043a1b23d609ae32471d524e3218c96dcc639f0ae3e46ea73df2e9c8a5  inbox.apk" | sha256sum --check
-          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.3.0/JX-SMS-Inbox-0.3.apk -o update.apk
-          echo "edabdcdebe12637d2512e800262df3ed1c41a0ea64776e675c9ea9fd9d1bba63  update.apk" | sha256sum --check
+          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.3.0/JX-SMS-Inbox-0.3.apk -o inbox.apk
+          echo "edabdcdebe12637d2512e800262df3ed1c41a0ea64776e675c9ea9fd9d1bba63  inbox.apk" | sha256sum --check
+          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.4.0/JX-SMS-Inbox-0.4.apk -o update.apk
+          echo "090b72615a2770e0d6e882c5c74987c772baf7f28c78fe86cb183582ef35ab0b  update.apk" | sha256sum --check
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2

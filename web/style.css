@@ -64,3 +64,5 @@ article p{color:inherit;white-space:pre-wrap}
 #send{min-height:44px}
 #photo{margin-top:8px}
 #send:disabled{opacity:.55}
+
+#diagnostics p{margin:16px 0;font-size:15px}#diagnostics{text-align:center}

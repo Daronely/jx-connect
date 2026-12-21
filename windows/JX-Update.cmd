@@ -1,13 +1,13 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 pushd "%~dp0" || exit /b 1
-set "apk=JX-SMS-Inbox-0.3.apk"
+set "apk=JX-SMS-Inbox-0.4.apk"
 set "adb=platform-tools\adb.exe"
 set "out=%TEMP%\jx-%RANDOM%-%RANDOM%.txt"
 set "result=APK_MISSING - Extract all ZIP files into one folder."
 if not exist "%apk%" goto failed
 set "result=APK_CHECK_FAILED - Download and extract the complete ZIP again."
-powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; if ((Get-FileHash -LiteralPath 'JX-SMS-Inbox-0.3.apk' -Algorithm SHA256).Hash -ne 'edabdcdebe12637d2512e800262df3ed1c41a0ea64776e675c9ea9fd9d1bba63') { exit 1 }"
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; if ((Get-FileHash -LiteralPath 'JX-SMS-Inbox-0.4.apk' -Algorithm SHA256).Hash -ne '090b72615a2770e0d6e882c5c74987c772baf7f28c78fe86cb183582ef35ab0b') { exit 1 }"
 if errorlevel 1 goto failed
 if exist "%adb%" goto connect
 echo Downloading Android Platform Tools from Google...
@@ -31,7 +31,7 @@ findstr /i "unauthorized" "%out%" >nul && set "result=UNAUTHORIZED - Unlock the 
 findstr /i /c:"more than one" "%out%" >nul && set "result=MULTIPLE_DEVICES - Connect only one phone."
 goto failed
 :install
-echo Installing JX SMS Inbox 0.3. Check your phone for a prompt...
+echo Installing JX SMS Inbox 0.4. Check your phone for a prompt...
 "%adb%" -d install -r "%apk%" >"%out%" 2>&1
 set "code=%errorlevel%"
 type "%out%"
@@ -40,7 +40,7 @@ findstr /x /c:"Success" "%out%" >nul || goto install_error
 "%adb%" -d shell pm path org.jxconnect.inbox >"%out%" 2>&1
 set "result=VERIFY_FAILED - Check Settings - Apps for JX SMS Inbox."
 findstr /b /c:"package:" "%out%" >nul || goto failed
-set "result=SUCCESS - JX SMS Inbox 0.3 installed and verified."
+set "result=SUCCESS - JX SMS Inbox 0.4 installed and verified."
 set "exitcode=0"
 goto finish
 :install_error

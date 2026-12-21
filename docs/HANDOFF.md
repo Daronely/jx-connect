@@ -50,3 +50,7 @@ Keep jx-alert-private.json two directories above web/alert.php, outside public_h
 The lite APK serves an iOS configuration profile containing only its public CA at /jx.mobileconfig. The first QR is opened with the system camera. Compare the SHA-256 fingerprint with the Android display before trusting the CA. The inbox QR now points to the hosted PWA with the private LAN link in the fragment. Treat both the private link and any QR photos as sensitive. The client strips the fragment and also supports local photo decoding and live camera scanning.
 
 Replies are off at session start. An explicit switch in the Android lite launcher and SEND_SMS permission enable POST /reply. The host checks origin, session credential, current incoming SMS ID and exact numeric sender, request size, nonce and rate. A submitted result means handoff to Android SmsManager only. Test a real carrier separately. Confirm outgoing costs and default SIM with the owner before sending. Emails and native TCP pairing use independent paths.
+
+## Hotspot addressing (lite 0.4)
+
+Use the iPhone's IPv4 Router value when connected to Android tethering. Suggestions are hints only. The Android app binds both HTTP and HTTPS to the selected private IP, which also becomes the leaf IP SAN. Wi-Fi client mode excludes VPN transports. QR one opens an HTTP reachability page with a profile link. QR two still opens the web app. If browser fetch fails, direct navigation opens the Android read-only fallback. A 503 indicates a provider problem. Test physical tethering separately from CI installation.

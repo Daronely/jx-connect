@@ -114,13 +114,19 @@ function reset(reason = '') {
   initialized = false;
   thread = null;
   $('query').value = '';
-  $('notice').hidden = $('retry').hidden = true;
+  $('notice').hidden = $('diagnostics').hidden = true;
   render();
   show('pair');
   $('error').textContent = reason;
 }
 $('disconnect').onclick = () => reset();
 $('retry').onclick = () => refresh();
+$('direct').onclick = () => {
+  if (!session) return;
+  const local = new URL('/', session.url);
+  local.hash = session.key;
+  location.assign(local.href);
+};
 function element(tag, value, cls) {
   const node = document.createElement(tag);
   node.textContent = value;
@@ -217,10 +223,12 @@ async function refresh() {
   const current = new AbortController();
   request = current;
   const timeout = setTimeout(() => current.abort(),9000);
+  let responseStatus = 0;
   try {
     const r = await fetch(session.url,{headers:{Authorization:'Bearer '+session.key},cache:'no-store',
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:current.signal});
     if (current !== request || !session) return;
+    responseStatus = r.status;
     if (r.status === 403) return reset('دسترسی پایان یافته. دوباره QR صندوق را اسکن کن.');
     if (!r.ok) throw Error();
     const next = await r.json();
@@ -241,12 +249,20 @@ async function refresh() {
     initialized = true;
     if (changed) render();
     $('status').textContent = 'متصل به اندروید';
-    $('retry').hidden = true;
+    $('diagnostics').hidden = true;
   } catch {
     if (current !== request || !session) return;
+    const host = new URL(session.url).hostname;
     $('status').textContent = 'اتصال برقرار نشد';
-    $('retry').hidden = false;
-    $('messages').textContent = 'وای‌فای، گواهی و فعال بودن اشتراک اندروید را بررسی کن.';
+    $('diagnostics').hidden = false;
+    $('direct').hidden = !!responseStatus;
+    $('notice').hidden = true;
+    $('messages').textContent = responseStatus === 503
+      ? 'اندروید در دسترس است ولی خواندن پیامک‌ها ممکن نشد. مجوز SMS برنامه را در تنظیمات اندروید بررسی کن.'
+      : responseStatus ? 'پاسخ نامعتبر از اندروید (' + responseStatus + ').'
+      : current.signal.aborted
+        ? 'اندروید در نشانی ' + host + ' پاسخ نداد. اشتراک را باز نگه دار و اتصال دو گوشی به یک شبکه را بررسی کن.'
+        : 'Safari نتوانست به ' + host + ' وصل شود. برای بررسی اتصال و گواهی، صندوق را مستقیم باز کن.';
     initialized = false;
     rows = [];
     updateComposer();

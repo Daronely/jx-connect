@@ -14,6 +14,11 @@ import com.google.zxing.BarcodeFormat;
 import com.google.zxing.MultiFormatWriter;
 import com.google.zxing.common.BitMatrix;
 import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /** Small standalone APK entry point sharing the same TLS server and web inbox as the Compose app. */
 public final class SmsInboxActivity extends Activity {
@@ -58,7 +63,54 @@ public final class SmsInboxActivity extends Activity {
         pendingKey = null;
         render(true);
     }
-    private String status = "هر دو گوشی را به یک وای‌فای وصل کن.";
+    private String router;
+    private String status = "آیفون به کدام شبکه وصل است؟";
+
+    private void chooseRouter() {
+        Set<String> suggestions = new LinkedHashSet<>();
+        try {
+            for (NetworkInterface network : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                String name = network.getName();
+                if (!name.matches("(?i)(ap|wlan|swlan|softap|wifi|bridge|br|wl|hotspot).*")) continue;
+                for (InetAddress addr : Collections.list(network.getInetAddresses())) {
+                    if (addr instanceof Inet4Address && addr.isSiteLocalAddress()) suggestions.add(addr.getHostAddress());
+                }
+            }
+        } catch (Exception ignored) {
+            // Some devices hide tethering interfaces. The Router field still works.
+        }
+        LinearLayout choices = new LinearLayout(this);
+        choices.setOrientation(LinearLayout.VERTICAL);
+        choices.setPadding(36, 12, 36, 12);
+        EditText field = new EditText(this);
+        field.setHint("Router IPv4");
+        field.setTextDirection(android.view.View.TEXT_DIRECTION_LTR);
+        field.setInputType(android.text.InputType.TYPE_CLASS_PHONE);
+        field.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789.۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩"));
+        choices.addView(field);
+        for (String address : suggestions) {
+            Button option = new Button(this);
+            option.setText(address);
+            option.setOnClickListener(v -> field.setText(address));
+            choices.addView(option);
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("هات‌اسپات اندروید")
+            .setMessage("در آیفون Settings → Wi-Fi → ⓘ را باز کن. عدد Router را انتخاب یا وارد کن. از IP Address آیفون استفاده نکن.")
+            .setView(choices).setNegativeButton("لغو", null)
+            .setPositiveButton("اتصال", (dialog, which) -> {
+                String ip = HotspotAddress.parse(field.getText().toString());
+                if (ip == null) {
+                    status = "آدرس خصوصی Router را دوباره بررسی کن.";
+                    render(true);
+                } else begin(ip);
+            }).show();
+    }
+
+    private void begin(String address) {
+        router = address;
+        if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) startHost();
+        else requestPermissions(new String[]{Manifest.permission.READ_SMS}, 1);
+    }
     @Override public void onCreate(Bundle state) { super.onCreate(state); render(true); }
     private void label(String value, int size) {
         TextView text = new TextView(this); text.setText(value); text.setTextSize(size); text.setGravity(Gravity.CENTER); panel.addView(text);
@@ -74,15 +126,16 @@ public final class SmsInboxActivity extends Activity {
         if (!starting && host == null) alerts();
         if (host == null) {
             label(status, 17);
-            if (!starting) button("نمایش پیامک در آیفون", () -> {
-                if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) startHost();
-                else requestPermissions(new String[]{Manifest.permission.READ_SMS}, 1);
-            });
+            if (!starting) {
+                button("هات‌اسپات همین گوشی", this::chooseRouter);
+                button("وای‌فای مشترک با مودم", () -> begin(null));
+            }
             return;
         }
-        label(certificate ? "اولین اتصال: گواهی را اسکن و اثر انگشت را پیش از اعتماد بررسی کن." : "QR صندوق را با دوربین آیفون باز کن.", 18);
+        label((router == null ? "Wi-Fi   " : "Router   ") + host.getIp(), 17);
+        label(certificate ? "کد را با دوربین آیفون باز کن تا اتصال بررسی شود." : "QR صندوق را با دوربین آیفون باز کن.", 18);
         try {
-            BitMatrix matrix = new MultiFormatWriter().encode(certificate ? host.getCertificateLink() : host.getWebLink(), BarcodeFormat.QR_CODE, 400,400);
+            BitMatrix matrix = new MultiFormatWriter().encode(certificate ? host.getCheckLink() : host.getWebLink(), BarcodeFormat.QR_CODE, 400,400);
             int[] pixels = new int[160000];
             for(int i=0;i<pixels.length;i++) pixels[i]=matrix.get(i%400,i/400)?0xff000000:0xffffffff;
             ImageView image = new ImageView(this);
@@ -93,8 +146,8 @@ public final class SmsInboxActivity extends Activity {
             panel.addView(image, side, side);
         } catch(Exception failure) { label("نمایش QR ممکن نشد.",16); }
         if (certificate) {
-            label(host.getCertificateLink(), 15);
-            label("با دوربین خود آیفون باز کن و در Safari دانلود پروفایل را تأیید کن.", 16);
+            label(host.getCheckLink(), 15);
+            label("اگر قبلاً به همین گواهی اعتماد کرده‌ای، مستقیم کد دوم را باز کن.", 16);
         }
         if (certificate) button("ذخیرهٔ گواهی برای انتقال دستی", () -> {
             Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pkix-cert")
@@ -152,18 +205,18 @@ public final class SmsInboxActivity extends Activity {
         new Thread(()->{
             try {
                 ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-                String ip=null;
-                for(Network net:cm.getAllNetworks()){
+                String ip=router;
+                if (ip == null) for(Network net:cm.getAllNetworks()){
                     NetworkCapabilities caps=cm.getNetworkCapabilities(net);
                     LinkProperties props=cm.getLinkProperties(net);
-                    if(caps==null || props==null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))continue;
-                    for(LinkAddress addr:props.getLinkAddresses())if(addr.getAddress() instanceof Inet4Address){ip=addr.getAddress().getHostAddress();break;}
+                    if(caps==null || props==null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))continue;
+                    for(LinkAddress addr:props.getLinkAddresses())if(addr.getAddress() instanceof Inet4Address && addr.getAddress().isSiteLocalAddress()){ip=addr.getAddress().getHostAddress();break;}
                     if(ip!=null)break;
                 }
                 if(ip==null)throw new IllegalStateException();
                 InboxHost active=new InboxHost(getApplicationContext(),ip);active.open();
                 runOnUiThread(()->{if(isDestroyed()||isFinishing()){active.stop();return;}starting=false;host=active;render(true);});
-            }catch(Exception failure){runOnUiThread(()->{if(isDestroyed())return;starting=false;status="شروع اتصال ممکن نشد. وای‌فای را بررسی کن.";render(true);});}
+            }catch(Exception failure){runOnUiThread(()->{if(isDestroyed())return;starting=false;status = router == null ? "اتصال به مودم را بررسی کن یا هات‌اسپات را انتخاب کن." : "روی این آدرس اتصال برقرار نشد. هات‌اسپات و عدد Router آیفون را بررسی کن.";render(true);});}
         }).start();
     }
     @Override public void onDestroy(){if(host!=null)host.stop();super.onDestroy();}

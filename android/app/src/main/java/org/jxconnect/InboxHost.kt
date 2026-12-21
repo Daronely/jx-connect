@@ -51,6 +51,19 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 0)
 
     private val bootstrap = object : NanoHTTPD(ip, 0) {
         override fun serve(request: IHTTPSession): Response {
+            if (request.method == Method.GET && request.uri == "/check") {
+                val html = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+                    <meta name="viewport" content="width=device-width,initial-scale=1">
+                    <style>body{font:18px/1.9 system-ui;margin:2em auto;max-width:28em;padding:1em;color:#142c42}a{display:block;color:white;background:#0963cc;border-radius:20px;text-align:center;padding:12px}</style>
+                    <h2>آیفون به اندروید وصل است</h2>
+                    <p>اگر گواهی همین گوشی را از قبل فعال کرده‌ای، QR دوم را با دوربین آیفون باز کن.</p>
+                    <p>برای نصب اول، بعد از دانلود، اثر انگشت گواهی را با صفحهٔ اندروید مقایسه کن.</p>
+                    <a href="/jx.mobileconfig">دانلود پروفایل گواهی</a>
+                    <p>در Settings ← General ← About ← Certificate Trust Settings اعتماد به گواهی JX را فعال کن.</p></html>"""
+                return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html).apply {
+                    addHeader("Cache-Control", "no-store")
+                }
+            }
             if (request.method == Method.GET && request.uri == "/jx.mobileconfig") {
                 return newFixedLengthResponse(Response.Status.OK, "application/x-apple-aspen-config",
                     profile.inputStream(), profile.size.toLong()).apply {
@@ -64,6 +77,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 0)
                 certificate.inputStream(), certificate.size.toLong())
         }
     }
+    val checkLink get() = "http://$ip:${bootstrap.listeningPort}/check"
     val certificateLink get() = "http://$ip:${bootstrap.listeningPort}/jx.mobileconfig"
     val fingerprint get() = MessageDigest.getInstance("SHA-256").digest(certificate)
         .joinToString(":") { "%02X".format(it) }

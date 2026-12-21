@@ -1,7 +1,7 @@
 name: Windows installer diagnostics
 on:
-  push:
-    paths: ['windows/**', '.github/workflows/windows-installer.yml']
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,7 +43,7 @@ jobs:
             if ((Get-Content JX-result.txt -Raw) -notmatch $expected) { throw "Unexpected result for $scenario" }
           }
           Test-JxResult missing APK_MISSING
-          curl.exe -fsSL https://github.com/Daronely/jx-connect/releases/download/v0.3.0/JX-SMS-Inbox-0.3.apk -o JX-SMS-Inbox-0.3.apk
+          curl.exe -fsSL https://github.com/Daronely/jx-connect/releases/download/v0.4.0/JX-SMS-Inbox-0.4.apk -o JX-SMS-Inbox-0.4.apk
           Test-JxResult unauthorized UNAUTHORIZED
           Test-JxResult denied INSTALL_FAILED_USER_RESTRICTED
           Test-JxResult missingPackage VERIFY_FAILED
