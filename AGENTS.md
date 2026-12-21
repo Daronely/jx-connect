@@ -1,8 +1,130 @@
 # Working on JX Connect
 
-Start with the [project handoff](docs/HANDOFF.md) and [Persian installation guide](docs/SMS-FA.md). The current priority is viewing incoming Android SMS on an iPhone 7 with iOS 15.8.8 through Safari on the same Wi-Fi. Keep the installation flow usable without an iOS build or a SIM in the iPhone.
+## Start here
 
-- Edit the shared Android inbox host, certificate code, or HTML in `android/app/src/main` when changing the SMS flow. Both Android launchers use these files.
-- Keep SMS text out of logs, fixtures containing real messages, and external services. Keep the certificate private key in Android Keystore and the inbox authorization token scoped to one sharing session.
-- Run the web test and Android build commands in the handoff. Report device checks separately from desktop tests.
-- The SwiftUI client and TCP protocol are an earlier prototype. Keep them separate from the Safari inbox when changing transport.
+Read [project handoff](docs/HANDOFF.md) and [Persian installation guide](docs/SMS-FA.md).
+Check `git status -sb`, the latest commits and the current release before editing.
+Older docs describe a read-only inbox. Check the running variant and source before
+assuming a feature is missing. Explain changes and device steps to the user in Persian.
+
+The priority is reading incoming Android SMS and optionally replying from Safari
+or the Home Screen web app on an iPhone 7 with iOS 15.8.8 and no SIM. Android
+holds the SIM and hosts the inbox. Preserve setup without an iOS build, jailbreak,
+root or VPN. Keep the SwiftUI client in `ios/` and the earlier TCP protocol separate.
+Defer VPN, files, gallery and calls unless the user reopens that scope.
+
+## Known working baseline
+
+- The user reported a successful connection over the Android 16 phone's hotspot
+  after enabling certificate trust on the iPhone. They also received an email alert.
+  This does not establish real SMS reply delivery or unattended operation.
+- Release [v0.4.0](https://github.com/Daronely/jx-connect/releases/tag/v0.4.0)
+  ships `JX-SMS-Inbox-0.4.apk` and `JX-Setup-0.4-Windows.zip`.
+  [Android 16 emulator run](https://github.com/Daronely/jx-connect/actions/runs/50892995735)
+  covers pairing and inbox access. Check newer runs when working on later versions.
+- Preserve the working installation. Clearing Android app data or uninstalling can
+  lose the local CA and alert setup. Try a compatible signed update first.
+
+## Code map
+
+| Change | Start here |
+| --- | --- |
+| Standalone APK, permissions, QR and sharing controls | `android/lite/src/main/java/org/jxconnect/SmsInboxActivity.java` and sibling `HotspotAddress.java` |
+| Compose launcher | `android/app/src/main/java/org/jxconnect/InboxActivity.kt` |
+| Shared Android HTTPS server and certificate | `android/app/src/main/java/org/jxconnect/InboxHost.kt` and sibling `InboxIdentity.kt` |
+| Direct read-only Safari fallback | `android/app/src/main/assets/inbox.html` |
+| Hosted client | `web/index.html`, `app.js`, `style.css`, `app.webmanifest`, `sw.js` under `web/` |
+| Generic email alerts | Lite `AlertReceiver.java`, `web/alert.php`, `web/mail.html` |
+| Windows USB installation | `windows/JX-Update.cmd` and `.github/workflows/windows-installer.yml` |
+
+Both Android launchers share files in `android/app/src/main`. Change the shared
+implementation once and build both variants. Check Lite separately for UI changes.
+
+## Pairing and diagnosis
+
+1. Grant READ_SMS and keep the sharing activity alive. For «هات‌اسپات همین گوشی»
+   use the **Router** address from iPhone Settings → Wi-Fi → ⓘ, never the iPhone's
+   own IP. On a shared router choose «وای‌فای مشترک با مودم». Check LAN routing,
+   client isolation and VPN LAN access before changing certificates.
+2. Open QR 1 in Safari using the native Camera if web scanning fails. HTTP
+   `/check` tests reachability and `/jx.mobileconfig` distributes the public CA.
+   If unreachable, check address, port and sharing state first. Compare the CA
+   SHA-256 fingerprint with Android before trusting it. Install in General →
+   VPN & Device Management, then enable full trust in General → About →
+   Certificate Trust Settings. Remove obsolete profiles after replacing the CA.
+3. Scan the current QR 2. It carries a private local URL in the fragment of
+   `https://jx3.ir/connect/`. The hosted client contacts Android directly over
+   HTTPS. Restarting sharing changes session credentials and can change the port.
+   Rescan QR 2 after restart. A new session alone does not require reinstalling the CA.
+4. For connection failures test the direct Android inbox. If it works, inspect
+   hosted client version, origin, preflight and Safari behavior. Otherwise check
+   reachability, full trust and certificate IP SAN. HTTP 403 suggests stale or
+   missing authorization. HTTP 503 can indicate SMS provider or permission failure.
+   Request only sanitized error codes, never QR images or private URLs.
+
+## Privacy and behavior to preserve
+
+- Keep private keys in Android Keystore and bearer tokens scoped to one sharing
+  session. Strip pairing fragments promptly and clear session state on disconnect.
+  Keep HTTP limited to public setup. Preserve TLS validation and the exact hosted
+  origin `https://jx3.ir` for CORS. Authorization is still required.
+- GET `/inbox` serves up to 50 recent messages. Check refresh around five seconds.
+  Keep message text, numbers, QR payloads and tokens out of logs, caches, analytics,
+  crash reports, Git, screenshots and external services. Use synthetic fixtures
+  and render SMS as plain text. Never commit or echo credentials from chat.
+- POST `/reply` requires explicit Android session opt-in, SEND_SMS and confirmation
+  in the web UI. Verify the original SMS ID and sender on Android. Preserve the
+  optional plus and 8–15 digits, 420-character limit, nonce replay check, five-second
+  throttle and 100-request session cap. Never retry automatically after a timeout.
+  Submission to Android does not prove carrier delivery. Real SMS can cost money.
+- Alerts are independent of active inbox sharing. RECEIVE_SMS is optional. Send
+  only a bodyless authenticated HTTPS alert to `/connect/alert.php`. Never include
+  sender, message or OTP. Keep the token hash and recipient in `jx-alert-private.json`
+  outside the web root, two directories above the PHP file. Use the existing
+  no-reply@jx3.ir sender. Account for the 60-second limit and no offline retry.
+  Do not trigger live SMS or email tests without explicit authorization.
+- iOS 15 cannot receive Home Screen Web Push (requires iOS 16.4+). Do not promise
+  continuous background polling. Preserve RTL Persian, dark mode, safe areas,
+  375 × 667 layout, and installation guidance hidden in standalone mode.
+  Keep QR decoding local using the bundled jsQR and retain its license.
+
+## Verification
+
+Use JDK 17, Gradle 8.9, Android SDK 35 and build-tools 34.0.0 as in
+`.github/workflows/android.yml`. Run from the repository root.
+
+```sh
+node protocol/tests/inbox-web.cjs
+gradle -p android :lite:assembleDebug
+gradle -p android :app:testDebugUnitTest :app:assembleDebug
+git diff --check
+```
+
+- The Node test exercises authorized and denied rendering in the direct fallback.
+  Test hosted UI separately with synthetic responses, expired sessions, failed
+  fetches, cancellation and duplicate submissions. Check Safari 15 compatibility.
+- For Android integration see `.github/workflows/install.yml` and
+  `protocol/tests/android-lan.py`. Check which APK the workflow downloads before
+  claiming coverage. It uses adb, Pillow and zxingcpp to exercise both QR codes,
+  CA download, TLS, CORS and authorized inbox access on an emulator.
+- Report local commands, CI results and physical-device observations separately.
+  On real hardware check hotspot pairing, refresh, disconnect, rejection of the
+  old session and reconnect. Identify untested paths and blockers explicitly.
+
+## Publishing and handoff
+
+- A Git push and a live website deployment are separate operations. For authorized
+  web releases bump the shell cache version in `web/sw.js`, deploy the contents of
+  `web/` including `.htaccess` to `public_html/connect/`, and verify both a fresh
+  Safari load and an existing installed PWA after service worker activation.
+  Preserve private configuration and unrelated host files.
+- For APK releases check Lite versionCode and versionName in the Gradle file and
+  manifest. Compare old and new signing certificates with
+  `apksigner verify --print-certs`. CI debug keys may differ. Never promise
+  in-place upgrades without matching signatures. Keep signing keys outside Git.
+- Update release filenames, hashes and URLs in the Windows installer and relevant
+  workflows. Package the APK and CRLF command file at ZIP root. Verify downloaded
+  asset checksums, installation and upgrade paths. Ask only for a sanitized
+  Failure line from JX-result.txt. Remind users to disable USB debugging afterward.
+- Before handing off, record the commit, released APK, deployed web version,
+  verified behavior and remaining checks. Keep setup docs in sync with behavior.
