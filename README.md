@@ -1,5 +1,9 @@
 # JX Connect
 
+[Install the iPhone web app](https://jx3.ir/connect/) · [Android APK](https://github.com/Daronely/jx-connect/releases/latest) · [Setup in Persian](docs/SMS-FA.md)
+
+Version 0.2 adds a hosted Persian web app, local QR pairing, conversation search and opt-in generic email alerts in the lite Android app. See [the handoff](docs/HANDOFF.md) for deployment.
+
 **Android SMS inbox for iPhone Safari** is now the Android launcher. See the [Persian setup guide](docs/SMS-FA.md). The older native pairing prototype is described below.
 
 Local, encrypted Android–iPhone companion prototype. Phase 1 uses an Android listener and an iOS QR scanner on the same Wi-Fi network. No account, server, SIM, jailbreak, or root is needed.

@@ -36,3 +36,11 @@ The uploaded standalone APK was assembled with Android SDK command line tools. I
 5. Check certificate reuse across sessions and after an IP change.
 
 Current scope is incoming SMS only. Calls, SMS replies, MMS, RCS, internet access from outside the LAN, and notifications while the iPhone is locked are outside this build.
+
+## Hosted PWA and optional alerts (v0.2)
+
+The current iPhone entry is https://jx3.ir/connect/ . Deploy web/ including .htaccess under public_html/connect over HTTPS. The default Safari page explains installation. Home Screen launches skip it. The standalone app decodes the second Android QR locally with jsQR 1.4.0 (Apache 2.0, vendored from npm). Pairing requires a trusted local certificate. The client accepts RFC1918 IPv4 addresses only, sends its ephemeral credential directly to the Android HTTPS endpoint and stores messages in memory. Bump the service worker cache name with shell changes. The worker caches a fixed list of UI files only. The whole jx3.ir origin is trusted for CORS. Protect access to that origin and its scripts.
+
+Use the lite APK for optional email alerts. The user manually enables them with a private 40-character lowercase hex activation key and grants RECEIVE_SMS. The system SMS broadcast triggers a bodyless HTTPS request. The receiver checks the broadcast action without parsing SMS contents. Email alerts continue independently of LAN sharing until the user disables them. The receiver sends once with no offline retry. Android installation policy and power management can affect delivery. The host limits delivery to one email per minute.
+
+Keep jx-alert-private.json two directories above web/alert.php, outside public_html. Fields are recipient and hash (SHA-256 hex of a high-entropy activation key). Keep the key and recipient out of the repo. PHP mail uses the existing no-reply mailbox and sends a multipart plain text and HTML message. HTTP 202 indicates mail handoff only. Test denial without credentials and with an invalid key. Test actual receipt on a paired phone before claiming end-to-end support. iOS 15 does not implement Web Push. The PWA displays a foreground banner, with the optional email handled by the phone's mail app.

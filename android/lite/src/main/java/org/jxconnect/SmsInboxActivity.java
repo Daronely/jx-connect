@@ -20,6 +20,44 @@ public final class SmsInboxActivity extends Activity {
     private InboxHost host;
     private LinearLayout panel;
     private boolean starting;
+    private String pendingKey;
+    private void alerts() {
+        android.content.SharedPreferences prefs = getSharedPreferences("alerts", MODE_PRIVATE);
+        if (prefs.contains("key")) {
+            int last = prefs.getInt("last", -1);
+            label(last == -1 ? "هشدار ایمیلی فعال است" : last == 202 ? "آخرین هشدار به سرور ایمیل سپرده شد" :
+                last == 429 ? "هشدارهای نزدیک به هم ادغام شدند" : "ارسال آخرین هشدار ناموفق بود", 15);
+            button("خاموش کردن هشدار ایمیلی", () -> {
+                prefs.edit().clear().apply();
+                render(true);
+            });
+            return;
+        }
+        button("فعال‌سازی هشدار ایمیلی", () -> {
+            EditText field = new EditText(this);
+            field.setInputType(129);
+            field.setHint("کد خصوصی هشدار");
+            new android.app.AlertDialog.Builder(this).setTitle("هشدار ایمیلی")
+                .setMessage("با دریافت هر پیامک، حتی پس از قطع اشتراک، فقط خبر رسیدن پیام از اینترنت ارسال می‌شود. برای توقف، هشدار را خاموش کن.")
+                .setView(field).setNegativeButton("لغو", null)
+                .setPositiveButton("فعال‌سازی", (dialog, which) -> {
+                    String value = field.getText().toString().trim();
+                    if (!value.matches("[a-f0-9]{40}")) {
+                        Toast.makeText(this, "کد معتبر نیست", Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    pendingKey = value;
+                    if (checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) enableAlerts();
+                    else requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, 3);
+                }).show();
+        });
+    }
+    private void enableAlerts() {
+        if (pendingKey == null) return;
+        getSharedPreferences("alerts", MODE_PRIVATE).edit().putString("key", pendingKey).apply();
+        pendingKey = null;
+        render(true);
+    }
     private String status = "هر دو گوشی را به یک وای‌فای وصل کن.";
     @Override public void onCreate(Bundle state) { super.onCreate(state); render(true); }
     private void label(String value, int size) {
@@ -33,6 +71,7 @@ public final class SmsInboxActivity extends Activity {
         panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(24,40,24,24); panel.setGravity(Gravity.CENTER_HORIZONTAL);
         scroll.addView(panel); setContentView(scroll);
         label("صندوق پیامک", 28);
+        if (!starting) alerts();
         if (host == null) {
             label(status, 17);
             if (!starting) button("نمایش پیامک در آیفون", () -> {
@@ -69,6 +108,11 @@ public final class SmsInboxActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) {
         super.onRequestPermissionsResult(code,permissions,grants);
+        if (code == 3) {
+            if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) enableAlerts();
+            else { pendingKey = null; Toast.makeText(this, "مجوز دریافت پیامک داده نشد", Toast.LENGTH_LONG).show(); }
+            return;
+        }
         if(code==1 && grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED) startHost();
         else {status="اجازهٔ خواندن پیامک داده نشد."; render(true);}
     }

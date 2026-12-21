@@ -10,3 +10,7 @@ local.properties
 
 *.apk
 *.idsig
+.kotlin/
+/shared/
+jx-alert-private.json
+JX-alert-key.txt

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JX Connect">
+<meta name="theme-color" content="#eaf3ff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#101523" media="(prefers-color-scheme:dark)">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>JX Connect</title>
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="jsQR.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+<symbol id="share" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M7 10H4v12h16V10h-3"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 7v10M7 12h10"/></symbol>
+<symbol id="qr" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M4 12h16"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+</svg>
+<main>
+<section id="install" hidden>
+<img class="hero" src="icon.png" alt="">
+<h1>نصب JX Connect</h1>
+<p>پیامک‌های اندرویدت را روی آیفون بخوان.</p>
+<div class="glass steps">
+<div><svg><use href="#share"/></svg><span>در Safari روی <b>Share</b> بزن.</span></div>
+<div><svg><use href="#plus"/></svg><span>گزینهٔ <b>Add to Home Screen</b> را انتخاب کن و <b>Add</b> را بزن.</span></div>
+</div>
+<button id="continue" class="primary">ادامه در مرورگر</button>
+</section>
+<section id="pair" hidden>
+<img class="hero" src="icon.png" alt="">
+<h1>اتصال به اندروید</h1>
+<p>هر دو گوشی را به یک وای‌فای وصل کن.</p>
+<details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
+<p>در اندروید نمایش پیامک‌ها را فعال کن. با دوربین آیفون QR اول را باز کن. در Settings ← General ← VPN &amp; Device Management اثر انگشت گواهی را با اندروید تطبیق بده و پروفایل را نصب کن. در General ← About ← Certificate Trust Settings اعتماد به گواهی JX را فعال کن.</p>
+<a href="https://github.com/Daronely/jx-connect/releases/latest" rel="noreferrer">دریافت برنامهٔ اندروید</a></details>
+<p>روی اندروید «نمایش QR صندوق» را بزن و کد دوم را اینجا اسکن کن.</p>
+<button class="primary" id="scan"><svg><use href="#qr"/></svg>اسکن QR صندوق</button>
+<div id="camera" hidden><video muted playsinline></video><button id="cancel">بستن دوربین</button></div>
+<details><summary>ورود با لینک خصوصی</summary>
+<input id="address" dir="ltr" type="password" autocomplete="off" placeholder="https://192.168.…" aria-label="لینک خصوصی صندوق">
+<button id="join">اتصال</button></details>
+<p id="error" role="alert"></p>
+</section>
+<section id="inbox" hidden>
+<header><button id="back" hidden>پیام‌ها ‹</button><small id="status" role="status"></small><button id="disconnect">قطع اتصال</button></header>
+<h1 id="heading">پیام‌ها</h1>
+<label class="glass" id="filter"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="جستجو در پیام‌ها" aria-label="جستجو در پیام‌ها"></label>
+<div id="messages"></div>
+<button id="retry" hidden>تلاش دوباره</button>
+</section>
+<button id="notice" role="status" class="glass" hidden></button>
+</main>
+</body></html>

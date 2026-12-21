@@ -1,0 +1,8 @@
+Options -Indexes
+<FilesMatch "^(error_log|mail\.html)$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+    Header always set X-Frame-Options "DENY"
+    Header always set Referrer-Policy "no-referrer"
+</IfModule>
