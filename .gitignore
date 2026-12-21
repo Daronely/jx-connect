@@ -1,0 +1,12 @@
+.gradle/
+**/build/
+*.xcuserstate
+**/xcuserdata/
+ios/JXConnect.xcodeproj/
+local.properties
+*.keystore
+*.mobileprovision
+.DS_Store
+
+*.apk
+*.idsig

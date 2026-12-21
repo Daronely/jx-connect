@@ -1,0 +1,26 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>صندوق پیامک</title>
+<style>:root{color-scheme:light dark}body{font:17px system-ui;max-width:38em;margin:auto;padding:1.2em}h1{font-size:2em}article{padding:1em 0;border-bottom:1px solid #8886}p{white-space:pre-wrap;overflow-wrap:anywhere}time,small{opacity:.7}time{display:block;font-size:.8em}</style>
+<h1>صندوق پیامک</h1><small id="status" role="status">در حال اتصال…</small><main></main>
+<script>
+const token=location.hash.slice(1);
+history.replaceState(null,'','/');
+const status=document.querySelector('#status'), list=document.querySelector('main');
+async function refresh(){
+ try{
+  const response=await fetch('/inbox',{headers:{Authorization:'Bearer '+token},cache:'no-store'});
+  if(!response.ok)throw Error(response.status===403?'برای اتصال، QR روی اندروید را دوباره اسکن کن.':'دسترسی به صندوق پیامک ممکن نیست.');
+  const rows=await response.json();
+  list.textContent='';
+  for(const row of rows){
+   const item=document.createElement('article');
+   for(const [tag,value] of [['strong',row.sender],['time',new Date(row.date).toLocaleString('fa-IR')],['p',row.body]]){
+    const node=document.createElement(tag);node.textContent=value;node.dir='auto';item.append(node);
+   }
+   list.append(item);
+  }
+  status.textContent=rows.length?'آخرین به‌روزرسانی '+new Date().toLocaleTimeString('fa-IR'):'صندوق پیامک خالی است.';
+ }catch(error){status.textContent=error.message;list.textContent='';}
+ setTimeout(refresh,5000);
+}
+refresh();
+</script></html>

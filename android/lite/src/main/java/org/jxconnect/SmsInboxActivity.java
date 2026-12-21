@@ -1,0 +1,95 @@
+package org.jxconnect;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.pm.PackageManager;
+import android.content.Intent;
+import java.io.OutputStream;
+import android.graphics.Bitmap;
+import android.net.*;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.widget.*;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.MultiFormatWriter;
+import com.google.zxing.common.BitMatrix;
+import java.net.Inet4Address;
+
+/** Small standalone APK entry point sharing the same TLS server and web inbox as the Compose app. */
+public final class SmsInboxActivity extends Activity {
+    private InboxHost host;
+    private LinearLayout panel;
+    private boolean starting;
+    private String status = "هر دو گوشی را به یک وای‌فای وصل کن.";
+    @Override public void onCreate(Bundle state) { super.onCreate(state); render(true); }
+    private void label(String value, int size) {
+        TextView text = new TextView(this); text.setText(value); text.setTextSize(size); text.setGravity(Gravity.CENTER); panel.addView(text);
+    }
+    private void button(String value, Runnable action) {
+        Button b = new Button(this); b.setText(value); b.setOnClickListener(v -> action.run()); panel.addView(b);
+    }
+    private void render(boolean certificate) {
+        ScrollView scroll = new ScrollView(this);
+        panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(24,40,24,24); panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        scroll.addView(panel); setContentView(scroll);
+        label("صندوق پیامک", 28);
+        if (host == null) {
+            label(status, 17);
+            if (!starting) button("نمایش پیامک در آیفون", () -> {
+                if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) startHost();
+                else requestPermissions(new String[]{Manifest.permission.READ_SMS}, 1);
+            });
+            return;
+        }
+        label(certificate ? "اولین اتصال: گواهی را اسکن و اثر انگشت را پیش از اعتماد بررسی کن." : "QR صندوق را با دوربین آیفون باز کن.", 18);
+        try {
+            BitMatrix matrix = new MultiFormatWriter().encode(certificate ? host.getCertificateLink() : host.getLink(), BarcodeFormat.QR_CODE, 400,400);
+            int[] pixels = new int[160000];
+            for(int i=0;i<pixels.length;i++) pixels[i]=matrix.get(i%400,i/400)?0xff000000:0xffffffff;
+            ImageView image = new ImageView(this);
+            image.setImageBitmap(Bitmap.createBitmap(pixels,400,400,Bitmap.Config.ARGB_8888));
+            image.setAdjustViewBounds(true); panel.addView(image);
+        } catch(Exception failure) { label("نمایش QR ممکن نشد.",16); }
+        if (certificate) button("ذخیرهٔ گواهی برای انتقال دستی", () -> {
+            Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pkix-cert")
+                    .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "JX-Connect.cer");
+            startActivityForResult(save, 2);
+        });
+        if(certificate) label("SHA-256\n"+host.getFingerprint(),14);
+        button(certificate?"گواهی نصب شده؛ نمایش QR صندوق":"نمایش QR گواهی",()->render(!certificate));
+        button("قطع دسترسی",()->{host.stop();host=null;status="اشتراک پایان یافت.";render(true);});
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if(request != 2 || result != RESULT_OK || data == null || data.getData() == null || host == null) return;
+        try(OutputStream stream = getContentResolver().openOutputStream(data.getData())) {
+            if(stream == null) throw new java.io.IOException();
+            stream.write(host.getCertificate());
+        } catch(Exception error) { Toast.makeText(this, "ذخیرهٔ گواهی انجام نشد.", Toast.LENGTH_LONG).show(); }
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) {
+        super.onRequestPermissionsResult(code,permissions,grants);
+        if(code==1 && grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED) startHost();
+        else {status="اجازهٔ خواندن پیامک داده نشد."; render(true);}
+    }
+    private void startHost() {
+        starting=true;status="در حال راه‌اندازی…";render(true);
+        new Thread(()->{
+            try {
+                ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+                String ip=null;
+                for(Network net:cm.getAllNetworks()){
+                    NetworkCapabilities caps=cm.getNetworkCapabilities(net);
+                    LinkProperties props=cm.getLinkProperties(net);
+                    if(caps==null || props==null || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))continue;
+                    for(LinkAddress addr:props.getLinkAddresses())if(addr.getAddress() instanceof Inet4Address){ip=addr.getAddress().getHostAddress();break;}
+                    if(ip!=null)break;
+                }
+                if(ip==null)throw new IllegalStateException();
+                InboxHost active=new InboxHost(getApplicationContext(),ip);active.open();
+                runOnUiThread(()->{if(isDestroyed()||isFinishing()){active.stop();return;}starting=false;host=active;render(true);});
+            }catch(Exception failure){runOnUiThread(()->{if(isDestroyed())return;starting=false;status="شروع اتصال ممکن نشد. وای‌فای را بررسی کن.";render(true);});}
+        }).start();
+    }
+    @Override public void onDestroy(){if(host!=null)host.stop();super.onDestroy();}
+}
