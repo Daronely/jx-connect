@@ -111,24 +111,47 @@ public final class SmsInboxActivity extends Activity {
         if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) startHost();
         else requestPermissions(new String[]{Manifest.permission.READ_SMS}, 1);
     }
-    @Override public void onCreate(Bundle state) { super.onCreate(state); render(true); }
+    @Override public void onCreate(Bundle state) { dark = (getResources().getConfiguration().uiMode & 48) == 32;
+        setTheme(dark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+        super.onCreate(state); render(true); }
+    private boolean dark, advanced;
+    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
+    private void card(TextView view, boolean action) {
+        android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
+        surface.setCornerRadius(dp(19));
+        surface.setColor(action ? (dark ? 0xffb0ceff : 0xff155abd) : (dark ? 0xff202d40 : 0xffffffff));
+        view.setTextColor(action ? (dark ? 0xff062c60 : 0xffffffff) : (dark ? 0xffedf4ff : 0xff132c48));
+        view.setBackground(surface);
+        view.setPadding(dp(14),dp(10),dp(14),dp(10));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,-2);
+        params.setMargins(0,dp(5),0,dp(5));
+        panel.addView(view,params);
+    }
     private void label(String value, int size) {
-        TextView text = new TextView(this); text.setText(value); text.setTextSize(size); text.setGravity(Gravity.CENTER); panel.addView(text);
+        TextView text = new TextView(this); text.setText(value); text.setTextSize(size); text.setGravity(Gravity.CENTER); card(text,false);
     }
     private void button(String value, Runnable action) {
-        Button b = new Button(this); b.setText(value); b.setOnClickListener(v -> action.run()); panel.addView(b);
+        Button b = new Button(this); b.setText(value); b.setOnClickListener(v -> action.run()); card(b,true);
     }
     private void render(boolean certificate) {
         ScrollView scroll = new ScrollView(this);
         panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(24,40,24,24); panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_RTL);
+        panel.setPadding(dp(18),dp(42),dp(18),dp(48));
+        scroll.setBackgroundColor(dark ? 0xff101825 : 0xffeff4fc);
+        panel.setAlpha(0.6f);
+        panel.animate().alpha(1f).setDuration(160).start();
         scroll.addView(panel); setContentView(scroll);
         label("صندوق پیامک", 28);
-        if (!starting && host == null) alerts();
+        label((host != null ? "🟢 اشتراک فعال" : starting ? "در حال اتصال" : "اشتراک خاموش") +
+            (checkSelfPermission(Manifest.permission.READ_SMS)==0 ? "  ·  خواندن مجاز" : "  ·  نیاز به مجوز پیامک"),15);
         if (host == null) {
             label(status, 17);
             if (!starting) {
                 button("هات‌اسپات همین گوشی", this::chooseRouter);
                 button("وای‌فای مشترک با مودم", () -> begin(null));
+                button(advanced ? "بستن تنظیمات" : "تنظیمات پیشرفته و هشدار ایمیلی", () -> { advanced=!advanced; render(true); });
+                if (advanced) alerts();
             }
             return;
         }
@@ -174,6 +197,25 @@ public final class SmsInboxActivity extends Activity {
                     }).show();
             });
         }
+        if (!certificate) {
+            button(host.getContacts() ? "قطع اشتراک مخاطبین" : "اشتراک مخاطبین در این نشست", () -> {
+                if (!host.getContacts() && checkSelfPermission(Manifest.permission.READ_CONTACTS)!=0)
+                    requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},5);
+                else { host.setContacts(!host.getContacts()); render(false); }
+            });
+            if (host.repliesEnabled()) button(host.getCompose() ? "توقف ارسال به شمارهٔ جدید" : "ارسال به شمارهٔ جدید", () -> {
+                if (host.getCompose()) {host.setCompose(false); render(false); return;}
+                new android.app.AlertDialog.Builder(this).setTitle("ارسال پیامک با هزینهٔ شما")
+                    .setMessage("در این نشست، دستگاه‌های متصل می‌توانند با سیم‌کارت پیش‌فرض به هر شمارهٔ مجاز پیامک بفرستند.")
+                    .setNegativeButton("لغو",null).setPositiveButton("فعال کن",(d,w)->{host.setCompose(true); render(false);}).show();
+            });
+            button(host.getEnrolling() ? "لغو ثبت آیفون" : "اجازهٔ ثبت یک آیفون برای اتصال خودکار", () -> {
+                host.setEnrolling(!host.getEnrolling());
+                render(false);
+            });
+            label("برای ثبت، در تنظیمات آیفون ذخیره را بزن. فقط دارندهٔ کد دوم را ثبت کن. ثبت جدید جایگزین قبلی می‌شود.",14);
+            button("لغو اعتماد و پایان نشست", () -> { host.revoke(); host.stop(); host=null; status="اعتماد لغو شد."; render(true); });
+        }
         button("قطع دسترسی",()->{host.stop();host=null;status="اشتراک پایان یافت.";render(true);});
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -186,6 +228,11 @@ public final class SmsInboxActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) {
         super.onRequestPermissionsResult(code,permissions,grants);
+        if (code == 5 && host != null) {
+            host.setContacts(grants.length > 0 && grants[0]==0);
+            render(false);
+            return;
+        }
         if (code == 4 && host != null) {
             host.allowReplies(grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED);
             render(false);
