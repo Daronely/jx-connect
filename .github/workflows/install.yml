@@ -17,6 +17,7 @@ jobs:
           echo "edabdcdebe12637d2512e800262df3ed1c41a0ea64776e675c9ea9fd9d1bba63  inbox.apk" | sha256sum --check
           curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.4.0/JX-SMS-Inbox-0.4.apk -o update.apk
           echo "090b72615a2770e0d6e882c5c74987c772baf7f28c78fe86cb183582ef35ab0b  update.apk" | sha256sum --check
+      - run: python3 -m pip install zxing-cpp Pillow
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -32,3 +33,4 @@ jobs:
             adb shell am start -W -n org.jxconnect.inbox/org.jxconnect.SmsInboxActivity
             sleep 3
             adb shell pidof org.jxconnect.inbox
+            timeout 120 python3 protocol/tests/android-lan.py
