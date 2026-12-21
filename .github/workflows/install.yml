@@ -1,9 +1,8 @@
 name: Android 16 installation
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '.github/workflows/install.yml'
+  release:
+    types: [published]
 permissions:
   contents: read
 jobs:
@@ -16,6 +15,8 @@ jobs:
         run: |
           curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.2.0/JX-SMS-Inbox-0.2.apk -o inbox.apk
           echo "78c3f5043a1b23d609ae32471d524e3218c96dcc639f0ae3e46ea73df2e9c8a5  inbox.apk" | sha256sum --check
+          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.3.0/JX-SMS-Inbox-0.3.apk -o update.apk
+          echo "edabdcdebe12637d2512e800262df3ed1c41a0ea64776e675c9ea9fd9d1bba63  update.apk" | sha256sum --check
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -27,6 +28,7 @@ jobs:
           script: |
             adb shell getprop ro.build.version.release
             adb install inbox.apk
+            adb install -r update.apk
             adb shell am start -W -n org.jxconnect.inbox/org.jxconnect.SmsInboxActivity
             sleep 3
             adb shell pidof org.jxconnect.inbox

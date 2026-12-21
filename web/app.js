@@ -12,6 +12,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').ca
 let session, timer, request, thread = null, rows = [], initialized = false;
 let stream, scanId = 0, bannerTimer;
 function parseLink(raw) {
+  raw = raw.trim().replace(/^https:\/\/jx3\.ir\/connect\/#/, '');
   const match = raw.trim().match(/^https:\/\/((?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.[\d.]+):(\d{1,5})\/#([\w-]{43})$/);
   if (!match || !Number(match[2]) || Number(match[2]) > 65535) return null;
   const octets = match[1].split('.');
@@ -28,6 +29,10 @@ function stopCamera() {
 $('cancel').onclick = stopCamera;
 $('scan').onclick = async () => {
   const id = ++scanId;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('error').textContent = 'دوربین زنده در این مرورگر در دسترس نیست. از دکمهٔ عکس QR استفاده کن.';
+    return;
+  }
   $('error').textContent = '';
   $('scan').hidden = true;
   $('camera').hidden = false;
@@ -54,8 +59,34 @@ $('scan').onclick = async () => {
   } catch {
     if (scanId !== id) return;
     stopCamera();
-    $('error').textContent = 'دوربین در دسترس نیست. اجازهٔ دوربین را بررسی کن یا لینک خصوصی را وارد کن.';
+    $('error').textContent = 'در تنظیمات آیفون، Safari ← Camera را روی Ask بگذار یا با دوربین خود آیفون کد دوم را باز کن.';
   }
+};
+$('photo').onclick = () => {
+  stopCamera();
+  $('imageFile').click();
+};
+$('imageFile').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const scale = Math.min(1,1400 / Math.max(img.width,img.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    const result = jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+    if (!result) throw Error();
+    connect(result.data);
+  } catch {
+    $('error').textContent = 'کد خوانده نشد. یک عکس واضح از QR دوم بگیر.';
+  } finally { URL.revokeObjectURL(url); }
 };
 $('join').onclick = () => connect($('address').value);
 function connect(raw) {
@@ -76,6 +107,9 @@ function reset(reason = '') {
   clearTimeout(timer);
   session = null;
   if (request) request.abort();
+  replyMode = null;
+  composing = null;
+  $('draft').value = $('feedback').textContent = '';
   rows = [];
   initialized = false;
   thread = null;
@@ -94,7 +128,55 @@ function element(tag, value, cls) {
   if (cls) node.className = cls;
   return node;
 }
+let replyMode = null, composing = null, sending = false;
+function updateComposer() {
+  $('composer').hidden = thread === null || !initialized;
+  if (composing !== thread) {
+    composing = thread;
+    $('draft').value = $('feedback').textContent = '';
+  }
+  const eligible = /^[+]?[0-9]{8,15}$/.test(thread || '') && rows.some(r => r.sender === thread);
+  $('controls').hidden = !eligible || replyMode !== 'enabled';
+  $('guide').textContent = !eligible ? 'پاسخ فقط برای شماره‌های تلفن موجود در صندوق فعال است.' :
+    replyMode === 'enabled' ? '' : replyMode === 'disabled' ?
+      'در اندروید، زیر کد دوم «اجازهٔ پاسخ از آیفون» را بزن.' : 'برای پاسخ، نسخهٔ ۰٫۳ اندروید را نصب کن.';
+}
+$('send').onclick = async () => {
+  const row = rows.find(r => r.sender === thread);
+  const text = $('draft').value.trim();
+  if (!text) { $('feedback').textContent = 'متن پاسخ را بنویس.'; return; }
+  if (sending || !session || !row || replyMode !== 'enabled') return;
+  if (!confirm('ارسال پیامک از سیم‌کارت اندروید به ' + row.sender + '؟ هزینهٔ پیامک اعمال می‌شود.')) return;
+  const active = session;
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),b => b.toString(16).padStart(2,'0')).join('');
+  sending = $('send').disabled = $('draft').disabled = true;
+  $('feedback').textContent = 'در حال ارسال درخواست…';
+  const abort = new AbortController();
+  const timeout = setTimeout(() => abort.abort(),12000);
+  try {
+    const response = await fetch(active.url.replace('/inbox','/reply'),{
+      method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:abort.signal,
+      headers:{Authorization:'Bearer '+active.key,'Content-Type':'text/plain;charset=UTF-8'},
+      body:JSON.stringify({id:row.id,sender:row.sender,text,nonce})
+    });
+    if (!response.ok) throw Error();
+    const result = await response.json();
+    if (session !== active || thread !== row.sender) return;
+    if (result.status === 'submitted') {
+      $('draft').value = '';
+      $('feedback').textContent = 'درخواست به برنامهٔ پیامک اندروید سپرده شد. تحویل هنوز تأیید نشده.';
+    } else {
+      $('feedback').textContent = ({disabled:'اجازهٔ پاسخ را روی اندروید فعال کن.',limited:'چند ثانیه صبر کن.',duplicate:'درخواست تکراری بود.'})[result.status] || 'ارسال پذیرفته نشد. شماره و سیم‌کارت را بررسی کن.';
+    }
+  } catch {
+    if (session === active && thread === row.sender) $('feedback').textContent = 'نتیجه نامشخص است. پیش از تلاش دوباره پیام‌های ارسالی اندروید را بررسی کن.';
+  } finally {
+    clearTimeout(timeout);
+    sending = $('send').disabled = $('draft').disabled = false;
+  }
+};
 function render() {
+  updateComposer();
   const list = $('messages');
   list.textContent = '';
   $('back').hidden = thread === null;
@@ -152,7 +234,9 @@ async function refresh() {
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('notice').hidden = true,5000);
     }
-    const changed = !initialized || JSON.stringify(rows)!==JSON.stringify(next);
+    const mode = r.headers.get('X-JX-Reply');
+    const changed = mode !== replyMode || !initialized || JSON.stringify(rows)!==JSON.stringify(next);
+    replyMode = mode;
     rows = next;
     initialized = true;
     if (changed) render();
@@ -165,6 +249,7 @@ async function refresh() {
     $('messages').textContent = 'وای‌فای، گواهی و فعال بودن اشتراک اندروید را بررسی کن.';
     initialized = false;
     rows = [];
+    updateComposer();
   } finally {
     clearTimeout(timeout);
     if (current === request && session && !document.hidden) timer = setTimeout(refresh,5000);
@@ -175,3 +260,13 @@ document.addEventListener('visibilitychange',() => {
   else refresh();
 });
 window.addEventListener('pagehide',stopCamera);
+
+function openPairingLink() {
+  if (!location.hash) return;
+  const link = location.hash.slice(1);
+  history.replaceState(null,'',location.pathname);
+  reset();
+  connect(link);
+}
+window.addEventListener('hashchange',openPairingLink);
+openPairingLink();

@@ -40,8 +40,10 @@
 <details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
 <p>در اندروید نمایش پیامک‌ها را فعال کن. با دوربین آیفون QR اول را باز کن. در Settings ← General ← VPN &amp; Device Management اثر انگشت گواهی را با اندروید تطبیق بده و پروفایل را نصب کن. در General ← About ← Certificate Trust Settings اعتماد به گواهی JX را فعال کن.</p>
 <a href="https://github.com/Daronely/jx-connect/releases/latest" rel="noreferrer">دریافت برنامهٔ اندروید</a></details>
-<p>روی اندروید «نمایش QR صندوق» را بزن و کد دوم را اینجا اسکن کن.</p>
-<button class="primary" id="scan"><svg><use href="#qr"/></svg>اسکن QR صندوق</button>
+<p>روی اندروید «نمایش QR صندوق» را بزن و کد دوم را با دوربین خود آیفون یا همین‌جا اسکن کن.</p>
+<button class="primary" id="scan"><svg><use href="#qr"/></svg>اجازهٔ دوربین و اسکن صندوق</button>
+<button id="photo">گرفتن یا انتخاب عکس QR</button>
+<input type="file" id="imageFile" accept="image/*" hidden>
 <div id="camera" hidden><video muted playsinline></video><button id="cancel">بستن دوربین</button></div>
 <details><summary>ورود با لینک خصوصی</summary>
 <input id="address" dir="ltr" type="password" autocomplete="off" placeholder="https://192.168.…" aria-label="لینک خصوصی صندوق">
@@ -52,6 +54,14 @@
 <header><button id="back" hidden>پیام‌ها ‹</button><small id="status" role="status"></small><button id="disconnect">قطع اتصال</button></header>
 <h1 id="heading">پیام‌ها</h1>
 <label class="glass" id="filter"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="جستجو در پیام‌ها" aria-label="جستجو در پیام‌ها"></label>
+<section id="composer" hidden>
+<p id="guide"></p>
+<div id="controls" hidden>
+<textarea id="draft" rows="2" maxlength="420" dir="auto" placeholder="پاسخ با سیم‌کارت اندروید" aria-label="متن پاسخ"></textarea>
+<button id="send" class="primary">ارسال پیامک</button>
+</div>
+<small role="status" id="feedback"></small>
+</section>
 <div id="messages"></div>
 <button id="retry" hidden>تلاش دوباره</button>
 </section>

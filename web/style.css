@@ -58,3 +58,9 @@ article p{color:inherit;white-space:pre-wrap}
 @keyframes drop{from{transform:translateY(-110%)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){.glass,header,article{background:var(--paper);border:1px solid var(--line)}}
+#composer{padding:10px 0}
+#composer p,#feedback{font-size:14px}
+#draft{box-sizing:border-box;width:100%;padding:12px 16px;font:inherit;color:inherit;background:var(--glass);border-radius:18px;border:1px solid var(--line);resize:vertical}
+#send{min-height:44px}
+#photo{margin-top:8px}
+#send:disabled{opacity:.55}

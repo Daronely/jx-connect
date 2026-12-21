@@ -71,7 +71,7 @@ public final class SmsInboxActivity extends Activity {
         panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(24,40,24,24); panel.setGravity(Gravity.CENTER_HORIZONTAL);
         scroll.addView(panel); setContentView(scroll);
         label("صندوق پیامک", 28);
-        if (!starting) alerts();
+        if (!starting && host == null) alerts();
         if (host == null) {
             label(status, 17);
             if (!starting) button("نمایش پیامک در آیفون", () -> {
@@ -82,13 +82,20 @@ public final class SmsInboxActivity extends Activity {
         }
         label(certificate ? "اولین اتصال: گواهی را اسکن و اثر انگشت را پیش از اعتماد بررسی کن." : "QR صندوق را با دوربین آیفون باز کن.", 18);
         try {
-            BitMatrix matrix = new MultiFormatWriter().encode(certificate ? host.getCertificateLink() : host.getLink(), BarcodeFormat.QR_CODE, 400,400);
+            BitMatrix matrix = new MultiFormatWriter().encode(certificate ? host.getCertificateLink() : host.getWebLink(), BarcodeFormat.QR_CODE, 400,400);
             int[] pixels = new int[160000];
             for(int i=0;i<pixels.length;i++) pixels[i]=matrix.get(i%400,i/400)?0xff000000:0xffffffff;
             ImageView image = new ImageView(this);
             image.setImageBitmap(Bitmap.createBitmap(pixels,400,400,Bitmap.Config.ARGB_8888));
-            image.setAdjustViewBounds(true); panel.addView(image);
+            int side = Math.min(getResources().getDisplayMetrics().widthPixels - 60,
+                (int)(310 * getResources().getDisplayMetrics().density));
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            panel.addView(image, side, side);
         } catch(Exception failure) { label("نمایش QR ممکن نشد.",16); }
+        if (certificate) {
+            label(host.getCertificateLink(), 15);
+            label("با دوربین خود آیفون باز کن و در Safari دانلود پروفایل را تأیید کن.", 16);
+        }
         if (certificate) button("ذخیرهٔ گواهی برای انتقال دستی", () -> {
             Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/pkix-cert")
                     .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE, "JX-Connect.cer");
@@ -96,6 +103,24 @@ public final class SmsInboxActivity extends Activity {
         });
         if(certificate) label("SHA-256\n"+host.getFingerprint(),14);
         button(certificate?"گواهی نصب شده؛ نمایش QR صندوق":"نمایش QR گواهی",()->render(!certificate));
+        if (!certificate) {
+            button(host.repliesEnabled() ? "غیرفعال کردن پاسخ" : "اجازهٔ پاسخ از آیفون", () -> {
+                if (host.repliesEnabled()) {
+                    host.allowReplies(false);
+                    render(false);
+                    return;
+                }
+                new android.app.AlertDialog.Builder(this).setTitle("پاسخ در این اتصال")
+                    .setMessage("دارندهٔ این QR می‌تواند از سیم‌کارت پیش‌فرض به شماره‌های صندوق پاسخ بدهد. هزینهٔ پیامک با شماست.")
+                    .setNegativeButton("لغو", null)
+                    .setPositiveButton("اجازه می‌دهم", (dialog, which) -> {
+                        if (checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
+                            host.allowReplies(true);
+                            render(false);
+                        } else requestPermissions(new String[]{Manifest.permission.SEND_SMS}, 4);
+                    }).show();
+            });
+        }
         button("قطع دسترسی",()->{host.stop();host=null;status="اشتراک پایان یافت.";render(true);});
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -108,6 +133,12 @@ public final class SmsInboxActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) {
         super.onRequestPermissionsResult(code,permissions,grants);
+        if (code == 4 && host != null) {
+            host.allowReplies(grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED);
+            render(false);
+            if (!host.repliesEnabled()) Toast.makeText(this, "اجازهٔ ارسال پیامک داده نشد", Toast.LENGTH_LONG).show();
+            return;
+        }
         if (code == 3) {
             if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) enableAlerts();
             else { pendingKey = null; Toast.makeText(this, "مجوز دریافت پیامک داده نشد", Toast.LENGTH_LONG).show(); }

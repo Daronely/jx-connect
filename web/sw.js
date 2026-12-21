@@ -1,4 +1,4 @@
-const cacheName = 'jx-shell-02';
+const cacheName = 'jx-shell-03';
 const files = ['./','./style.css','./icon.png','./app.js','./app.webmanifest','./jsQR.js'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
 self.addEventListener('install', event => event.waitUntil(
