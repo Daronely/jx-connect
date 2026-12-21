@@ -1,0 +1,50 @@
+name: Windows installer diagnostics
+on:
+  push:
+    paths: ['windows/**', '.github/workflows/windows-installer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise installer with simulated USB and package manager results
+        shell: powershell
+        working-directory: windows
+        run: |
+          New-Item -ItemType Directory platform-tools
+          Add-Type -OutputType ConsoleApplication -OutputAssembly "$pwd\platform-tools\adb.exe" -TypeDefinition @'
+          using System;
+          public class Stub {
+            public static int Main(string[] args) {
+              var mode = Environment.GetEnvironmentVariable("JX_TEST");
+              var command = String.Join(" ", args);
+              if (command == "-d get-state" && mode == "unauthorized") {
+                Console.Error.WriteLine("error: device unauthorized."); return 1;
+              }
+              if (command.StartsWith("-d install")) {
+                if (mode == "denied") {
+                  Console.Error.WriteLine("Failure [INSTALL_FAILED_USER_RESTRICTED: cancelled]"); return 1;
+                }
+                Console.WriteLine("Success");
+              }
+              if (command.StartsWith("-d shell pm path") && mode == "ok") Console.WriteLine("package:/data/app/base.apk");
+              return 0;
+            }
+          }
+          '@
+          function Test-JxResult($scenario, $expected) {
+            $env:JX_TEST = $scenario
+            Remove-Item JX-result.txt -ErrorAction SilentlyContinue
+            cmd.exe /c "JX-Update.cmd <nul"
+            if ((Get-Content JX-result.txt -Raw) -notmatch $expected) { throw "Unexpected result for $scenario" }
+          }
+          Test-JxResult missing APK_MISSING
+          curl.exe -fsSL https://github.com/Daronely/jx-connect/releases/download/v0.3.0/JX-SMS-Inbox-0.3.apk -o JX-SMS-Inbox-0.3.apk
+          Test-JxResult unauthorized UNAUTHORIZED
+          Test-JxResult denied INSTALL_FAILED_USER_RESTRICTED
+          Test-JxResult missingPackage VERIFY_FAILED
+          Test-JxResult ok SUCCESS
