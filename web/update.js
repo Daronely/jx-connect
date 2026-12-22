@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const version = '0.5.0';
+  const version = '0.5.1';
   const sw = navigator.serviceWorker;
   const status = $('updateStatus');
   let checking = false, loading = false, queued = false;
@@ -37,15 +37,26 @@
     checking = true;
     status.textContent = 'در حال بررسی…';
     const abort = new AbortController();
-    const timeout = setTimeout(()=>abort.abort(),10000);
+    const timeout = setTimeout(()=>abort.abort(),20000);
     try {
-      const registration = await sw.register('./sw.js',{updateViaCache:'none'});
-      await registration.update();
+      // A slow first install must not block the manifest request.
+      const wasControlled = !!sw.controller;
+      const registration = sw.register('./sw.js',{updateViaCache:'none'}).then(async reg => {
+        if (wasControlled && !reg.installing) await reg.update();
+        return reg;
+      }).catch(()=>null);
       const response = await fetch('./version.json?t='+Date.now(),{cache:'no-store',signal:abort.signal});
       if (!response.ok) throw Error();
       const latest = (await response.json()).version;
       status.textContent = latest === version ? 'آخرین نسخه نصب است.' : 'در انتظار فعال شدن نسخهٔ جدید…';
-      await activate(repair && latest === version);
+      if (repair || latest !== version) {
+        const ready = await Promise.race([registration, new Promise(resolve=>{
+          if (abort.signal.aborted) resolve(null);
+          else abort.signal.addEventListener('abort',()=>resolve(null),{once:true});
+        })]);
+        if (!ready || !sw.controller) throw Error();
+        await activate(repair && latest === version);
+      }
     } catch { status.textContent = 'بررسی آنلاین ممکن نشد. نسخهٔ فعلی در دسترس است.'; }
     finally { clearTimeout(timeout); checking = false; if (queued) { queued = false; check(true); } }
   }

@@ -2,6 +2,11 @@
 
 The Android phone with the SIM hosts the SMS inbox. The receiver is an iPhone 7 running iOS 15.8.8 without a SIM. The user prioritized a simple way to view incoming SMS in Safari over a signed iOS app. No cloud backend is part of this flow.
 
+## Release checkpoint
+
+- Android v0.5.0 is commit 29edc31. [Android 16 installation](https://github.com/Daronely/jx-connect/actions/runs/51027001043) passed the signed 0.4 upgrade, ping, QR, TLS, contact denial, persistent reconnect after force-stop, expired session and replay checks. [Windows diagnostics](https://github.com/Daronely/jx-connect/actions/runs/51027000824) used simulated adb responses.
+- Hosted web 0.5.1 is a subsequent web-only patch. Version requests run independently of worker installation. Live files were compared after deployment. Desktop Chromium passed live version detection and offline shell startup. A local migration test used the previous da78148 client and forced a worker update before reopening. Safari 15 hardware, multicast on hotspot, VPN routing, real SMS and email on the new build remain unverified.
+
 ## 0.5 operational notes
 
 - The owner reported a working SMS send on 0.4. Real iOS checks for 0.5 remain separate from emulator and Chromium tests.
