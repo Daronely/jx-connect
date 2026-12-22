@@ -23,3 +23,16 @@ assert.equal(await run('getUpdates',env.BOT_TOKEN,' '.repeat(8193)),413);
 assert.equal(await run('getUpdates',env.BOT_TOKEN),200);
 assert.equal(calls,1);
 console.log('Relay auth, size, method and destination checks passed with a mocked Telegram endpoint');
+for(const [kind,status] of [['no-token','TOKEN_MISSING_OR_FORMAT'],['invalid','TOKEN_REJECTED'],['hook','WEBHOOK_ACTIVE'],['offline','NETWORK_ERROR']]){
+  const probe=(await import('../../relay/worker.mjs?'+kind)).default;
+  globalThis.fetch=async url=>{
+    if(kind==='offline') throw Error();
+    if(kind==='invalid') return new Response('',{status:401});
+    return Response.json({ok:true,result:url.endsWith('/getMe')?{is_bot:true}:{url:'sensitive_fixture'}});
+  };
+  const response=await probe.fetch(new Request('https://worker.invalid/health'),kind==='no-token'?{}:env);
+  const result=await response.text();
+  assert(result.startsWith(status));
+  assert(!result.includes('sensitive_fixture'));
+}
+console.log('Health failure cases passed');
