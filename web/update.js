@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const version = '0.12.0';
+  const version = '0.13.0';
   const sw = navigator.serviceWorker;
   const status = $('updateStatus');
   let checking = false, loading = false, queued = false;
@@ -22,7 +22,7 @@
     if (!repair && active === version) return;
     if (loading) return;
     if (!$('preview').hidden || sending || $('draft').value || stream || $('approval').textContent || (session && !remembered)) {
-      status.textContent = 'نسخه آماده است. پس از پایان کار، برنامه را دوباره باز کن.';
+      status.textContent = tr('نسخه آماده است. پس از پایان کار، برنامه را دوباره باز کن.');
       return;
     }
     const guard = 'jx-reload-'+active;
@@ -35,7 +35,7 @@
     if (!sw) return;
     if (checking) { queued = queued || repair; return; }
     checking = true;
-    status.textContent = 'در حال بررسی…';
+    status.textContent = tr('در حال بررسی…');
     const abort = new AbortController();
     const timeout = setTimeout(()=>abort.abort(),20000);
     try {
@@ -48,7 +48,7 @@
       const response = await fetch('./version.json?t='+Date.now(),{cache:'no-store',signal:abort.signal});
       if (!response.ok) throw Error();
       const latest = (await response.json()).version;
-      status.textContent = latest === version ? 'آخرین نسخه نصب است.' : 'در انتظار فعال شدن نسخهٔ جدید…';
+      status.textContent = latest === version ? tr('آخرین نسخه نصب است.') : tr('در انتظار فعال شدن نسخهٔ جدید…');
       if (repair || latest !== version) {
         const ready = await Promise.race([registration, new Promise(resolve=>{
           if (abort.signal.aborted) resolve(null);
@@ -68,11 +68,11 @@
         }
         await activate(repair);
       }
-    } catch { status.textContent = 'بررسی آنلاین ممکن نشد. نسخهٔ فعلی در دسترس است.'; }
+    } catch { status.textContent = tr('بررسی آنلاین ممکن نشد. نسخهٔ فعلی در دسترس است.'); }
     finally { clearTimeout(timeout); checking = false; if (queued) { queued = false; check(true); } }
   }
   if (!sw) {
-    status.textContent = 'به‌روزرسانی خودکار در این مرورگر پشتیبانی نمی‌شود.';
+    status.textContent = tr('به‌روزرسانی خودکار در این مرورگر پشتیبانی نمی‌شود.');
     $('repair').hidden = $('update').hidden = true;
     return;
   }

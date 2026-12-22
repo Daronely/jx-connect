@@ -1,5 +1,9 @@
 # Working on JX Connect
 
+## Navigation preference
+
+Swipe right (finger moves from left to right, increasing clientX) to go back in both Persian and English, including messages, calls, gallery, device and notifications. Never reverse this for RTL. Preserve vertical scrolling, sliders, pinch zoom and draft confirmation.
+
 ## Start here
 
 Read [project handoff](docs/HANDOFF.md) and [Persian installation guide](docs/SMS-FA.md).

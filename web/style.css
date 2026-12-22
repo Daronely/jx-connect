@@ -425,3 +425,69 @@ article:active{opacity:.82}
 .callItem span{grid-column:1/-1}
 .callItem.missed b{color:var(--danger)}
 #callHistory:empty{display:none}
+
+/* Device shortcuts and motion */
+.mast{direction:rtl}
+#hub:not(.ready) #preferences{visibility:hidden}
+#preferences{color:var(--blue)}
+.deviceCard{position:relative}
+#device{direction:rtl;gap:4px;padding-right:18px;background-size:44% auto,auto,auto}
+#deviceName{max-width:57%;line-height:1.28;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-align:right}
+#device .sync{font-size:11px;min-height:32px;padding-right:38px;direction:inherit}
+#refreshPhone{position:absolute;right:13px;top:calc(50% + 17px);width:40px;height:40px;color:white;background:#ffffff29;box-shadow:inset 0 1px 2px #ffffff77}
+#refreshPhone svg{width:19px}
+#device .signal{position:absolute;left:5%;top:20%;width:8%;height:auto;transform:rotate(-18deg);stroke-width:3}
+.moving .ready .signal path{animation:pulse 3.2s ease-in-out infinite}
+.moving .ready .signal path:nth-child(2){animation-delay:-.22s}
+.moving .ready .signal path:nth-child(3){animation-delay:-.44s}
+.moving .ready .signal{animation:floatSignal 3.2s ease-in-out infinite}
+@keyframes pulse{0%,55%,100%{opacity:1}76%{opacity:.18}}
+@keyframes floatSignal{50%{transform:rotate(-18deg) scale(1.11)}}
+.moving #accessPanel,.moving #callsPage,.moving #inbox:not(.home) header{animation:rise .23s ease-out}
+#photos .appIcon{background:linear-gradient(155deg,#fff,#edf3ff);padding:4px;box-shadow:0 6px 12px #283e8926,inset 0 1px white}
+#noticeApp .appIcon{background:linear-gradient(140deg,#b397ff,#6745df);box-shadow:0 5px 14px #6347eb35,inset 0 2px 2px #ffffff80}
+#callHistory{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;overflow:visible}
+#callHistory .callItem{grid-template-columns:38px minmax(0,1fr) auto;gap:2px 10px;margin-bottom:10px;padding:14px;border:0;border-radius:20px;box-shadow:var(--shadow);background:rgba(var(--ice),var(--opacity))}
+.callItem i{grid-row:1/3;display:grid;place-items:center;width:37px;height:37px;border-radius:50%;background:#687aa4;color:white;font:700 22px Arial,sans-serif}
+.incoming i{background:linear-gradient(140deg,#1cd6a1,#00865b)}
+.outgoing i,.missed i{background:linear-gradient(140deg,#ff8062,#d91c4c)}
+.callItem b{font-size:16px;line-height:1.55}
+.callItem small{font-size:12px}
+#callHistory .callItem span{grid-column:2/-1;font-size:13px}
+#alertsList .alertItem{padding:14px 16px;margin:14px 0}
+.alertItem .metric{justify-content:flex-start;padding:0 0 10px;gap:10px}
+.alertItem .avatar{width:36px;height:36px;font-size:15px;color:white}
+.alertItem .metric span:not(.avatar){color:var(--ink);font-weight:700}
+.alertItem .metric b{margin-inline-start:auto;font-size:12px;font-weight:450;color:var(--muted)}
+.alertItem p{font-size:15px;line-height:1.7;padding:2px 0}
+.alertItem button{margin:10px 0 0 4px;min-height:36px;padding:0 12px;background:var(--frost);border-radius:20px}
+#levels label{grid-template-columns:70px minmax(0,1fr) 24px;margin-top:8px}
+#levels input{width:100%;height:44px;min-height:44px;-webkit-appearance:none;appearance:none;border-radius:24px;
+ background:linear-gradient(to right,#428dff var(--level),var(--line) var(--level)) center/100% 20px no-repeat;clip-path:inset(0 round 20px)}
+#levels input::-webkit-slider-thumb{-webkit-appearance:none;width:29px;height:29px;border-radius:50%;background:linear-gradient(145deg,white,#d5ecff);box-shadow:0 3px 8px #183a8440,inset 0 1px white}
+.moving #levels input::-webkit-slider-thumb{transition:transform .18s ease-out}
+#levels input:active::-webkit-slider-thumb{transform:scale(1.15)}
+#locate{border-radius:24px;min-height:48px;background:linear-gradient(125deg,#269cfc,#354ad7);box-shadow:inset 0 2px 2px #ffffff6e,0 6px 12px #154fc729}
+#ringer [aria-pressed=true]{background:rgba(var(--ice),.86)}
+#power{-webkit-appearance:none;appearance:none;overflow:hidden;border:none;border-radius:10px}
+#power::-webkit-progress-bar{background:#ffffff42}
+#power::-webkit-progress-value{background:linear-gradient(90deg,#61f3ce,#b1ffb5);border-radius:10px}
+[lang=en] .steps,[lang=en] details p,[lang=en] .group button,[lang=en] .group p,[lang=en] #heading,[lang=en] .row,[lang=en] .person,[lang=en] .preview b,[lang=en] .preview span,[lang=en] #draft:placeholder-shown{text-align:left}
+[lang=en] .bar button:first-child svg{transform:rotate(180deg)}
+[lang=en] .conversation #heading{text-align:center}
+[lang=en] .apps .arrow{left:auto;right:12px;transform:scaleX(-1)}
+[lang=en] .apps b{font-size:16px}
+[lang=en] .apps button{padding-inline:13px}
+[lang=en] .sheetHead button{right:12px;left:auto}
+[lang=en] .sheetHead h2{font-size:16px}
+[lang=en] .group label{font-size:14px}
+[lang=en] output{margin-left:0;margin-right:auto}
+[lang=en] #device .sync{direction:ltr}
+[lang=en] #simWrap{direction:ltr}
+[lang=en] #ringer button{font-size:13px}
+[lang=en] #pad{direction:ltr}
+@media(max-width:350px),(max-height:500px){
+ #device #deviceName{font-size:16px;-webkit-line-clamp:1}
+ #device .sync{font-size:10px}
+ #refreshPhone{top:calc(50% + 11px)}
+}

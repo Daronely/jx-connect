@@ -22,9 +22,5 @@
    <circle cx="32" cy="9" r="2" fill="#0c2450"/>
   </g>
  </g>
- <g fill="none" stroke="white" stroke-width="3.3" stroke-linecap="round" transform="translate(20 30) rotate(-17)">
-  <path d="M0 8Q13 -2 26 8M5 14Q13 7 21 14M10 20Q13 17 16 20"/>
-  <circle cx="13" cy="25" r=".7"/>
- </g>
  <path d="M122 91q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8" fill="#bff4ff"/>
 </svg>

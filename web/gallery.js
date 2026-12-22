@@ -10,7 +10,7 @@ function setupGallery() {
   let listing, viewer, frame, complete, reading, failed, scrollPosition = 0;
   let stride = 0, columns = 3, scrolling;
   const gap = 4;
-  const number = n => n.toLocaleString('fa-IR');
+  const number = n => n.toLocaleString(locale);
 
   function icon(name) {
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -22,12 +22,12 @@ function setupGallery() {
   }
   function status() {
     if (!box.hidden) return;
-    progress.textContent = ids.length ? number(ids.length)+(complete?' مورد':' مورد تا اینجا') :
-      reading ? 'دریافت از اندروید…' : '';
+    progress.textContent = ids.length ? number(ids.length)+(complete?tr(' مورد'):tr(' مورد تا اینجا')) :
+      reading ? tr('دریافت از اندروید…') : '';
     hint.hidden = !(failed || (complete && !ids.length));
-    hint.textContent = failed ? 'فهرست دریافت نشد. دوباره تازه‌سازی کن.' :
-      panel.dataset.permission === 'disabled' ? 'دسترسی گالری را در تنظیمات اندروید روشن کن.' :
-      'رسانه‌ای پیدا نشد. دسترسی به عکس‌ها و ویدیوها را در اندروید بررسی کن.';
+    hint.textContent = failed ? tr('فهرست دریافت نشد. دوباره تازه‌سازی کن.') :
+      panel.dataset.permission === 'disabled' ? tr('دسترسی گالری را در تنظیمات اندروید روشن کن.') :
+      tr('رسانه‌ای پیدا نشد. دسترسی به عکس‌ها و ویدیوها را در اندروید بررسی کن.');
     $('reloadMedia').classList.toggle('busy',reading);
   }
   async function nextPage() {
@@ -72,7 +72,7 @@ function setupGallery() {
     const unavailable = () => {
       if (visible.get(index) !== tile) return;
       tile.button.replaceChildren(icon('landscape'));
-      tile.button.setAttribute('aria-label','باز کردن مورد '+number(index+1)+' بدون پیش‌نمایش');
+      tile.button.setAttribute('aria-label',tr('باز کردن مورد ')+number(index+1)+tr(' بدون پیش‌نمایش'));
     };
     try {
       const response = await media('/media?thumb=1&id='+encodeURIComponent(ids[index]),request);
@@ -111,7 +111,7 @@ function setupGallery() {
     for (let i=first;i<end;i++) {
       if (!visible.has(i)) {
         const button = element('button','');
-        button.setAttribute('aria-label','باز کردن مورد '+number(i+1));
+        button.setAttribute('aria-label',tr('باز کردن مورد ')+number(i+1));
         button.onclick = ()=>open(i);
         grid.append(button);
         visible.set(i,{button});
@@ -137,7 +137,7 @@ function setupGallery() {
     box.hidden = true;
     tiles.hidden = $('reloadMedia').hidden = false;
     panel.classList.remove('viewing');
-    $('mediaTitle').textContent = 'گالری';
+    $('mediaTitle').textContent = tr('گالری');
     tiles.scrollTop = scrollPosition;
     status();
     schedule();
@@ -175,9 +175,9 @@ function setupGallery() {
     tiles.hidden = $('reloadMedia').hidden = hint.hidden = true;
     panel.classList.add('viewing');
     box.hidden = false;
-    $('mediaTitle').textContent = 'مورد '+number(index+1);
+    $('mediaTitle').textContent = tr('مورد ')+number(index+1);
     progress.textContent = '';
-    box.textContent = 'در حال دریافت فایل…';
+    box.textContent = tr('در حال دریافت فایل…');
     try {
       const blob = await (await media('/media?id='+encodeURIComponent(ids[index]),controller)).blob();
       if (controller.signal.aborted) return;
@@ -185,14 +185,14 @@ function setupGallery() {
       const file = document.createElement(video?'video':'img');
       const original = URL.createObjectURL(blob);
       const stage = element('div','','stage');
-      const save = element('a','دانلود فایل اصلی','primary');
+      const save = element('a',tr('دانلود فایل اصلی'),'primary');
       save.prepend(icon('saveIcon'));
       save.href = original;
       const name = 'JX-'+(index+1);
       save.download = name+'.'+(blob.type.split('/')[1]||'bin').replace('quicktime','mov');
-      $('mediaTitle').textContent = (video?'ویدیو ':'عکس ')+number(index+1);
-      progress.textContent = blob.size < 1048576 ? number(Math.ceil(blob.size/1024))+' کیلوبایت' :
-        (blob.size/1048576).toLocaleString('fa-IR',{maximumFractionDigits:1})+' مگابایت';
+      $('mediaTitle').textContent = (video?tr('ویدیو '):tr('عکس '))+number(index+1);
+      progress.textContent = blob.size < 1048576 ? number(Math.ceil(blob.size/1024))+tr(' کیلوبایت') :
+        (blob.size/1048576).toLocaleString(locale,{maximumFractionDigits:1})+tr(' مگابایت');
       if (video) file.controls = file.playsInline = true;
       else {
         file.alt = $('mediaTitle').textContent;
@@ -201,7 +201,7 @@ function setupGallery() {
         };
       }
       file.onerror = () => {
-        if (!controller.signal.aborted) stage.textContent = 'پیش‌نمایش این فرمت ممکن نیست.';
+        if (!controller.signal.aborted) stage.textContent = tr('پیش‌نمایش این فرمت ممکن نیست.');
       };
       controller.signal.addEventListener('abort',()=>{
         if (video) file.pause();
@@ -211,7 +211,7 @@ function setupGallery() {
       box.replaceChildren(stage,save);
       file.src = original;
     } catch {
-      if (!controller.signal.aborted) box.textContent = 'فایل در دسترس نیست. اشتراک را بررسی کن.';
+      if (!controller.signal.aborted) box.textContent = tr('فایل در دسترس نیست. اشتراک را بررسی کن.');
     }
   }
 
@@ -233,11 +233,11 @@ function setupGallery() {
       tools.append(button);
       return button;
     }
-    const minus = control('کوچک‌نمایی','zoomOut',()=>scale(zoom/1.5));
-    const plus = control('بزرگ‌نمایی','zoomIn',()=>scale(zoom*1.5));
-    control('چرخش ۹۰ درجه','rotateIcon',()=>{ turns = (turns+1)%4; change(); });
-    control('قرینهٔ افقی','flipIcon',()=>{ mirror = !mirror; change(); });
-    const undo = control('بازنشانی تصویر','refresh',()=>{ turns=0; mirror=false; change(); });
+    const minus = control(tr('کوچک‌نمایی'),'zoomOut',()=>scale(zoom/1.5));
+    const plus = control(tr('بزرگ‌نمایی'),'zoomIn',()=>scale(zoom*1.5));
+    control(tr('چرخش ۹۰ درجه'),'rotateIcon',()=>{ turns = (turns+1)%4; change(); });
+    control(tr('قرینهٔ افقی'),'flipIcon',()=>{ mirror = !mirror; change(); });
+    const undo = control(tr('بازنشانی تصویر'),'refresh',()=>{ turns=0; mirror=false; change(); });
     function draw() {
       const w = stage.clientWidth, h = stage.clientHeight;
       const width = turns%2 ? img.naturalHeight : img.naturalWidth;
@@ -283,15 +283,15 @@ function setupGallery() {
       const h = Math.max(1,Math.round(img.naturalHeight*ratio));
       canvas.width = turns%2?h:w;
       canvas.height = turns%2?w:h;
-      message.textContent = 'در حال آماده‌سازی نسخهٔ ویرایش‌شده…';
+      message.textContent = tr('در حال آماده‌سازی نسخهٔ ویرایش‌شده…');
       const finish = blob => {
         canvas.width = canvas.height = 1;
         if (signal.aborted || current !== revision) return;
-        if (!blob) { message.textContent = 'ذخیرهٔ ویرایش ممکن نشد.'; return; }
+        if (!blob) { message.textContent = tr('ذخیرهٔ ویرایش ممکن نشد.'); return; }
         copy.href = edited = URL.createObjectURL(blob);
-        copy.replaceChildren(icon('saveIcon'),'دانلود نسخهٔ ویرایش‌شده');
+        copy.replaceChildren(icon('saveIcon'),tr('دانلود نسخهٔ ویرایش‌شده'));
         copy.hidden = false;
-        message.textContent = 'عکس ثابت PNG · '+number(turns%2?h:w)+' × '+number(turns%2?w:h);
+        message.textContent = tr('عکس ثابت PNG · ')+number(turns%2?h:w)+' × '+number(turns%2?w:h);
       };
       try {
         const ctx = canvas.getContext('2d');
@@ -362,7 +362,7 @@ function setupGallery() {
   tiles.ontouchstart=e=>{finger=e.touches.length===1?e.touches[0]:null;};
   tiles.ontouchend=e=>{
     const end=e.changedTouches[0];
-    if(finger && finger.clientX-end.clientX>90 && Math.abs(finger.clientY-end.clientY)<40) leave();
+    if(finger && end.clientX-finger.clientX>90 && Math.abs(finger.clientY-end.clientY)<40) leave();
     finger=null;
   };
   return {showLibrary,leave};

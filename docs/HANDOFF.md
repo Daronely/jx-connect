@@ -1,5 +1,9 @@
 # Project handoff
 
+## Hosted 0.13.0 with Lite 0.12 (12)
+
+Web-only release based on 609dd5f. Keep settings at top left and swipe right for back in either language (see AGENTS.md). language.js loads before the UI scripts. Refresh and device details are separate controls. Model, history and active notices use existing permissions. Notification badges use app initials because Lite 0.12 supplies no pictures. Retry contact retrieval after failures and refresh names periodically. Check keypad volume, touch gestures and motion on real iOS hardware. No Android signing or installation changes.
+
 ## Lite 0.12 (12) and hosted 0.12.0
 
 Based on d0a4c9d. Install over 0.9 with the same signer. Keep the 0.11 web features. GET /device, /audio, /history, /notices and POST /audio, /notice-action use the hosted HTTPS origin, known host, bearer and approved or resumed browser. Lite wires PhoneActions into SharingService. Contacts, gallery and SMS send selections persist alongside the approved browser, cleared on forgetting. Device-level network preferences (audio, call log, all/selected notification sources) survive browser replacement. Review before approving another device. Android permission revocation still applies. Never persist session bearers.

@@ -49,7 +49,7 @@ def phone(url, options):
             assert options['body']==dict(id='x',action='clear',text='')
             return {'data':dict(status='submitted')}
         if path=='history':
-            return {'data':dict(status='ok',rows=[dict(type=3,date=1234,duration=0,name='Caller')])}
+            return {'data':dict(status='ok',rows=[dict(type=3,date=1234,duration=0,name='Caller'),dict(type=2,date=2345,duration=464,name='Outbound'),dict(type=1,date=3456,duration=9,name='Inbound')])}
         if path == 'call':
             return {'data':{'status':call_status}}
         if path == 'gallery':
@@ -123,13 +123,27 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.add_init_script('Object.defineProperty(navigator,"standalone",{value:true})')
     page.goto(origin+'/connect/#https://192.168.1.2:43871/#'+'a'*43)
     page.wait_for_selector('#hub.ready')
+    page.locator('#deviceName',has_text='Mock').wait_for()
+    page.click('#refreshPhone')
+    assert not page.is_visible('#panelBack')
     page.click('#device')
     page.wait_for_selector('#locate')
     assert page.locator('#power').get_attribute('value')=='75'
     assert 'گزارش نمی‌شود' in page.inner_text('#stats')
     page.click('#locate')
     page.locator('#locate',has_text='قطع').wait_for()
-    page.click('#panelBack')
+    def swipe_panel(start,end):
+        page.locator('#accessPanel').evaluate('''(el,[start,end])=>{
+            for(const [type,x] of [['touchstart',start],['touchend',end]]){
+                const event=new Event(type,{bubbles:true});
+                event.touches=event.changedTouches=[{clientX:x,clientY:100}];
+                el.dispatchEvent(event);
+            }
+        }''',[start,end])
+    swipe_panel(220,60)
+    assert page.is_visible('#panelBack')
+    swipe_panel(60,220)
+    assert not page.is_visible('#panelBack')
     page.click('#noticeApp')
     page.wait_for_selector('.alertItem')
     assert '<b>plain</b>' in page.inner_text('#alertsList')
@@ -145,6 +159,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#goHome')
     page.click('#callApp')
     page.wait_for_selector('#callHistory .missed')
+    expect(page.locator('.callItem.outgoing')).to_contain_text('۷ دقیقه ۴۴ ثانیه')
     page.check('#listen')
     page.wait_for_selector('#ring')
     page.evaluate('pollCalls()')
@@ -245,6 +260,8 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         touch('touchstart',300,300); touch('touchend',260,90);
         if (!document.getElementById('inbox').classList.contains('conversation')) throw Error('vertical swipe');
         touch('touchstart',300,300); touch('touchend',70,310);
+        if (!document.getElementById('inbox').classList.contains('conversation')) throw Error('left swipe');
+        touch('touchstart',70,300); touch('touchend',300,310);
     }''')
     page.locator('.row').first.wait_for()
     expect(page.locator('.row b')).to_have_text('مخاطب آزمایشی')
@@ -269,6 +286,11 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#goHome')
     page.click('#preferences')
     page.locator('#settings').wait_for()
+    page.click('[data-lang=en]')
+    assert page.locator('html').get_attribute('dir')=='ltr'
+    assert 'Language' in page.inner_text('#settings')
+    page.click('[data-lang=fa]')
+    assert page.locator('html').get_attribute('dir')=='rtl'
     page.click('[data-mode=dark]')
     assert page.evaluate('document.documentElement.classList.contains("dark")')
     page.set_input_files('#wallFile','web/icon.png')
