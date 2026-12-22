@@ -1,26 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 150">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 165 174">
  <defs>
-  <linearGradient id="frame" x2=".95" y2=".38"><stop stop-color="#f8ffff"/><stop offset=".25" stop-color="#88c9ff"/><stop offset=".7" stop-color="#497bf6"/><stop offset="1" stop-color="#9fddff"/></linearGradient>
-  <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#91c5ff"/><stop offset=".15" stop-color="#204abc"/><stop offset=".6" stop-color="#88c6ff"/><stop offset=".95" stop-color="#233ead"/><stop offset="1" stop-color="#bbdeff"/></linearGradient>
-  <linearGradient id="screen" x2=".8" y2="1"><stop stop-color="#07dfff"/><stop offset=".6" stop-color="#217bff"/><stop offset="1" stop-color="#272096"/></linearGradient>
-  <linearGradient id="wave" x2=".5" y2=".8"><stop stop-color="#bffbff"/><stop offset=".5" stop-color="#5ca4ff"/><stop offset="1" stop-color="#4542e3"/></linearGradient>
-  <clipPath id="screenClip"><rect x="4" y="4" width="56" height="111" rx="9"/></clipPath>
+  <linearGradient id="titanium" x2=".8" y2=".6">
+   <stop stop-color="#98eaff"/><stop offset=".09" stop-color="#5181cc"/><stop offset=".28" stop-color="#23417b"/><stop offset=".42" stop-color="#a1bcfa"/><stop offset=".54" stop-color="#e2fcff"/><stop offset=".84" stop-color="#335692"/><stop offset="1" stop-color="#96b6fd"/>
+  </linearGradient>
+  <linearGradient id="rim" x2=".4" y2=".85"><stop stop-color="#fff"/><stop offset=".25" stop-color="#73ccff"/><stop offset=".65" stop-color="#416daf"/><stop offset="1" stop-color="#adfbff"/></linearGradient>
+  <linearGradient id="blue" x1="0" x2=".6" y2="1"><stop stop-color="#061255"/><stop offset=".36" stop-color="#2824cc"/><stop offset=".68" stop-color="#038cff"/><stop offset="1" stop-color="#3ef8ff"/></linearGradient>
+  <linearGradient id="water" x1=".85" x2=".48" y2="1"><stop stop-color="#f8ffff"/><stop offset=".06" stop-color="#73faff"/><stop offset=".32" stop-color="#2895ff"/><stop offset=".61" stop-color="#4446fc"/><stop offset="1" stop-color="#1b0c85"/></linearGradient>
+  <linearGradient id="blue2" x1=".62" y1=".05" x2=".37" y2=".78"><stop stop-color="#b3ffff"/><stop offset=".18" stop-color="#40eaff"/><stop offset=".54" stop-color="#0588ff"/><stop offset="1" stop-color="#151a99"/></linearGradient>
+  <linearGradient id="mauve" x2=".25" y2=".72"><stop stop-color="#f9f8ff"/><stop offset=".32" stop-color="#dd9eff"/><stop offset=".6" stop-color="#6855f9"/><stop offset="1" stop-color="#2b40e8"/></linearGradient>
+  <linearGradient id="shine" x2=".85" y2=".65"><stop stop-color="#fff" stop-opacity=".36"/><stop offset=".5" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".18"/></linearGradient>
+  <clipPath id="screen"><rect x="3" y="3" width="65" height="130" rx="11"/></clipPath>
  </defs>
- <g fill="none" stroke="#bcfaff" stroke-width=".8" opacity=".34">
-  <circle cx="74" cy="79" r="52"/><circle cx="74" cy="79" r="65"/><circle cx="74" cy="79" r="78"/><circle cx="74" cy="79" r="91"/>
- </g>
- <g transform="translate(52 10) rotate(13 32 60) skewY(-6)">
-  <rect x="-4" y="1" width="66" height="120" rx="13" fill="url(#edge)"/>
-  <rect width="64" height="119" rx="12" fill="#060f38" stroke="url(#frame)" stroke-width="1.7"/>
-  <g clip-path="url(#screenClip)">
-   <path d="M0 0H63V118H0Z" fill="url(#screen)"/>
-   <path d="M0 29C15 66 44 14 65 21v76H0Z" fill="url(#wave)"/>
-   <path d="M0 45C26 94 35 17 64 43V117H0Z" fill="url(#screen)"/>
-   <path d="M0 63C28 60 41 112 69 50V118H0Z" fill="url(#wave)"/>
-   <path d="M0 80C25 45 39 134 72 69V123H0Z" fill="url(#screen)"/>
-   <path d="M22 111h20" stroke="#d3fbff" stroke-width="1.6" stroke-linecap="round"/>
-   <circle cx="32" cy="9" r="2" fill="#0c2450"/>
+ <g transform="translate(52 17) rotate(14 35 68) skewY(-6)">
+  <rect x="-5" y="1" width="74" height="137" rx="15" fill="url(#titanium)" stroke="#071a4f" stroke-width=".8"/>
+  <path d="M-5 21h5m-5 96h5" stroke="#152447" stroke-width="2"/>
+  <rect x="-6.6" y="36" width="2.4" height="24" rx="1" fill="url(#rim)"/>
+  <rect x="-6.6" y="67" width="2.4" height="13" rx="1" fill="url(#rim)"/>
+  <rect width="71" height="136" rx="14" fill="#030f32" stroke="url(#rim)" stroke-width="1.5"/>
+  <g clip-path="url(#screen)">
+   <path fill="url(#blue)" d="M0 0h71v136H0z"/>
+   <path fill="url(#blue2)" d="M-4 84C64 81 27 9 84 1v140H-4Z"/>
+   <path fill="url(#water)" stroke="#bafcff" stroke-width=".6" d="M-4 91C52 85 40 56 79 42v100H-4Z"/>
+   <path fill="url(#mauve)" d="M-4 102C42 88 64 101 85 59v87H-4Z"/>
+   <path fill="url(#blue)" d="M-3 95c35 53 60-10 89-3v53H-3Z"/>
+   <path fill="url(#shine)" d="M-4-4H80C44 5 64 43-4 113Z"/>
+   <circle cx="35" cy="8" r="2.3" fill="#081133"/>
+   <path d="M25 129h21" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>
   </g>
  </g>
- <path d="M122 91q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8" fill="#bff4ff"/>
 </svg>

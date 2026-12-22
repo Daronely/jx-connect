@@ -40,9 +40,13 @@ def phone(url, options):
     else:
         assert options['headers']['Authorization'] == 'Bearer ' + ('b' if resumes else 'a')*43
         if path=='device':
-            return {'data':dict(status='ok',model='Mock',android='16',battery=75,temperature=31,cores=8,free=1,total=2,ram=3,available=1)}
+            return {'data':dict(status='ok',model='Mock Galaxy S25 Ultra 5G',android='16',battery=75,temperature=31,cores=8,free=1,total=2,ram=3,available=1)}
         if path=='audio':
-            return {'data':dict(status='ok',mode=2,volumes=[dict(max=10,value=5)]*3,playing=(options.get('body') or {}).get('command')=='find')}
+            command=options.get('body') or {}
+            if command.get('command')=='volume':
+                audio_commands.append(command)
+                volumes[command['stream']]=command['value']
+            return {'data':dict(status='ok',mode=2,volumes=[dict(max=10,value=n) for n in volumes],playing=command.get('command')=='find')}
         if path=='notices':
             return {'data':dict(status='ok',rows=[dict(id='x',app='Example',date=1234,title='Test',body='<b>plain</b>',clear=True,reply=True,read=False)])}
         if path=='notice-action':
@@ -83,6 +87,7 @@ def phone(url, options):
     return {'headers': headers,'data': data}
 
 
+audio_commands, volumes = [], [5,5,5]
 approved = False
 thumbs, call_status = [], 'ringing'
 public, resumes, move, revoked = None, 0, False, False
@@ -124,12 +129,41 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.goto(origin+'/connect/#https://192.168.1.2:43871/#'+'a'*43)
     page.wait_for_selector('#hub.ready')
     page.locator('#deviceName',has_text='Mock').wait_for()
+    page.evaluate('document.fonts.ready')
+    for width,height in [(320,568),(667,375),(375,667)]:
+        page.set_viewport_size(dict(width=width,height=height))
+        page.evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))')
+        assert page.evaluate('''() => {
+            const title=$('deviceName'), box=title.getBoundingClientRect();
+            const style=getComputedStyle(title);
+            return box.top>=$('live').getBoundingClientRect().bottom-1 &&
+                box.bottom<=$('refreshPhone').getBoundingClientRect().top+1 &&
+                title.scrollWidth<=title.clientWidth+1 &&
+                (innerWidth!==375 || (parseFloat(style.fontSize)<21 && box.height<parseFloat(style.lineHeight)+1));
+        }''')
     page.click('#refreshPhone')
     assert not page.is_visible('#panelBack')
     page.click('#device')
     page.wait_for_selector('#locate')
     assert page.locator('#power').get_attribute('value')=='75'
     assert 'گزارش نمی‌شود' in page.inner_text('#stats')
+    # Drag across each stream. A poll during the gesture must not roll back
+    # the thumb, post a command early, or trigger the swipe-back handler.
+    for stream in range(3):
+        track=page.locator('.volumeTrack').nth(stream)
+        track.scroll_into_view_if_needed()
+        box=track.bounding_box()
+        x,y=box['x'],box['y']+box['height']/2
+        slider=track.locator('input')
+        page.mouse.move(x+18,y)
+        page.mouse.down()
+        page.mouse.move(x+box['width']-12,y,steps=6)
+        page.evaluate('window.syncPhone()')
+        assert slider.input_value()=='10' and len(audio_commands)==stream
+        page.mouse.up()
+        expect(slider).to_be_enabled()
+        assert audio_commands[stream]==dict(command='volume',stream=stream,value=10)
+        assert page.is_visible('#locate')
     page.click('#locate')
     page.locator('#locate',has_text='قطع').wait_for()
     def swipe_panel(start,end):
@@ -270,6 +304,8 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert not page.is_visible('#msgPrefs')
     page.click('#identity')
     page.fill('#nickname','نام تازه')
+    expect(page.locator('#profileName')).to_have_text('نام تازه')
+    assert page.locator('#profileAvatar .avatar').count()==1
     page.click('#saveName')
     expect(page.locator('#heading')).to_have_text('نام تازه')
     page.locator('article').first.click(delay=620)
@@ -301,7 +337,15 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     old = preview.evaluate('(el)=>getComputedStyle(el).backgroundColor')
     page.fill('#alpha','56')
     assert old != preview.evaluate('(el)=>getComputedStyle(el).backgroundColor')
+    for key,cls in [('motion','moving'),('transitions','flow'),('signals','animated'),
+                    ('reflections','lit'),('frosted','frosted')]:
+        page.uncheck('#'+key)
+        assert not page.evaluate('cls=>document.documentElement.classList.contains(cls)',cls)
+        assert page.evaluate('key=>localStorage.getItem("glass-"+key)',key)=='false'
+    assert page.locator('#blur').is_disabled()
     page.click('#defaults')
+    assert page.locator('#blur').is_enabled()
+    assert page.locator('html.moving.flow.animated.frosted.lit').count()==1
     page.locator('#settings .scroll').evaluate('(el)=>el.scrollTop=el.scrollHeight')
     assert page.locator('#settings .scroll').evaluate('(el)=>el.scrollTop>0')
     page.click('#ping')

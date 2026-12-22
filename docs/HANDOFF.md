@@ -1,5 +1,11 @@
 # Project handoff
 
+## Hosted 0.14.0 with Lite 0.12 (12)
+
+Web-only release based on 4cb5f9a. The shell caches the day and night artwork. Keep glass blur, highlights, button feedback, panel transitions and indicator motion independent. Respect reduced motion and migrate the old glass-motion preference. The model name fits the actual space after fonts load. The chat profile previews initials while editing. Swipe right remains back. Volume uses pointer capture and commits once on release. Do not treat volume drags as back gestures or overwrite in-progress edits with polls.
+
+Chromium and WebKit hosted tests passed with synthetic data, including all three sliders, appearance controls, profile edits, narrow screens and gallery scrolling. Chromium also passed touch cancellation, offline migration from 0.13.0 and legacy motion settings. Check real Android audio response, iOS 15 keyboard, motion performance and standalone mode on hardware. No Android installer or signing changes.
+
 ## Hosted 0.13.0 with Lite 0.12 (12)
 
 Web-only release based on 609dd5f. Keep settings at top left and swipe right for back in either language (see AGENTS.md). language.js loads before the UI scripts. Refresh and device details are separate controls. Model, history and active notices use existing permissions. Notification badges use app initials because Lite 0.12 supplies no pictures. Retry contact retrieval after failures and refresh names periodically. Check keypad volume, touch gestures and motion on real iOS hardware. No Android signing or installation changes.

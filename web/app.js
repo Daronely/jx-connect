@@ -251,10 +251,15 @@ function same(a,b) { return a !== null && b !== null && phoneKey(a) === phoneKey
 function avatar(label) {
   const node = element('span','', 'avatar');
   const hash = Array.from(label).reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,0);
-  node.classList.add('tone'+(hash%5));
+  node.classList.add('tone'+(hash%8));
+  node.setAttribute('aria-hidden','true');
   if (/^[+\d\s-]+$/.test(label) || !label) {
     node.classList.add('silhouette');
-  } else node.textContent = label.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('');
+  } else {
+    const parts=label.trim().split(/\s+/).slice(0,2);
+    node.textContent=parts.map(part=>Array.from(part)[0]).join('‌').toUpperCase();
+    node.dir='auto';
+  }
   return node;
 }
 const names = new Map(), aliases = new Map(), hiddenItems = new Set();
@@ -300,6 +305,12 @@ async function loadAliases(active) {
     if (active===session && initialized) render();
   } catch {}
 }
+function previewName(){
+  const name=$('nickname').value.trim();
+  $('profileName').textContent=name || tr('نام نمایشی');
+  $('profileAvatar').replaceChildren(avatar(name || phoneKey(thread)));
+}
+$('nickname').oninput=previewName;
 function openActions(row) {
   if (!initialized || thread===null || !$('veil').hidden) return;
   swipe=null;
@@ -307,11 +318,12 @@ function openActions(row) {
   $('profileFields').hidden=!!row;
   $('hideItem').hidden=!row;
   $('actionTitle').textContent=row?tr('گزینه‌های پیام'):tr('پروفایل');
-  $('copyItem').textContent=row?tr('کپی متن پیام'):tr('کپی شماره');
+  $('copyItem').querySelector('span').textContent=row?tr('کپی متن پیام'):tr('کپی شماره');
   $('actionInfo').textContent=row?tr('پیام روی اندروید باقی می‌ماند.'):'';
   if (!row) {
     $('profileNumber').textContent=display(thread);
     $('nickname').value=labelFor(thread) || selectedName;
+    previewName();
     $('saveName').disabled=!session.name;
   }
   sheet('actions');
@@ -320,7 +332,7 @@ $('identity').onclick=()=>openActions(null);
 $('identity').onkeydown=e=>{
   if (thread!==null && ['Enter',' '].includes(e.key)) { e.preventDefault(); openActions(null); }
 };
-$('closeAction').onclick=hideSheet;
+$('closeAction').onclick=closeMenu;
 $('saveName').onclick=async()=>{
   const number=thread, active=session, name=$('nickname').value.trim();
   try {
@@ -405,7 +417,7 @@ function render() {
   $('heading').textContent = chat ? title || display(thread) : tr('پیام‌ها');
   $('portrait').hidden = !chat;
   $('portrait').replaceChildren();
-  if (chat) $('portrait').append(avatar(title || thread));
+  if (chat) $('portrait').append(avatar(title || phoneKey(thread)));
   const seen = new Set();
   const term = ascii($('query').value.trim().toLowerCase());
   let day = '';
@@ -618,6 +630,16 @@ function openPairingLink() {
 window.addEventListener('hashchange',openPairingLink);
 
 let opener, dialing = false, lookupRequest;
+let closing;
+function closeMenu(){
+  const panel=$('veil').querySelector('section:not([hidden])');
+  if(!panel || !panel.animate || !document.documentElement.classList.contains('flow') ||
+     matchMedia('(prefers-reduced-motion: reduce)').matches)return hideSheet();
+  if(closing)return;
+  closing=panel.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px) scale(.975)'}],
+    {duration:155,easing:'ease-in',fill:'forwards'});
+  closing.onfinish=hideSheet;
+}
 function sheet(id) {
   opener = document.activeElement;
   document.activeElement?.blur();
@@ -631,8 +653,13 @@ function sheet(id) {
 }
 function dismiss() {
   if ($('veil').hidden) return;
+  if(closing){
+    closing.onfinish=null;
+    closing.cancel();
+    closing=null;
+  }
   chosen=null;
-  $('nickname').value=$('profileNumber').textContent='';
+  $('nickname').value=$('profileNumber').textContent=$('profileName').textContent=$('profileAvatar').textContent='';
   $('actions').hidden=$('messageSettings').hidden = $('settings').hidden = $('veil').hidden = $('picker').hidden = true;
   document.querySelector('main').classList.remove('sheetOpen');
   document.querySelector('main').removeAttribute('aria-hidden');
@@ -683,9 +710,9 @@ $('check').onclick = () => {
   $('health').textContent = tr('در حال بررسی…');
   refresh();
 };
-$('done').onclick = $('msgDone').onclick = hideSheet;
+$('done').onclick = $('msgDone').onclick = closeMenu;
 $('msgPrefs').onclick = () => sheet('messageSettings');
-$('veil').onclick = e=>{ if (e.target === $('veil')) hideSheet(); };
+$('veil').onclick = e=>{ if (e.target === $('veil')) closeMenu(); };
 document.addEventListener('keydown',e=>{
   if ($('veil').hidden) return;
   if (e.key === 'Escape') hideSheet();
@@ -752,7 +779,11 @@ $('sound').onclick = () => {
   updateSound();
 };
 $('toneEnabled').onchange = () => $('sound').click();
+function fillRange(input){
+  input.style.setProperty('--value',100*(input.value-input.min)/(input.max-input.min)+'%');
+}
 function applyTextSize() {
+  fillRange($('textSize'));
   $('sizeValue').textContent = Number($('textSize').value).toLocaleString(locale);
   document.documentElement.style.setProperty('--sms-size',$('textSize').value+'px');
 }
@@ -803,7 +834,7 @@ for (const digit of '123456789+0') {
 }
 $('pad').append($('erase'));
 $('erase').onclick = () => { $('number').value = $('number').value.slice(0,-1); listContacts(); };
-$('closePicker').onclick = closePicker;
+$('closePicker').onclick = closeMenu;
 $('number').oninput = $('searchContact').oninput = listContacts;
 $('new').onclick = () => {
   sheet('picker');
@@ -995,7 +1026,8 @@ $('wallFile').onchange=async e=>{
   } catch { $('wallStatus').textContent=tr('ذخیره نشد. یک عکس کوچک‌تر با فرمت JPEG انتخاب کن.'); }
   finally {URL.revokeObjectURL(url);$('chooseWall').disabled=false;}
 };
-const appearance=['alpha','blur','tint','motion'];
+const effects={motion:'moving',transitions:'flow',signals:'animated',frosted:'frosted',reflections:'lit'};
+const appearance=['alpha','blur','tint',...Object.keys(effects)];
 function paint(){
   const root=document.documentElement;
   root.style.setProperty('--opacity',String(1-Number($('alpha').value)/100));
@@ -1003,19 +1035,50 @@ function paint(){
   root.style.setProperty('--tint',$('tint').value);
   $('alphaValue').textContent = Number($('alpha').value).toLocaleString(locale)+tr('٪');
   $('blurValue').textContent = Number($('blur').value).toLocaleString(locale);
-  root.classList.toggle('moving',$('motion').checked);
+  fillRange($('alpha'));
+  fillRange($('blur'));
+  $('blur').disabled=!$('frosted').checked;
+  for(const [id,cls] of Object.entries(effects)){
+    root.classList.toggle(cls,$(id).checked && (id!=='frosted' || +$('blur').value>0));
+  }
 }
 for(const id of appearance){
-  const input=$(id), prop=id==='motion'?'checked':'value';
-  try{const val=JSON.parse(localStorage.getItem('glass-'+id));if(val!==null)input[prop]=val;}catch{}
-  input.oninput=()=>{paint();try{localStorage.setItem('glass-'+id,JSON.stringify(input[prop]));}catch{}};
+  const input=$(id), prop=input.type==='checkbox'?'checked':'value';
+  try{
+    const val=JSON.parse(localStorage.getItem('glass-'+id));
+    if(val!==null)input[prop]=val;
+    // Before 0.14 a single switch controlled all movement.
+    else if(id==='transitions' || id==='signals')input.checked=$('motion').checked;
+  }catch{}
+  input.oninput=()=>{
+    paint();
+    try{
+      localStorage.setItem('glass-'+id,JSON.stringify(input[prop]));
+      if(id==='motion')for(const key of ['transitions','signals'])
+        localStorage.setItem('glass-'+key,JSON.stringify($(key).checked));
+    }catch{}
+  };
 }
-$('defaults').onclick=()=>appearance.forEach(id=>{
-  const input=$(id);
-  if(id==='motion') input.checked=true;else input.value=input.defaultValue;
-  input.oninput();
-});
+$('defaults').onclick=()=>{
+  for(const id of appearance){
+    const input=$(id);
+    if(input.type==='checkbox')input.checked=input.defaultChecked;
+    else input.value=input.defaultValue;
+    try{localStorage.removeItem('glass-'+id);}catch{}
+  }
+  paint();
+};
 paint();
+// Locate the light once per press. No frame loop, motion sensor or scroll listener.
+document.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary || !$('reflections').checked || !$('motion').checked ||
+     matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const card=event.target.closest('.apps button,#device,.round');
+  if(!card)return;
+  const box=card.getBoundingClientRect();
+  card.style.setProperty('--light-x',event.clientX-box.left+'px');
+  card.style.setProperty('--light-y',event.clientY-box.top+'px');
+},{passive:true});
 const {showLibrary:gallery,leave:leaveGallery} = setupGallery();
 async function media(path,controller){
   const response=await fetch(new URL(path,session.url),{headers:{Authorization:'Bearer '+session.key},
@@ -1105,6 +1168,7 @@ for (const button of document.querySelectorAll('[data-lang]')) button.onclick=()
   english=button.dataset.lang==='en';
   try {localStorage.setItem('jx-language',button.dataset.lang);}catch{}
   localizeShell();
+  window.localizeModel?.();
   updateSound();updateAlertState();paint();applyTextSize();
   $('results').hidden=true;
   $('wallStatus').textContent='';

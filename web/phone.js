@@ -23,6 +23,7 @@
   }
   window.closePhonePanel=()=>{
     generation++;
+    cancelVolumeDrag();
     active=null;loading=false;changing=false;lastRows='';
     if(!panel.hidden)$('hub').hidden=false;
     panel.hidden=true;
@@ -37,10 +38,30 @@
     status.textContent=tr('در حال دریافت…');
     window.syncPhone();
   }
-  let modelDue=0,modelOwner;
+  // Fit the real name in the available column. Reserve the second line only
+  // when a single line would be too small to read.
+  const title=$('deviceName'), measure=document.createElement('canvas').getContext('2d');
+  function fitName(){
+    const width=title.clientWidth;
+    if(!width || !measure)return;
+    const style=getComputedStyle(title);
+    measure.font=style.fontWeight+' 24px '+style.fontFamily;
+    const size=24*(width-3)/Math.max(1,measure.measureText(title.textContent).width);
+    const oneLine=Math.min(Math.floor(size*2)/2,width>220?24:21);
+    title.style.fontSize=(oneLine>=13.5?oneLine:Math.min(16,Math.max(14,Math.floor(size*1.4))))+'px';
+  }
+  new ResizeObserver(fitName).observe($('device'));
+  document.fonts.ready.then(fitName);
+  let modelDue=0,modelOwner,model='';
+  function setModel(value){
+    model=value;
+    title.textContent=model || tr('گوشی اندروید');
+    fitName();
+  }
+  window.localizeModel=()=>setModel(model);
   window.resetDevice=()=>{
     modelOwner=null;modelDue=0;
-    $('deviceName').textContent=tr('گوشی اندروید');
+    setModel('');
   };
   async function syncModel(){
     if(!session?.key || (modelOwner===session && Date.now()<modelDue))return;
@@ -49,7 +70,7 @@
     try{
       const data=await api('/device');
       if(data.model){
-        $('deviceName').textContent=data.model;
+        setModel(data.model);
         modelDue=Date.now()+300000;
       }
     }catch{ /* Older or unapproved hosts keep the generic label. */ }
@@ -74,7 +95,7 @@
   }
   function showDevice(d){
     $('phonePanel').hidden=false;
-    if(d.model)$('deviceName').textContent=d.model;
+    if(d.model && d.model!==model)setModel(d.model);
     $('model').textContent=d.model+' · Android '+d.android;
     $('percent').textContent=d.battery==null?'—':digits(d.battery)+tr('٪');
     $('power').value=d.battery||0;
@@ -89,6 +110,17 @@
       pair(tr('وضعیت حرارتی'),heat[d.heat]||tr('نامشخص')));
     status.textContent=tr('به‌روز شده در ')+new Date().toLocaleTimeString(locale);
   }
+  // Keep the native range for keyboard and VoiceOver. The larger hit area
+  // owns pointer drags, even when the finger leaves the track on iOS.
+  let drag=null, audioRevision=0;
+  function cancelVolumeDrag(){
+    if(!drag)return;
+    const {input,track,initial}=drag;
+    drag=null;
+    track.classList.remove('dragging');
+    input.value=initial;
+    input.oninput();
+  }
   const sliders=[tr('رسانه'),tr('زنگ'),tr('اعلان‌ها')].map((name,stream)=>{
     const label=element('label',name), input=document.createElement('input'), amount=element('span','');
     input.type='range';input.min=0;input.setAttribute('aria-label',name);
@@ -97,7 +129,37 @@
       input.style.setProperty('--level',100*input.value/Math.max(1,input.max)+'%');
     };
     input.onchange=()=>change({command:'volume',stream,value:+input.value});
-    label.append(input,amount);$('levels').append(label);
+    const track=element('span','','volumeTrack');
+    input.dir='ltr';
+    track.append(input);
+    function move(e){
+      if(drag?.track!==track || drag.id!==e.pointerId)return;
+      const {left,width}=drag.rect;
+      const fraction=(e.clientX-left-15)/Math.max(1,width-30);
+      input.value=Math.round(Math.min(1,Math.max(0,fraction))*input.max);
+      input.oninput();
+    }
+    track.onpointerdown=e=>{
+      if(!e.isPrimary || e.button!==0 || drag || input.disabled)return;
+      e.preventDefault();
+      track.setPointerCapture(e.pointerId);
+      drag={input,track,initial:input.value,id:e.pointerId,rect:track.getBoundingClientRect()};
+      track.classList.add('dragging');
+      move(e);
+    };
+    track.onpointermove=move;
+    track.onpointerup=e=>{
+      if(drag?.track!==track || drag.id!==e.pointerId)return;
+      move(e);
+      const changed=input.value!==drag.initial;
+      track.classList.remove('dragging');
+      drag=null;
+      if(changed)input.onchange();
+    };
+    track.onlostpointercapture=track.onpointercancel=e=>{
+      if(drag?.track===track && drag.id===e.pointerId)cancelVolumeDrag();
+    };
+    label.append(track,amount);$('levels').append(label);
     return input;
   });
   const modes=Array.from($('ringer').children);
@@ -105,7 +167,7 @@
   $('locate').onclick=()=>change({command:playing?'stop':'find'});
   function showAudio(d,feedback){
     $('mix').hidden=!d.volumes;
-    if(!d.volumes){$('soundInfo').textContent=tr('کنترل صدا را در تنظیمات اندروید روشن کن.');return;}
+    if(!d.volumes){cancelVolumeDrag();$('soundInfo').textContent=tr('کنترل صدا را در تنظیمات اندروید روشن کن.');return;}
     if(feedback || !$('soundInfo').dataset.error){
       $('soundInfo').textContent=d.status==='ok'?tr('زنگ پیدا کردن گوشی پس از ۱۵ ثانیه قطع می‌شود.'):tr('تغییر تأیید نشد. محدودیت صدا و «مزاحم نشوید» را بررسی کن.');
       $('soundInfo').dataset.error=d.status==='ok'?'':'1';
@@ -116,9 +178,9 @@
     d.volumes.forEach(({max,value},i)=>{
       const input=sliders[i];
       const name=tr(['رسانه','زنگ','اعلان‌ها'][i]);
-      input.parentElement.firstChild.data=name;
+      input.closest('label').firstChild.data=name;
       input.setAttribute('aria-label',name);
-      if(!feedback && input.matches(':active'))return;
+      if(drag?.input===input || (!feedback && input.matches(':active')))return;
       input.max=max;input.value=value;input.oninput();
     });
   }
@@ -126,11 +188,12 @@
     if(changing)return;
     const epoch=generation;
     changing=true;
+    const revision=++audioRevision;
     const buttons=[...modes,...sliders,$('locate')];
     buttons.forEach(b=>b.disabled=true);
     try{showAudio(await api('/audio',body),true);}
     catch{if(epoch===generation)$('soundInfo').textContent=tr('نتیجه نامشخص است. وضعیت گوشی را بررسی کن.');}
-    finally{changing=false;buttons.forEach(b=>b.disabled=false);}
+    finally{if(revision===audioRevision){changing=false;buttons.forEach(b=>b.disabled=false);}}
   }
   window.fetchHistory=async()=>{
     const epoch=generation;
@@ -205,13 +268,17 @@
       if(active==='notices')notices(await api('/notices'));
       else {
         showDevice(await api('/device'));
-        if(!changing){const d=await api('/audio');if(!changing)showAudio(d,false);}
+        if(!changing){
+          const revision=audioRevision, d=await api('/audio');
+          if(!changing && revision===audioRevision)showAudio(d,false);
+        }
       }
     }catch{if(epoch===generation)status.textContent=required();}
     finally{if(epoch===generation)loading=false;}
   };
   let start;
-  panel.addEventListener('touchstart',e=>{start=e.target.closest('input,button')?null:e.touches[0];},{passive:true});
+  panel.addEventListener('touchstart',e=>{start=e.touches.length!==1 || e.target.closest('input,button,#levels')?null:e.touches[0];},{passive:true});
+  panel.addEventListener('touchcancel',()=>{start=null;});
   panel.addEventListener('touchend',e=>{
     const t=e.changedTouches[0];
     if(start&&t&&t.clientX-start.clientX>90&&Math.abs(start.clientY-t.clientY)<40)home();
