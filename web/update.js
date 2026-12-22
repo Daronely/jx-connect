@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const version = '0.9.1';
+  const version = '0.10.0';
   const sw = navigator.serviceWorker;
   const status = $('updateStatus');
   let checking = false, loading = false, queued = false;
@@ -21,7 +21,7 @@
     const active = knownVersion || await message(sw.controller,repair ? 'repair' : 'version');
     if (!repair && active === version) return;
     if (loading) return;
-    if (sending || $('draft').value || stream || $('approval').textContent || (session && !remembered)) {
+    if (!$('preview').hidden || sending || $('draft').value || stream || $('approval').textContent || (session && !remembered)) {
       status.textContent = 'نسخه آماده است. پس از پایان کار، برنامه را دوباره باز کن.';
       return;
     }

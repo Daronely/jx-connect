@@ -1,5 +1,13 @@
 # Project handoff
 
+## Hosted 0.10.0 with Android v0.9.0
+
+The control center, launcher icon, device refresh, message preferences, glass preview and gallery are web changes. The device card reads the existing inbox. The Android package and signing identity are unchanged. Keep device keys in IndexedDB and store only UI preferences in localStorage. The last 30 observed ringing transitions are in memory until a disconnect or reload. Android 0.9 only returns ringing/idle/off, without a call log or caller details.
+
+`web/gallery.js` pages 48 IDs at a time. Only visible rows have buttons and thumbnail URLs, with at most three thumbnail requests in progress per viewport. Leaving, hiding or opening a file disposes of the thumbnails. Full-size files still use a blob. Zoom affects only the view. Rotation and mirror export a local static PNG (up to 2048 pixels on the longest edge). The source is never modified. Service worker activation defers reloading an open viewer.
+
+Run `python protocol/tests/hosted.py` for Chromium and `JX_BROWSER=webkit python protocol/tests/hosted.py` with Playwright WebKit installed. Both passed on synthetic data at 375×667, including a 144-item gallery, zoom, copy dimensions, separate preferences, signed reconnect, draft protection and a 200-conversation list. Local Chromium migration from 0.9.1 and offline shell startup passed. Still check a paired iPhone 7 (iOS 15.8.8) for home icon refresh, pinch gestures, keyboard, downloads and memory pressure with real media. See docs/SMS-FA.md.
+
 ## 0.9
 
 Read the first sections of SMS-FA, TELEGRAM-FA and CALLS-FA. Lite 9 uses the same package and signing certificate. A single trusted browser can be removed in Settings. Access switches for media, contacts and replies apply to the current or next sharing session. The media picker has been replaced by Android MediaStore paging. On Android 14+ account for [partial media permissions](https://developer.android.com/about/versions/14/changes/partial-photo-video-access). GET /call is local, authenticated and gated. No carrier audio is handled. Unknown-sender Telegram replies require separate opt-in and explicit confirmation. No SIM change should silently reroute a pending Telegram reply. Test on a real dual SIM handset and iOS 15 before relying on alerts.

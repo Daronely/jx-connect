@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 150">
+ <defs>
+  <linearGradient id="frame" x2=".95" y2=".38"><stop stop-color="#f8ffff"/><stop offset=".25" stop-color="#88c9ff"/><stop offset=".7" stop-color="#497bf6"/><stop offset="1" stop-color="#9fddff"/></linearGradient>
+  <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#91c5ff"/><stop offset=".15" stop-color="#204abc"/><stop offset=".6" stop-color="#88c6ff"/><stop offset=".95" stop-color="#233ead"/><stop offset="1" stop-color="#bbdeff"/></linearGradient>
+  <linearGradient id="screen" x2=".8" y2="1"><stop stop-color="#07dfff"/><stop offset=".6" stop-color="#217bff"/><stop offset="1" stop-color="#272096"/></linearGradient>
+  <linearGradient id="wave" x2=".5" y2=".8"><stop stop-color="#bffbff"/><stop offset=".5" stop-color="#5ca4ff"/><stop offset="1" stop-color="#4542e3"/></linearGradient>
+  <clipPath id="screenClip"><rect x="4" y="4" width="56" height="111" rx="9"/></clipPath>
+ </defs>
+ <g fill="none" stroke="#bcfaff" stroke-width=".8" opacity=".34">
+  <circle cx="74" cy="79" r="52"/><circle cx="74" cy="79" r="65"/><circle cx="74" cy="79" r="78"/><circle cx="74" cy="79" r="91"/>
+ </g>
+ <g transform="translate(52 10) rotate(13 32 60) skewY(-6)">
+  <rect x="-4" y="1" width="66" height="120" rx="13" fill="url(#edge)"/>
+  <rect width="64" height="119" rx="12" fill="#060f38" stroke="url(#frame)" stroke-width="1.7"/>
+  <g clip-path="url(#screenClip)">
+   <path d="M0 0H63V118H0Z" fill="url(#screen)"/>
+   <path d="M0 29C15 66 44 14 65 21v76H0Z" fill="url(#wave)"/>
+   <path d="M0 45C26 94 35 17 64 43V117H0Z" fill="url(#screen)"/>
+   <path d="M0 63C28 60 41 112 69 50V118H0Z" fill="url(#wave)"/>
+   <path d="M0 80C25 45 39 134 72 69V123H0Z" fill="url(#screen)"/>
+   <path d="M22 111h20" stroke="#d3fbff" stroke-width="1.6" stroke-linecap="round"/>
+   <circle cx="32" cy="9" r="2" fill="#0c2450"/>
+  </g>
+ </g>
+ <g fill="none" stroke="white" stroke-width="3.3" stroke-linecap="round" transform="translate(20 30) rotate(-17)">
+  <path d="M0 8Q13 -2 26 8M5 14Q13 7 21 14M10 20Q13 17 16 20"/>
+  <circle cx="13" cy="25" r=".7"/>
+ </g>
+ <path d="M122 91q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8" fill="#bff4ff"/>
+</svg>

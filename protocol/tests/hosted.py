@@ -1,14 +1,15 @@
 """Desktop Chromium smoke test. All SMS, contacts and Android responses are synthetic."""
 from pathlib import Path
 from base64 import b64decode
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 import shutil
+import os
 import threading
 import tempfile
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 
@@ -39,11 +40,15 @@ def phone(url, options):
     else:
         assert options['headers']['Authorization'] == 'Bearer ' + ('b' if resumes else 'a')*43
         if path == 'call':
-            return {'data':{'status':'ringing'}}
+            return {'data':{'status':call_status}}
         if path == 'gallery':
-            return {'data':['fixture']}
+            offset = int(parse_qs(urlsplit(url).query)['offset'][0])
+            return {'data':[str(i) for i in range(offset, min(offset+48,144))]}
         if path == 'media':
-            return {'data':'synthetic','headers':{'Content-Type':'image/png'}}
+            params = parse_qs(urlsplit(url).query)
+            if 'thumb' in params:
+                thumbs.append(int(params['id'][0]))
+            return {'image': True}
         if path == 'reply':
             assert options['body']['sender']=='+12025550123'
             assert options['body']['id']=='contact'
@@ -68,6 +73,7 @@ def phone(url, options):
 
 
 approved = False
+thumbs, call_status = [], 'ringing'
 public, resumes, move, revoked = None, 0, False, False
 with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     root = Path(temp)/'connect'
@@ -75,8 +81,11 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     server = ThreadingHTTPServer(('127.0.0.1',0),partial(Static,directory=temp))
     threading.Thread(target=server.serve_forever,daemon=True).start()
     origin = 'http://127.0.0.1:'+str(server.server_port)
-    browser = pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
-    context = browser.new_context(viewport={'width':375,'height':667})
+    if os.getenv('JX_BROWSER') == 'webkit':
+        browser = pw.webkit.launch()
+    else:
+        browser = pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
+    context = browser.new_context(viewport={'width':375,'height':667},has_touch=True)
     page = context.new_page()
     page.set_default_timeout(12000)
     errors = []
@@ -88,12 +97,23 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         if (!String(input).startsWith('https://')) return original(input,options);
         const result = await mockPhone(String(input),{headers:options.headers,body:options.body && JSON.parse(options.body)});
         if (!result) throw Error('unavailable');
+        if (result.image) {
+          const canvas = document.createElement('canvas');
+          canvas.width = 160;
+          canvas.height = 100;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#0084bd';
+          ctx.fillRect(0,0,120,100);
+          return new Response(await new Promise(resolve=>canvas.toBlob(resolve)));
+        }
         return new Response(JSON.stringify(result.data),{status:result.status || 200,headers:result.headers});
       };
     """)
     page.add_init_script('Object.defineProperty(navigator,"standalone",{value:true})')
     page.goto(origin+'/connect/#https://192.168.1.2:43871/#'+'a'*43)
     page.wait_for_selector('#hub.ready')
+    page.click('#device')
+    page.wait_for_selector('#device:not(:disabled)')
     page.click('#smsApp')
     page.wait_for_selector('.row')
     assert not page.evaluate('location.hash || localStorage.length')
@@ -102,13 +122,53 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#callApp')
     page.check('#listen')
     page.wait_for_selector('#ring')
+    page.evaluate('pollCalls()')
+    assert page.locator('#recent li').count() == 1
+    call_status = 'idle'
+    page.wait_for_selector('#ring',state='hidden')
+    call_status = 'ringing'
+    page.wait_for_selector('#recent li:nth-child(2)')
     page.uncheck('#listen')
     page.click('#callBack')
     page.click('#photos')
-    page.click('#tiles button')
-    page.wait_for_selector('#preview a')
-    assert page.get_attribute('#preview a','href').startswith('blob:')
+    page.wait_for_selector('#tiles img')
+    expect(page.locator('#tiles img')).to_have_count(page.locator('#tiles button').count())
+    assert 0 < len(thumbs) <= 18 and max(thumbs)<18, thumbs
+    for loaded in ['۹۶','۱۴۴']:
+        page.eval_on_selector('#tiles','node=>node.scrollTop=node.scrollHeight')
+        expect(page.locator('#progress')).to_contain_text(loaded)
+    page.eval_on_selector('#tiles','node=>node.scrollTop=node.scrollHeight')
+    page.wait_for_selector('#tiles button:last-child img')
+    expect(page.locator('#progress')).to_have_text('۱۴۴ مورد')
+    page.evaluate('''() => {
+      const tiles = Array.from(document.querySelectorAll("#tiles button"),b=>b.getBoundingClientRect());
+      if (tiles.length > 18 || !tiles.length) throw Error("unbounded gallery");
+      for (let i=0;i<tiles.length;i++) for (const b of tiles.slice(i+1)) {
+        const a=tiles[i];
+        if (a.right>b.left && b.right>a.left && a.bottom>b.top && b.bottom>a.top) throw Error("overlap");
+      }
+    }''')
+    before = page.eval_on_selector('#tiles','el=>el.scrollTop')
+    page.locator('#tiles button').last.click()
+    page.wait_for_selector('#preview .tools')
+    assert page.get_attribute('#preview a:visible','href').startswith('blob:')
+    image = page.locator('#preview img')
+    width = image.bounding_box()['width']
+    page.touchscreen.tap(188,260)
+    page.touchscreen.tap(188,260)
+    assert image.bounding_box()['width'] > width
+    page.click('[aria-label="بازنشانی تصویر"]')
+    page.click('[aria-label="بزرگ‌نمایی"]')
+    assert image.bounding_box()['width'] > width
+    page.click('[aria-label="کوچک‌نمایی"]')
+    page.click('[aria-label="چرخش ۹۰ درجه"]')
+    page.wait_for_selector('#preview a[download$="-edit.png"]:visible')
+    assert page.eval_on_selector('#preview a[download$="-edit.png"]','''async el=>{
+       const img=new Image();img.src=el.href;await img.decode();
+       return [img.naturalWidth,img.naturalHeight];
+    }''') == [100,160]
     page.click('#leave')
+    assert abs(page.eval_on_selector('#tiles','el=>el.scrollTop')-before)<2
     page.click('#leave')
     assert not page.locator('#tiles button').count()
     page.click('#remember')
@@ -130,6 +190,12 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
       if(list.scrollTop<400)throw Error('scroll locked after reload');
       render();
       if(list.scrollTop<400)throw Error('refresh changed position');
+      list.scrollTop=list.scrollHeight;
+      const end=list.scrollTop;
+      list.scrollTop-=300;
+      fitViewport();
+      render();
+      if(list.scrollTop>end-295)throw Error('stuck at the bottom');
       rows=fixture;render();
     }''')
     assert resumes and page.evaluate('remembered.privateKey.extractable === false')
@@ -158,13 +224,25 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.locator('.row').first.wait_for()
     page.click('.row')
     page.click('#back')
-    page.click('#gear')
+    page.click('#msgPrefs')
+    page.uncheck('#showText')
+    assert not page.locator('.preview span').count()
+    page.fill('#textSize','21')
+    page.click('#msgDone')
+    page.click('#goHome')
+    page.click('#preferences')
     page.locator('#settings').wait_for()
+    preview = page.locator('#glassSample .glass')
+    old = preview.evaluate('(el)=>getComputedStyle(el).backgroundColor')
+    page.fill('#alpha','56')
+    assert old != preview.evaluate('(el)=>getComputedStyle(el).backgroundColor')
+    page.click('#defaults')
     page.locator('#settings .scroll').evaluate('(el)=>el.scrollTop=el.scrollHeight')
     assert page.locator('#settings .scroll').evaluate('(el)=>el.scrollTop>0')
     page.click('#ping')
     page.locator('#results',has_text='نام محلی پاسخ داد').wait_for()
     page.click('#done')
+    page.click('#smsApp')
     page.click('#new')
     page.get_by_text('Fixture',exact=True).click()
     page.select_option('#sim','102')
@@ -198,4 +276,4 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert not errors, errors
     browser.close()
     server.shutdown()
-    print('Hosted UI, pairing, signed reconnect after IP change, contacts, draft, repair and revocation passed')
+    print('Hosted UI, gallery paging, zoom and export, settings, call events, pairing, signed reconnect after IP change, contacts, draft, repair and revocation passed')

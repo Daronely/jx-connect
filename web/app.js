@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id);
 const video = document.querySelector('video');
 const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const show = id => {
+  $('gear').hidden = id === 'inbox';
   for (const screen of ['install','pair','inbox']) $(screen).hidden = screen !== id;
 };
 show(installed ? 'pair' : 'install');
@@ -112,6 +113,12 @@ function connect(raw) {
 }
 function reset(reason = '') {
   stopCalls();
+  clearRings();
+  $('hub').classList.remove('ready');
+  $('lastSync').textContent = 'بررسی اتصال';
+  $('notice').textContent = '';
+  $('notice').onclick = null;
+  delete $('library').dataset.permission;
   conversation++;
   clearTimeout(feedbackTimer);
   clearTimeout(timer);
@@ -255,7 +262,7 @@ function render() {
   const chat = thread !== null;
   const list = $('messages');
   const top = list.scrollTop;
-  const bottom = list.scrollHeight-top-list.clientHeight < 60;
+  const bottom = list.scrollHeight-top-list.clientHeight < 12;
   $('inbox').classList.toggle('conversation',chat);
   updateComposer();
   $('new').hidden = !initialized || chat || !session.name;
@@ -289,7 +296,8 @@ function render() {
     button.className = 'row';
     const preview = document.createElement('div');
     preview.className = 'preview';
-    preview.append(element('b',display(row.sender)),time,element('span',row.body));
+    preview.append(element('b',display(row.sender)),time);
+    if ($('showText').checked) preview.append(element('span',row.body));
     button.append(avatar(key),preview);
     button.onclick = () => enter(row.sender);
     list.append(button);
@@ -312,7 +320,7 @@ $('back').onclick = () => {
 };
 function resizeDraft() {
   const list = $('messages');
-  const pinned = list.scrollHeight-list.scrollTop-list.clientHeight < 60;
+  const pinned = list.scrollHeight-list.scrollTop-list.clientHeight < 12;
   const input = $('draft');
   input.style.height = 'auto';
   input.style.height = Math.min(input.scrollHeight,106)+'px';
@@ -350,11 +358,11 @@ async function refresh() {
     const next = await r.json();
     if (current !== request || !session) return;
     if (!Array.isArray(next) || next.some(item => typeof item.body !== 'string' || typeof item.sender !== 'string' || !item.id)) throw Error();
-    if (initialized && next.length && !next[0].sent && !rows.some(old => old.id === next[0].id)) {
+    if ($('showBanner').checked && initialized && next.length && !next[0].sent && !rows.some(old => old.id === next[0].id)) {
       const sender = next[0].sender;
       $('notice').textContent = 'پیام تازه از ' + (sender || 'ناشناس');
       $('notice').hidden = false;
-      $('notice').onclick = () => {if (!canLeave()) return; hideSheet(); messagesApp(); $('notice').hidden = true; enter(sender);};
+      $('notice').onclick = () => {if (!canLeave()) return; leaveGallery(); hideSheet(); messagesApp(); $('notice').hidden = true; enter(sender);};
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('notice').hidden = true,5000);
     }
@@ -402,7 +410,10 @@ async function refresh() {
     if (changed) render();
     $('status').textContent = trusted && remembered ? 'متصل · دستگاه ذخیره‌شده' : 'متصل به اندروید';
     $('status').classList.add('online');
-    $('live').textContent=$('status').textContent;
+    $('live').textContent = trusted && remembered ? 'متصل · ذخیره‌شده' : 'متصل';
+    $('lastSync').textContent = 'به‌روز در '+new Date().toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    $('chatCount').textContent = new Set(rows.map(r=>phoneKey(r.sender))).size.toLocaleString('fa-IR')+' گفت‌وگو';
+    $('gear').hidden = true;
     $('hub').classList.add('ready');
     if($('listen').checked || !$('callsPage').hidden) pollCalls();
     $('diagnostics').hidden = true;
@@ -412,6 +423,9 @@ async function refresh() {
     if (remembered && responseStatus !== 503) session = {url:remembered.url};
     leaveGallery();
     stopCalls();
+    clearRings();
+    $('gear').hidden = !$('inbox').classList.contains('home');
+    $('lastSync').textContent = 'تلاش دوباره';
     $('live').textContent='در جستجوی اندروید…';
     $('hub').classList.remove('ready');
     failures++;
@@ -462,12 +476,16 @@ function sheet(id) {
   document.activeElement?.blur();
   $('veil').hidden = false;
   $(id).hidden = false;
+  document.querySelector('main').classList.add('sheetOpen');
   document.querySelector('main').setAttribute('aria-hidden','true');
-  $(id === 'picker'?'closePicker':'done').focus();
+  const scroller = $(id).querySelector('.scroll');
+  if (scroller) scroller.scrollTop = 0;
+  $(({picker:'closePicker',settings:'done',messageSettings:'msgDone'})[id]).focus({preventScroll:true});
 }
 function dismiss() {
   if ($('veil').hidden) return;
-  $('settings').hidden = $('veil').hidden = $('picker').hidden = true;
+  $('messageSettings').hidden = $('settings').hidden = $('veil').hidden = $('picker').hidden = true;
+  document.querySelector('main').classList.remove('sheetOpen');
   document.querySelector('main').removeAttribute('aria-hidden');
   if (opener && !opener.hidden) opener.focus({preventScroll:true});
   settle();
@@ -517,7 +535,17 @@ $('check').onclick = () => {
   $('health').textContent = 'در حال بررسی…';
   refresh();
 };
-$('done').onclick = hideSheet;
+$('done').onclick = $('msgDone').onclick = hideSheet;
+$('msgPrefs').onclick = () => sheet('messageSettings');
+$('device').onclick = async () => {
+  const button = $('device');
+  button.disabled = true;
+  button.classList.add('busy');
+  $('lastSync').textContent = 'در حال تازه‌سازی…';
+  await Promise.all([refresh(),new Promise(resolve=>setTimeout(resolve,550))]);
+  button.classList.remove('busy');
+  button.disabled = false;
+};
 $('veil').onclick = e=>{ if (e.target === $('veil')) hideSheet(); };
 document.addEventListener('keydown',e=>{
   if ($('veil').hidden) return;
@@ -573,6 +601,7 @@ $('people').onclick = ()=>mode(false);
 let soundOn = true, audioContext;
 try { soundOn = localStorage.getItem('jx-tone') !== 'off'; } catch {}
 function updateSound() {
+  $('toneEnabled').checked = soundOn;
   $('sound').setAttribute('aria-pressed',String(soundOn));
   $('sound').textContent = soundOn ? 'صدای کلید روشن' : 'صدای کلید خاموش';
 }
@@ -582,6 +611,25 @@ $('sound').onclick = () => {
   try { localStorage.setItem('jx-tone',soundOn?'on':'off'); } catch {}
   updateSound();
 };
+$('toneEnabled').onchange = () => $('sound').click();
+function applyTextSize() {
+  $('sizeValue').textContent = Number($('textSize').value).toLocaleString('fa-IR');
+  document.documentElement.style.setProperty('--sms-size',$('textSize').value+'px');
+}
+for (const id of ['showText','showBanner','textSize']) {
+  const input = $(id), prop = id==='textSize'?'value':'checked';
+  try {
+    const value = JSON.parse(localStorage.getItem('jx-'+id));
+    if (value !== null) input[prop] = value;
+  } catch {}
+  input.oninput = () => {
+    try { localStorage.setItem('jx-'+id,JSON.stringify(input[prop])); } catch {}
+    if (id==='textSize') applyTextSize();
+    if (id==='showText' && initialized) render();
+    if (!$('showBanner').checked) $('notice').hidden = true;
+  };
+}
+applyTextSize();
 function tone(key) {
   if (!soundOn) return;
   try {
@@ -684,13 +732,13 @@ $('changeIp').onclick = () => {
 // Safari 15 changes its visual viewport while the software keyboard is open.
 function fitViewport() {
   const list = $('messages');
-  const pinned = thread !== null && list.scrollHeight-list.scrollTop-list.clientHeight < 60;
+  const pinned = thread !== null && list.scrollHeight-list.scrollTop-list.clientHeight < 12;
   const view = window.visualViewport;
   if(view && view.height<120)return;
   const root = document.documentElement;
   root.style.setProperty('--height',(view ? view.height : innerHeight)+'px');
   root.style.setProperty('--top',(view && innerHeight-view.height > 70 ? Math.max(0,view.offsetTop) : 0)+'px');
-  if (pinned) list.scrollTop = list.scrollHeight;
+  if (pinned && document.activeElement === $('draft')) list.scrollTop = list.scrollHeight;
 }
 fitViewport();
 if (window.visualViewport) {
@@ -741,6 +789,8 @@ function paint(){
   root.style.setProperty('--opacity',String(1-Number($('alpha').value)/100));
   root.style.setProperty('--fog',$('blur').value+'px');
   root.style.setProperty('--tint',$('tint').value);
+  $('alphaValue').textContent = Number($('alpha').value).toLocaleString('fa-IR')+'٪';
+  $('blurValue').textContent = Number($('blur').value).toLocaleString('fa-IR');
   root.classList.toggle('moving',$('motion').checked);
 }
 for(const id of appearance){
@@ -754,93 +804,17 @@ $('defaults').onclick=()=>appearance.forEach(id=>{
   input.oninput();
 });
 paint();
-let galleryRequest, original, finger;
-const thumbs=new Set();
-function closeOriginal(){
-  $('preview').replaceChildren();
-  $('preview').hidden=true;
-  $('tiles').hidden=false;
-  if(original) URL.revokeObjectURL(original);
-  original=null;
-}
-function leaveGallery(){
-  if(galleryRequest) galleryRequest.abort();
-  galleryRequest=null;
-  closeOriginal();
-  thumbs.forEach(url=>URL.revokeObjectURL(url));
-  thumbs.clear();
-  $('tiles').replaceChildren();
-  $('library').hidden=true;
-}
+const {showLibrary:gallery,leave:leaveGallery} = setupGallery();
 async function media(path,controller){
   const response=await fetch(new URL(path,session.url),{headers:{Authorization:'Bearer '+session.key},
     credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
   if(!response.ok)throw Error();
   return response;
 }
-async function viewFile(id,index,controller){
-  const box=$('preview');
-  $('tiles').hidden=true;
-  box.hidden=false;
-  box.textContent='در حال دریافت فایل…';
-  const marker=box.firstChild;
-  try{
-    const blob=await (await media('/media?id='+encodeURIComponent(id),controller)).blob();
-    if(controller.signal.aborted || marker!==box.firstChild)return;
-    const player=document.createElement(blob.type.startsWith('video/')?'video':'img');
-    player.controls=player.playsInline=true;
-    player.src=original=URL.createObjectURL(blob);
-    const save=element('a','دانلود فایل');
-    save.href=original;
-    save.download='JX-'+(index+1)+'.'+(blob.type.split('/')[1]||'bin').replace('quicktime','mov');
-    player.onerror=()=>{save.textContent='پیش‌نمایش پشتیبانی نمی‌شود · دانلود فایل';};
-    box.replaceChildren(player,save);
-  }catch{if(marker===box.firstChild)box.textContent='فایل در دسترس نیست. اشتراک را بررسی کن.';}
-}
-async function gallery(){
-  leaveGallery();
-  const controller=galleryRequest=new AbortController();
-  $('library').hidden=false;
-  const info=$('progress');
-  info.textContent='دریافت از اندروید…';
-  try{
-    let offset=0;
-    while(!controller.signal.aborted){
-    const ids=await (await media('/gallery?offset='+offset,controller)).json();
-    if(controller.signal.aborted)return;
-    info.textContent=(offset+ids.length)?(offset+ids.length).toLocaleString('fa-IR')+' مورد':'در تنظیمات اندروید، گالری را فعال کن و اجازهٔ دسترسی کامل بده.';
-    for(const [localIndex,id] of ids.entries()){
-      const index=offset+localIndex;
-      if(controller.signal.aborted)return;
-      const tile=element('button','باز کردن '+(index+1));
-      tile.onclick=()=>viewFile(id,index,controller);
-      $('tiles').append(tile);
-      try{
-        const blob=await (await media('/media?thumb=1&id='+encodeURIComponent(id),controller)).blob();
-        if(controller.signal.aborted)return;
-        const img=new Image();
-        img.alt=tile.textContent;
-        img.src=URL.createObjectURL(blob);
-        thumbs.add(img.src);
-        tile.replaceChildren(img);
-      }catch{}
-    }
-    if(ids.length<48)break;
-    offset+=ids.length;
-    while(!controller.signal.aborted && ($('tiles').scrollHeight-$('tiles').scrollTop-$('tiles').clientHeight>420 || !$('preview').hidden))await new Promise(resolve=>setTimeout(resolve,300));
-    }
-  }catch{if(!controller.signal.aborted)info.textContent='اتصال و نسخهٔ ۰٫۹ اندروید را بررسی کن.';}
-}
-$('photos').onclick=$('reloadMedia').onclick=gallery;
-$('leave').onclick=()=>$('preview').hidden?leaveGallery():closeOriginal();
-$('library').ontouchstart=e=>{finger=e.touches.length===1?e.touches[0]:null;};
-$('library').ontouchend=e=>{
- const end=e.changedTouches[0];
- if(finger && finger.clientX-end.clientX>90 && Math.abs(finger.clientY-end.clientY)<40)$('leave').click();
- finger=null;
-};
+
 function home(){
   $('inbox').classList.add('home');
+  $('gear').hidden = initialized;
   $('callsPage').hidden=true;
   $('hub').hidden=false;
   $('inbox').scrollTop=0;
@@ -848,6 +822,7 @@ function home(){
 }
 function messagesApp(){
   $('inbox').classList.remove('home');
+  $('gear').hidden = true;
   $('callsPage').hidden=true;
   settle();
 }
@@ -855,7 +830,26 @@ $('goHome').onclick=home;
 $('smsApp').onclick=messagesApp;
 $('preferences').onclick=()=>$('gear').click();
 $('callBack').onclick=home;
-let callTimer,callRequest;
+let callTimer,callRequest,wasRinging = false;
+function updateAlertState() {
+  $('alertState').textContent = $('listen').checked?'هشدار روشن':'هشدار خاموش';
+}
+function clearRings() {
+  wasRinging = false;
+  $('recent').replaceChildren();
+  $('noCalls').hidden = false;
+}
+function recordRing(status) {
+  if (status==='ringing' && !wasRinging) {
+    const row = element('li','زنگ ورودی');
+    const time = new Date();
+    row.append(element('time',time.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})));
+    $('recent').prepend(row);
+    if ($('recent').childElementCount>30) $('recent').lastElementChild.remove();
+    $('noCalls').hidden = true;
+  }
+  wasRinging = status==='ringing';
+}
 function stopCalls(){
   clearTimeout(callTimer);
   if(callRequest)callRequest.abort();
@@ -870,6 +864,7 @@ async function pollCalls(){
   try{
     const {status}=await (await media('/call',c)).json();
     if(callRequest!==c)return;
+    recordRing(status);
     $('callStatus').textContent=status==='ringing'?'تماس ورودی':status==='idle'?'آمادهٔ دریافت تماس':'هشدار تماس را در تنظیمات اندروید روشن کن.';
     $('ring').hidden=status!=='ringing'||!$('listen').checked;
   }catch{if(callRequest===c){$('ring').hidden=true;$('callStatus').textContent='دسترسی به اندروید برقرار نیست.';}}
@@ -884,7 +879,9 @@ $('callApp').onclick=()=>{
 };
 $('ring').onclick=()=>{if(canLeave()){leaveGallery();hideSheet();if(thread!==null)$('back').click();home();$('callApp').click();}};
 try{$('listen').checked=localStorage.getItem('jx-call')==='true';}catch{}
+updateAlertState();
 $('listen').onchange=()=>{
+ updateAlertState();
  try{localStorage.setItem('jx-call',String($('listen').checked));}catch{}
  stopCalls();pollCalls();
 };
