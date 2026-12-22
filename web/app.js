@@ -193,7 +193,7 @@ $('send').onclick = async () => {
 };
 function render() {
   updateComposer();
-  $('new').hidden = !initialized || thread !== null;
+  $('new').hidden = !initialized || thread !== null || !session.name;
   const list = $('messages');
   list.textContent = '';
   $('back').hidden = thread === null;
@@ -277,6 +277,11 @@ async function refresh() {
       if (current !== request || !session) return;
       if (device && device.name === localName) remembered = device;
     }
+    if (remembered && remembered.changed && remembered.name === localName && remembered.url === session.url) {
+      remembered.changed = false;
+      pairing.rememberAddress(remembered,session.url).catch(()=>{});
+    }
+    if (trusted) $('approval').textContent = '';
     session.name = localName;
     replyMode = mode;
     rows = next;
@@ -324,8 +329,7 @@ function openPairingLink() {
   if (!location.hash) return;
   const link = location.hash.slice(1);
   history.replaceState(null,'',location.pathname);
-  reset();
-  connect(link);
+  if (canLeave()) { reset(); connect(link); }
 }
 window.addEventListener('hashchange',openPairingLink);
 
@@ -409,6 +413,7 @@ $('changeIp').onclick = () => {
   const parsed = parseLink('https://'+$('ip').value.trim()+':43871/#'+'a'.repeat(43));
   if (!parsed || !remembered) { $('messages').textContent = 'IP خصوصی اندروید را وارد کن.'; return; }
   remembered.url = parsed.url;
+  remembered.changed = true;
   session = {url:parsed.url};
   refresh();
 };

@@ -73,5 +73,14 @@ const pairing = (() => {
     }
   }
   function load() { return store(s=>s.get('last')); }
-  return {load,enroll,resume,forget:()=>store(s=>s.delete('last'))};
+  async function rememberAddress(device,url) {
+    await store(s=>{
+      const op = s.get('last');
+      op.onsuccess = () => {
+        if (op.result && op.result.publicKey === device.publicKey) s.put({...op.result,url},'last');
+      };
+      return op;
+    });
+  }
+  return {load,enroll,resume,rememberAddress,forget:()=>store(s=>s.delete('last'))};
 })();
