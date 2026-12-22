@@ -47,19 +47,26 @@ public final class SmsInboxActivity extends Activity {
         status = forget ? "دسترسی ذخیره‌شده حذف شد." : "اشتراک پایان یافت.";
         render(true);
     }
+    private TextView botLine;
+    private InboxHost picking;
+    private boolean wasConnected, fresh;
     private void tick() {
         SharingService service = SharingService.current;
         InboxHost active = service == null ? null : service.host;
         if (active != host || (starting && android.os.SystemClock.elapsedRealtime()-requested>4800)
             || (watching && !starting && service == null)) {
             host = active;
+            wasConnected=false;
             starting = false;
             watching = service != null;
             if (service != null) router = service.router;
             status = watching ? "در انتظار شبکه؛ اشتراک در پس‌زمینه روشن است." : "اشتراک متوقف شد.";
-            render(host == null || !host.hasBrowser());
+            render(host == null || (!fresh && !host.hasBrowser()));
+            if(host!=null) fresh=false;
         }
         if (host != null) {
+            if (host.connected() != wasConnected) { wasConnected=host.connected(); render(false); }
+            if (botLine!=null && service!=null) botLine.setText("۱   تلگرام   ·   "+(service.bot==null?"غیرفعال":service.bot.check));
             if (!java.util.Objects.equals(shownCode,host.pendingCode())) render(false);
             connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
         }
@@ -219,6 +226,11 @@ public final class SmsInboxActivity extends Activity {
             }
             return;
         }
+        botLine=new TextView(this);
+        botLine.setTextColor(dark?0xffc7dcff:0xff254676);
+        botLine.setPadding(0,dp(12),0,dp(12));
+        panel.addView(botLine);
+        label("۲   اتصال آیفون",18);
         connection = new TextView(this);
         connection.setTextColor(dark ? 0xff79e6c6 : 0xff00765d);
         connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
@@ -235,9 +247,18 @@ public final class SmsInboxActivity extends Activity {
                   }).show());
         }
         label((router == null ? "Wi-Fi   " : "Router   ") + host.getIp(), 17);
-        if (certificate || !host.hasBrowser()) label(certificate ? "کد را با دوربین آیفون باز کن تا اتصال بررسی شود." : "QR صندوق را با دوربین آیفون باز کن.", 18);
+        if (certificate || (!host.hasBrowser() && !host.connected())) label(certificate ? "کد را با دوربین آیفون باز کن تا اتصال بررسی شود." : "QR صندوق را با دوربین آیفون باز کن.", 18);
         if (!certificate && host.hasBrowser()) {
             label("آیفون ذخیره شده است. برنامه را روی آیفون باز کن.",16);
+            button("QR جدید برای اتصال دوباره یا تعویض آیفون",()->{
+                InboxHost expected=host;
+                new android.app.AlertDialog.Builder(this).setTitle("تعویض آیفون؟")
+                  .setMessage("دسترسی قبلی و مجوزهای این نشست قطع می‌شوند. گواهی و تنظیمات تلگرام می‌مانند.")
+                  .setNegativeButton("لغو",null).setPositiveButton("ساخت QR",(d,w)->{
+                    SharingService s=SharingService.current;
+                    if(s!=null && s.host==expected){fresh=true;s.replacePhone(expected);}
+                  }).show();
+            });
             boolean auto = settings().getBoolean("auto",false);
             button(auto ? "خاموش کردن شروع خودکار" : "شروع خودکار اشتراک با باز شدن برنامه", () -> {
                 settings().edit().putBoolean("auto",!auto).apply();
@@ -246,7 +267,7 @@ public final class SmsInboxActivity extends Activity {
             button("حذف آیفون و قطع دسترسی", () -> new android.app.AlertDialog.Builder(this)
                 .setMessage("برای اتصال بعدی اسکن دوباره لازم است.").setNegativeButton("لغو",null)
                 .setPositiveButton("حذف", (d,w) -> disconnect(true)).show());
-        } else try {
+        } else if (certificate || !host.connected()) try {
             BitMatrix matrix = new MultiFormatWriter().encode(certificate ? host.getCheckLink() : host.getWebLink(), BarcodeFormat.QR_CODE, 400,400);
             int[] pixels = new int[160000];
             for(int i=0;i<pixels.length;i++) pixels[i]=matrix.get(i%400,i/400)?0xff000000:0xffffffff;
@@ -287,6 +308,18 @@ public final class SmsInboxActivity extends Activity {
                     }).show();
             });
         }
+        if (!certificate) {
+            label("۳   دسترسی‌های این نشست",18);
+            button("انتخاب عکس و ویدیو برای گالری  ·  "+host.mediaCount(),()->{
+                picking=host;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                  .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"})
+                  .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true).putExtra(Intent.EXTRA_LOCAL_ONLY,true);
+                try { startActivityForResult(i,11); }
+                catch(android.content.ActivityNotFoundException e){ picking=null; Toast.makeText(this,"انتخاب فایل در دسترس نیست",Toast.LENGTH_LONG).show(); }
+            });
+            if(host.mediaCount()>0) button("قطع اشتراک گالری",()->{host.shareMedia(java.util.Collections.emptyList());render(false);});
+        }
         if (!certificate) button(host.contactsEnabled() ? "قطع اشتراک مخاطبین" : "اشتراک مخاطبین با آیفون", () -> {
             if (host.contactsEnabled()) { host.allowContacts(false); render(false); return; }
             new android.app.AlertDialog.Builder(this).setMessage("نام و شمارهٔ مخاطبین اندروید در این اتصال برای آیفون قابل خواندن می‌شود. در صورت فعال بودن ارسال، پیام جدید هم مجاز است.")
@@ -302,6 +335,17 @@ public final class SmsInboxActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==11){
+            InboxHost target=picking; picking=null;
+            if(result!=RESULT_OK || data==null || target==null || target!=host)return;
+            java.util.List<android.net.Uri> list=new java.util.ArrayList<>();
+            android.content.ClipData items=data.getClipData();
+            if(items!=null) for(int i=0;i<items.getItemCount();i++){
+                android.net.Uri uri=items.getItemAt(i).getUri();
+                if(uri!=null)list.add(uri);
+            } else if(data.getData()!=null)list.add(data.getData());
+            target.shareMedia(list);render(false);return;
+        }
         if(request != 2 || result != RESULT_OK || data == null || data.getData() == null || host == null) return;
         try(OutputStream stream = getContentResolver().openOutputStream(data.getData())) {
             if(stream == null) throw new java.io.IOException();

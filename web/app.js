@@ -91,6 +91,7 @@ $('imageFile').onchange = async event => {
 };
 $('join').onclick = () => connect($('address').value);
 function connect(raw) {
+  leaveGallery();
   stopCamera();
   $('address').value = '';
   const next = parseLink(raw);
@@ -110,6 +111,7 @@ function reset(reason = '') {
   conversation++;
   clearTimeout(feedbackTimer);
   clearTimeout(timer);
+  leaveGallery();
   session = remembered = null;
   failures = 0;
   $('status').classList.remove('online');
@@ -382,6 +384,7 @@ async function refresh() {
   } catch (error) {
     if (current !== request || !session) return;
     if (remembered && responseStatus !== 503) session = {url:remembered.url};
+    leaveGallery();
     failures++;
     $('status').classList.remove('online');
     $('health').textContent = 'اتصال برقرار نشد. شبکه و وضعیت اشتراک را بررسی کن.';
@@ -698,5 +701,106 @@ inbox.addEventListener('touchend',e=>{
   const dx = start.x-e.changedTouches[0].clientX;
   if (dx > Math.min(115,innerWidth*.24) && dx>2.5*Math.abs(start.y-e.changedTouches[0].clientY)) $('back').click();
 },{passive:true});
-if (location.hash) openPairingLink();
+
+$('rescan').onclick=$('newPair').onclick=()=>{
+  if(canLeave()) reset('در اندروید «QR جدید» را بزن و کد صندوق را اسکن کن.');
+};
+const appearance=['alpha','blur','tint','motion'];
+function paint(){
+  const root=document.documentElement;
+  root.style.setProperty('--opacity',String(1-Number($('alpha').value)/100));
+  root.style.setProperty('--fog',$('blur').value+'px');
+  root.style.setProperty('--tint',$('tint').value);
+  root.classList.toggle('moving',$('motion').checked);
+}
+for(const id of appearance){
+  const input=$(id), prop=id==='motion'?'checked':'value';
+  try{const val=JSON.parse(localStorage.getItem('glass-'+id));if(val!==null)input[prop]=val;}catch{}
+  input.oninput=()=>{paint();try{localStorage.setItem('glass-'+id,JSON.stringify(input[prop]));}catch{}};
+}
+$('defaults').onclick=()=>appearance.forEach(id=>{
+  const input=$(id);
+  if(id==='motion') input.checked=true;else input.value=input.defaultValue;
+  input.oninput();
+});
+paint();
+let galleryRequest, original, finger;
+const thumbs=new Set();
+function closeOriginal(){
+  $('preview').replaceChildren();
+  $('preview').hidden=true;
+  $('tiles').hidden=false;
+  if(original) URL.revokeObjectURL(original);
+  original=null;
+}
+function leaveGallery(){
+  if(galleryRequest) galleryRequest.abort();
+  galleryRequest=null;
+  closeOriginal();
+  thumbs.forEach(url=>URL.revokeObjectURL(url));
+  thumbs.clear();
+  $('tiles').replaceChildren();
+  $('library').hidden=true;
+}
+async function media(path,controller){
+  const response=await fetch(new URL(path,session.url),{headers:{Authorization:'Bearer '+session.key},
+    credentials:'omit',cache:'no-store',redirect:'error',signal:controller.signal});
+  if(!response.ok)throw Error();
+  return response;
+}
+async function viewFile(id,index,controller){
+  const box=$('preview');
+  $('tiles').hidden=true;
+  box.hidden=false;
+  box.textContent='در حال دریافت فایل…';
+  const marker=box.firstChild;
+  try{
+    const blob=await (await media('/media?id='+encodeURIComponent(id),controller)).blob();
+    if(controller.signal.aborted || marker!==box.firstChild)return;
+    const player=document.createElement(blob.type.startsWith('video/')?'video':'img');
+    player.controls=player.playsInline=true;
+    player.src=original=URL.createObjectURL(blob);
+    const save=element('a','دانلود فایل');
+    save.href=original;
+    save.download='JX-'+(index+1)+'.'+(blob.type.split('/')[1]||'bin').replace('quicktime','mov');
+    player.onerror=()=>{save.textContent='پیش‌نمایش پشتیبانی نمی‌شود · دانلود فایل';};
+    box.replaceChildren(player,save);
+  }catch{if(marker===box.firstChild)box.textContent='فایل در دسترس نیست. اشتراک را بررسی کن.';}
+}
+async function gallery(){
+  leaveGallery();
+  const controller=galleryRequest=new AbortController();
+  $('library').hidden=false;
+  const info=$('progress');
+  info.textContent='دریافت از اندروید…';
+  try{
+    const ids=await (await media('/gallery',controller)).json();
+    if(controller.signal.aborted)return;
+    info.textContent=ids.length?ids.length.toLocaleString('fa-IR')+' مورد':'در اندروید «انتخاب عکس و ویدیو» را بزن، سپس تازه‌سازی کن.';
+    for(const [index,id] of ids.entries()){
+      if(controller.signal.aborted)return;
+      const tile=element('button','باز کردن '+(index+1));
+      tile.onclick=()=>viewFile(id,index,controller);
+      $('tiles').append(tile);
+      try{
+        const blob=await (await media('/media?thumb=1&id='+encodeURIComponent(id),controller)).blob();
+        if(controller.signal.aborted)return;
+        const img=new Image();
+        img.alt=tile.textContent;
+        img.src=URL.createObjectURL(blob);
+        thumbs.add(img.src);
+        tile.replaceChildren(img);
+      }catch{}
+    }
+  }catch{if(!controller.signal.aborted)info.textContent='اتصال و نسخهٔ ۰٫۸ اندروید را بررسی کن.';}
+}
+$('photos').onclick=$('reloadMedia').onclick=gallery;
+$('leave').onclick=()=>$('preview').hidden?leaveGallery():closeOriginal();
+$('library').ontouchstart=e=>{finger=e.touches.length===1?e.touches[0]:null;};
+$('library').ontouchend=e=>{
+ const end=e.changedTouches[0];
+ if(finger && finger.clientX-end.clientX>90 && Math.abs(finger.clientY-end.clientY)<40)$('leave').click();
+ finger=null;
+};
+if(location.hash)openPairingLink();
 else restore(false);

@@ -1,6 +1,12 @@
 # Project handoff
 
-## Release and verification
+## 0.8 change map
+
+The hosted client at https://jx3.ir/connect/ uses shell 0.8.0. Lite 8 retains the signing identity. Replacing a browser runs on the service network executor, revokes the old key and restarts the HTTPS host. A linked Telegram owner receives one diagnostic message when a bridge starts. The diagnostic checks Telegram API acceptance. Local sharing stays usable independently.
+
+Gallery selection uses the Android system picker with local-only selection. No library-wide permission. The HTTPS server holds opaque item IDs only for this session. GET /gallery and GET /media?id=… (optional thumb=1) require the exact web origin, host and session bearer. The browser loads thumbnails sequentially, downloads a full blob when opened and revokes URLs on exit. Test actual picker providers, iOS 15 codecs and memory limits on devices. Replacing the list does not recall received files.
+
+## Previous release and verification
 
 Android v0.7.0 and hosted web 0.7.0 are from e2d5c5c. [Android 16 CI](https://github.com/Daronely/jx-connect/actions/runs/51045219805) passed the signed v0.5.0 upgrade and authenticated local request after Home and 12 seconds of screen sleep. This is a short in-emulator check, not a physical hotspot or deep Doze test. [Windows diagnostics](https://github.com/Daronely/jx-connect/actions/runs/51045219736) passed with simulated adb. The 0.6.0 cache migration, live shell and offline startup passed on desktop Chromium. The release tag predates the Worker redirect compatibility fix. Use relay/worker.mjs from main. Test it with Miniflare 4 available in Node's module path via node protocol/tests/worker.cjs. No real Telegram account, SMS or call was used.
 

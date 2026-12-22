@@ -184,11 +184,31 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     }
 
     private fun json(value: Any) = newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", value.toString())
+    @Volatile private var media = emptyMap<String,android.net.Uri>()
+    fun shareMedia(items: List<android.net.Uri>) {
+        media = items.filter { it.scheme=="content" }.distinct().associateBy { UUID.randomUUID().toString() }
+    }
+    fun mediaCount() = media.size
+    private fun mediaResponse(request:IHTTPSession):Response {
+        val uri = media[request.parameters["id"]?.firstOrNull()] ?: return denied()
+        val resolver=context.contentResolver
+        val type=resolver.getType(uri) ?: return denied()
+        if (!Regex("(image/(jpeg|png|webp|gif|heic|heif)|video/(mp4|webm|quicktime|3gpp))").matches(type)) return denied()
+        if (request.parameters.containsKey("thumb") && android.os.Build.VERSION.SDK_INT>=29) {
+            val bitmap=resolver.loadThumbnail(uri,android.util.Size(320,320),null)
+            val out=java.io.ByteArrayOutputStream()
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,82,out)
+            val bytes=out.toByteArray()
+            return newFixedLengthResponse(Response.Status.OK,"image/jpeg",bytes.inputStream(),bytes.size.toLong())
+        }
+        if(request.parameters.containsKey("thumb")) return denied()
+        return newChunkedResponse(Response.Status.OK,type,resolver.openInputStream(uri) ?: return denied())
+    }
     private fun denied() = newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain", "")
     override fun serve(request: IHTTPSession): Response {
         val route = request.uri
         val webClient = request.headers["origin"] == "https://jx3.ir" &&
-            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping")
+            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media")
         val authorized = MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray())
         val authority = request.headers["host"].orEmpty()
         val knownHost = authority == "$ip:$listeningPort" || authority == "$localName:$listeningPort"
@@ -201,6 +221,10 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
                 if (pairing.verify(body(request), authority)) json(JSONObject().put("key", secret)) else denied()
             route == "/" && request.method == Method.GET -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page)
             !authorized -> denied()
+            webClient && knownHost && request.method == Method.GET && route == "/gallery" ->
+                json(JSONArray(media.keys.toList()))
+            webClient && knownHost && request.method == Method.GET && route == "/media" ->
+                mediaResponse(request)
             webClient && route == "/pair" && request.method == Method.POST -> result(pairing.offer(body(request).getString("key")))
             webClient && route == "/reply" && request.method == Method.POST -> reply(request)
             webClient && route == "/contacts" && request.method == Method.GET && contactsEnabled() -> json(contacts())

@@ -24,6 +24,8 @@ final class TelegramBridge {
     private volatile long owner, ring;
     private volatile boolean closed;
     private volatile HttpsURLConnection polling;
+    volatile String check = "در حال بررسی دریافت…";
+    private boolean tested, attempted;
     private long offset, lastSend = -10000;
     private int count;
     private final ReplyApproval approval = new ReplyApproval();
@@ -137,7 +139,17 @@ final class TelegramBridge {
         try {
             approval.expire(SystemClock.elapsedRealtime());
             JSONArray updates=(JSONArray)api("getUpdates",new JSONObject().put("offset",offset).put("limit",10)
-                .put("timeout",20).put("allowed_updates",new JSONArray().put("message").put("callback_query")));
+                .put("timeout",tested || owner==0 ? 20 : 0).put("allowed_updates",new JSONArray().put("message").put("callback_query")));
+            if (!attempted && owner!=0) {
+                attempted=tested=true;
+                check="دریافت برقرار · بررسی ارسال…";
+                events.execute(()->{
+                    try {
+                        message("اتصال JX Connect بررسی شد.",null);
+                        check="✓ دریافت و ارسال تأیید شد";
+                    } catch(Exception e) { check="دریافت برقرار · ارسال تأیید نشد"; }
+                });
+            } else if (check.startsWith("دریافت ناموفق") && owner!=0) check="دریافت برقرار · بررسی دوباره با شروع بعدی"; else if (owner==0) check="دریافت برقرار · منتظر کد خصوصی";
             for (int i=0;i<updates.length() && !closed;i++) {
                 JSONObject u=updates.getJSONObject(i);
                 long id=u.getLong("update_id");
@@ -153,7 +165,7 @@ final class TelegramBridge {
                 state("دسترسی وضعیت تماس داده نشده است");
             else if (owner==0) state("منتظر دستور شروع در چت خصوصی");
             else if (!prefs.contains("state") || prefs.getString("state","").startsWith("بررسی")) state("تلگرام متصل است");
-        } catch (Exception failed) { state("بررسی اینترنت، توکن، آدرس Worker و غیرفعال بودن webhook لازم است"); delay=8; }
+        } catch (Exception failed) { tested=true; check="دریافت ناموفق · تنظیمات را بررسی کن"; state("بررسی اینترنت، توکن، آدرس Worker و غیرفعال بودن webhook لازم است"); delay=8; }
         if (!closed) poll.schedule(this::updates,delay,TimeUnit.SECONDS);
     }
     private void incoming(JSONObject m) throws Exception {

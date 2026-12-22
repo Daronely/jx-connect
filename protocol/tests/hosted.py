@@ -38,6 +38,10 @@ def phone(url, options):
         data = {'key': 'b'*43}
     else:
         assert options['headers']['Authorization'] == 'Bearer ' + ('b' if resumes else 'a')*43
+        if path == 'gallery':
+            return {'data':['fixture']}
+        if path == 'media':
+            return {'data':'synthetic','headers':{'Content-Type':'image/png'}}
         if path == 'reply':
             assert options['body']['sender']=='+12025550123'
             assert options['body']['id']=='contact'
@@ -88,6 +92,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.wait_for_selector('.row')
     assert not page.evaluate('location.hash || localStorage.length')
     assert '<b>synthetic</b>' in page.inner_text('.row')
+    page.click('#photos')
+    page.click('#tiles button')
+    page.wait_for_selector('#preview a')
+    assert page.get_attribute('#preview a','href').startswith('blob:')
+    page.click('#leave')
+    page.click('#leave')
+    assert not page.locator('#tiles button').count()
     page.click('#remember')
     page.locator('#approval').wait_for(state='visible')
     assert public

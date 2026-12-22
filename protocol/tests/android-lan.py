@@ -149,6 +149,11 @@ fresh = payload(post('/resume',proof))['key']
 assert fresh != endpoint.fragment
 assert b' 403 ' in post('/resume',proof)[:30]
 assert isinstance(payload(request(endpoint,'/inbox','GET',ctx,origin+'Authorization: Bearer '+fresh+'\r\n')),list)
+auth = origin+'Authorization: Bearer '+fresh+'\r\n'
+assert b' 403 ' in request(endpoint,'/gallery','GET',ctx,origin)[:30]
+assert b' 403 ' in request(endpoint,'/gallery','GET',ctx,'Authorization: Bearer '+fresh+'\r\n')[:30]
+assert payload(request(endpoint,'/gallery','GET',ctx,auth)) == []
+assert b' 403 ' in request(endpoint,'/media?id=unknown','GET',ctx,auth)[:30]
 print('Ping, contact denial, persistent pairing, expired session and replay rejection passed')
 
 adb('shell','input keyevent KEYCODE_HOME')

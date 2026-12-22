@@ -87,6 +87,17 @@ public final class SharingService extends Service {
         }
         return null;
     }
+    void replacePhone(InboxHost expected) {
+        network.execute(() -> {
+            synchronized(this) {
+                if (stopped || host != expected) return;
+                host = null;
+                discovery.stop();
+                expected.revoke();
+            }
+            maintain();
+        });
+    }
     private void maintain() {
         try {
             String ip = address();
