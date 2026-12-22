@@ -1,6 +1,6 @@
-const version = '0.9.0';
+const version = '0.9.1';
 const cacheName = 'jx-shell-' + version;
-const files = ['./','./style.css?v=0.9.0','./icon.png?v=0.9.0','./app.js?v=0.9.0','./pairing.js?v=0.9.0','./update.js?v=0.9.0','./app.webmanifest','./jsQR.js'];
+const files = ['./','./style.css?v=0.9.1','./icon.png?v=0.9.1','./app.js?v=0.9.1','./pairing.js?v=0.9.1','./update.js?v=0.9.1','./app.webmanifest','./jsQR.js'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
 async function populate() {
   const cache = await caches.open(cacheName);
@@ -12,6 +12,7 @@ self.addEventListener('activate', event => event.waitUntil((async () => {
     if (key.startsWith('jx-shell-') && key !== cacheName) await caches.delete(key);
   }
   await self.clients.claim();
+  for(const client of await self.clients.matchAll({type:'window'})) client.postMessage({type:'jx-ready'});
 })()));
 self.addEventListener('message',event=>{
   if (!event.ports.length) return;

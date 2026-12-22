@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const version = '0.9.0';
+  const version = '0.9.1';
   const sw = navigator.serviceWorker;
   const status = $('updateStatus');
   let checking = false, loading = false, queued = false;
@@ -16,9 +16,9 @@
       worker.postMessage(command,[channel.port2]);
     });
   }
-  async function activate(repair=false) {
+  async function activate(repair=false, knownVersion) {
     if (!sw.controller) return;
-    const active = await message(sw.controller,repair ? 'repair' : 'version');
+    const active = knownVersion || await message(sw.controller,repair ? 'repair' : 'version');
     if (!repair && active === version) return;
     if (loading) return;
     if (sending || $('draft').value || stream || $('approval').textContent || (session && !remembered)) {
@@ -55,7 +55,18 @@
           else abort.signal.addEventListener('abort',()=>resolve(null),{once:true});
         })]);
         if (!ready || !sw.controller) throw Error();
-        await activate(repair && latest === version);
+        if (latest !== version) {
+          // register() can resolve while a replacement is still installing.
+          while (!abort.signal.aborted) {
+            if (ready.active?.state === 'activated' && sw.controller === ready.active) {
+              const running = await message(ready.active,'version');
+              if (running === latest) { await activate(false,running); return; }
+            }
+            await new Promise(resolve=>setTimeout(resolve,300));
+          }
+          throw Error();
+        }
+        await activate(repair);
       }
     } catch { status.textContent = 'بررسی آنلاین ممکن نشد. نسخهٔ فعلی در دسترس است.'; }
     finally { clearTimeout(timeout); checking = false; if (queued) { queued = false; check(true); } }
@@ -67,6 +78,9 @@
   }
   $('update').onclick = () => check();
   $('repair').onclick = () => check(true);
+  sw.addEventListener('message',e=>{
+    if(e.source === sw.controller && e.data?.type==='jx-ready')activate().catch(()=>{});
+  });
   sw.addEventListener('controllerchange',()=>activate().catch(()=>{}));
   document.addEventListener('visibilitychange',()=>{ if (!document.hidden) check(); });
   window.addEventListener('online',()=>check());
