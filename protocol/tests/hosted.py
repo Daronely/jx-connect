@@ -24,6 +24,9 @@ def phone(url, options):
     authority, path = urlsplit(url).netloc, urlsplit(url).path[1:]
     if move and authority.startswith('192.'):
         return None
+    if path == 'ping':
+        assert not options.get('headers')
+        return {'data':{'status':'pong'}}
     if path == 'challenge':
         data = {'challenge': 'JX-Connect/v1|' + authority + '|' + 'z'*43}
     elif path == 'resume':
@@ -39,12 +42,16 @@ def phone(url, options):
             public = serialization.load_der_public_key(b64decode(options['body']['key']))
             data = {'status':'pending'}
         elif path == 'contacts':
-            data = [{'name':'Fixture', 'number':'+12025550123'}]
+            data = [{'name':'مخاطب آزمایشی', 'number':'+989120000000'}, {'name':'Fixture', 'number':'+12025550123'}]
         else:
             assert path == 'inbox'
             headers.update({'X-JX-Local':'jx-12345678-123.local','X-JX-Trusted':'yes' if public else 'no',
                             'X-JX-Reply':'enabled','X-JX-Contacts':'enabled'})
-            data = [{'sender':'+12025550100','id':'1','date':100,'body':'<b>synthetic</b>','sent':True}]
+            data = [
+                {'sender':'+989120000000','id':'3','date':300,'body':'<b>synthetic</b>','sent':True},
+                {'sender':'09120000000','id':'2','date':200,'body':'پیام آزمایشی','sent':False},
+                {'sender':'09120000000','id':'1','date':100,'body':'شروع گفتگو','sent':False}
+            ]
     return {'headers': headers,'data': data}
 
 
@@ -85,7 +92,24 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.wait_for_selector('.row')
     assert resumes and page.evaluate('remembered.privateKey.extractable === false')
     page.click('#new')
+    page.get_by_text('مخاطب آزمایشی',exact=True).wait_for()
+    page.click('#numbers')
+    for digit in '0912':
+        page.locator('#pad').get_by_text(digit,exact=True).first.click()
+    assert page.locator('#contacts button').count() == 1
     page.click('#contacts button')
+    assert not page.is_visible('#veil')
+    assert page.locator('article p').all_text_contents() == ['شروع گفتگو','پیام آزمایشی','<b>synthetic</b>']
+    assert page.locator('article.sent').count() == 1
+    assert page.locator('#draft').bounding_box()['y'] > page.locator('article').last.bounding_box()['y']
+    page.click('#back')
+    page.click('#gear')
+    page.locator('#settings').wait_for()
+    page.click('#ping')
+    page.locator('#results',has_text='نام محلی پاسخ داد').wait_for()
+    page.click('#done')
+    page.click('#new')
+    page.get_by_text('Fixture',exact=True).click()
     page.fill('#draft','synthetic draft')
     page.once('dialog',lambda dialog: dialog.dismiss())
     page.click('#send')

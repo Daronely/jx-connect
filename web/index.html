@@ -12,8 +12,8 @@
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=0.5.1">
-<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.5.1"></script><script defer src="app.js?v=0.5.1"></script><script defer src="update.js?v=0.5.1"></script>
+<link rel="stylesheet" href="style.css?v=0.6.0">
+<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.6.0"></script><script defer src="app.js?v=0.6.0"></script><script defer src="update.js?v=0.6.0"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -51,24 +51,22 @@
 <p id="error" role="alert"></p>
 </section>
 <section id="inbox" hidden>
-<header><button id="back" hidden>پیام‌ها ‹</button><small id="status" role="status"></small><button id="disconnect">قطع اتصال</button></header>
-<div class="titlebar"><h1 id="heading">پیام‌ها</h1>
-<button id="new" aria-label="پیام جدید" hidden><svg viewBox="0 0 24 24"><path d="M14 4H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-9M8 16l1-5L19 1l4 4-10 10-5 1Z"/></svg></button></div>
-<small id="health" role="status"></small>
+<header>
+<button id="back" aria-label="بازگشت به پیام‌ها" hidden><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+<div id="identity"><h1 id="heading" dir="auto">پیام‌ها</h1><small id="status" role="status"></small></div>
+<button id="new" class="round" aria-label="پیام جدید" hidden><svg viewBox="0 0 24 24"><path d="M13 4H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-8M9 15l1-4L20 1l3 3-10 10-4 1Z"/></svg></button>
+</header>
 <div id="trust" class="glass" hidden><p id="approval"></p><button id="remember">ذخیرهٔ این آیفون</button></div>
-<section id="picker" hidden class="glass"><button id="closePicker">بستن</button>
-<input id="searchContact" type="search" placeholder="نام یا شماره" aria-label="جستجوی مخاطب">
-<div id="contacts"></div></section>
-<label class="glass" id="filter"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="جستجو در پیام‌ها" aria-label="جستجو در پیام‌ها"></label>
+<label id="filter"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="جستجو در پیام‌ها" aria-label="جستجو در پیام‌ها"></label>
+<div id="messages"></div>
 <section id="composer" hidden>
 <p id="guide"></p>
 <div id="controls" hidden>
-<textarea id="draft" rows="2" maxlength="420" dir="auto" placeholder="پاسخ با سیم‌کارت اندروید" aria-label="متن پاسخ"></textarea>
-<button id="send" class="primary">ارسال پیامک</button>
+<textarea id="draft" rows="1" maxlength="420" dir="auto" placeholder="پیامک" aria-label="متن پیام"></textarea>
+<button id="send" aria-label="ارسال پیامک"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
 </div>
 <small role="status" id="feedback"></small>
 </section>
-<div id="messages"></div>
 <div id="diagnostics" hidden>
 <button id="retry">تلاش دوباره</button>
 <button id="direct" class="primary">باز کردن مستقیم صندوق روی اندروید</button>
@@ -78,10 +76,28 @@
 </div>
 </section>
 <button id="notice" role="status" class="glass" hidden></button>
-<details class="glass" id="settings"><summary>تنظیمات · JX 0.5.1</summary>
-<p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
-<button id="repair">تازه‌سازی فایل‌های برنامه</button>
-<button id="reconnect">اتصال به دستگاه ذخیره‌شده</button>
-<button id="forget">فراموش کردن دستگاه</button></details>
+<button id="gear" class="round" aria-label="تنظیمات" aria-haspopup="dialog">
+<svg viewBox="0 0 24 24"><path d="M9.3 2.4 10 1h4l.7 2.7 2 .9 2.5-1.1 2.7 3-1.3 2.4.7 2 2 .8v3l-2.6.7-1 1.8.8 2.5-3 2.1-2.2-1.3-2 .5-.9 2h-3l-.9-2.6-1.8-1-2.6.8-2.1-3 1.3-2.3-.5-2-2-.9V9l2.7-.8.9-1.8-.8-2.2 3-2.1L9 3.4Z" transform="translate(1 1) scale(.91)"/><circle cx="12" cy="12" r="3.6"/></svg></button>
 </main>
+<div id="veil" hidden>
+<section id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+<div class="sheetHead"><h2 id="pickTitle">پیام جدید</h2><button id="closePicker">لغو</button></div>
+<div class="segments"><button id="people" aria-pressed="true">مخاطبین</button><button id="numbers" aria-pressed="false">شماره‌گیر</button></div>
+<label id="lookup"><svg><use href="#search"/></svg><input id="searchContact" type="search" placeholder="نام یا شماره" autocomplete="off" aria-label="جستجوی مخاطب"></label>
+<div id="dial" hidden><div class="digits"><input type="tel" id="number" placeholder="شماره موبایل" dir="ltr" autocomplete="off" maxlength="22" aria-label="شماره موبایل"><button id="erase" aria-label="پاک کردن رقم">⌫</button></div><div id="pad" dir="ltr"></div></div>
+<div id="contacts"></div>
+</section>
+<section id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+<div class="sheetHead"><h2 id="settingsTitle">تنظیمات</h2><button id="done">تمام</button></div>
+<div class="scroll">
+<h3>اتصال به اندروید</h3>
+<div class="group"><p id="health" role="status"></p><button id="reconnect">اتصال به دستگاه ذخیره‌شده</button>
+<button id="check">اتصال دوباره</button>
+<button id="ping">آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="disconnect">قطع اتصال</button></div>
+<details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
+<h3>JX Connect · 0.6.0</h3>
+<div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
+<button id="repair">تازه‌سازی فایل‌های برنامه</button></div>
+<button id="forget">فراموش کردن دستگاه</button></div></section>
+</div>
 </body></html>

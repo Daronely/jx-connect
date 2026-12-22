@@ -1,6 +1,6 @@
-const version = '0.5.1';
+const version = '0.6.0';
 const cacheName = 'jx-shell-' + version;
-const files = ['./','./style.css?v=0.5.1','./icon.png','./app.js?v=0.5.1','./pairing.js?v=0.5.1','./update.js?v=0.5.1','./app.webmanifest','./jsQR.js'];
+const files = ['./','./style.css?v=0.6.0','./icon.png','./app.js?v=0.6.0','./pairing.js?v=0.6.0','./update.js?v=0.6.0','./app.webmanifest','./jsQR.js'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
 async function populate() {
   const cache = await caches.open(cacheName);

@@ -2,6 +2,18 @@
 
 The Android phone with the SIM hosts the SMS inbox. The receiver is an iPhone 7 running iOS 15.8.8 without a SIM. The user prioritized a simple way to view incoming SMS in Safari over a signed iOS app. No cloud backend is part of this flow.
 
+## Hosted 0.6.0 with Android v0.5.0
+
+The owner confirmed that remembered iPhone pairing works on the previous release. This
+web-only change retains the origin, IndexedDB device, session authorization and Android
+permission gates. The title gear opens connection controls and credential-free HTTPS
+ping checks for the last IP and local hostname. The pencil opens a modal. Its keypad
+filters authorized contacts and received numbers. It never grants arbitrary sending.
+The UI merges Iranian mobile variants for display only. Preserve the actual authorized
+recipient and ID for submission. History covers the latest 200 records across all chats.
+Verify on a real iPhone with the keyboard open, after VPN changes and after a PWA update.
+See [calls and alerts](CALLS-FA.md) for feasibility only. No Telegram integration is enabled.
+
 ## Release checkpoint
 
 - Android v0.5.0 is commit 29edc31. [Android 16 installation](https://github.com/Daronely/jx-connect/actions/runs/51027001043) passed the signed 0.4 upgrade, ping, QR, TLS, contact denial, persistent reconnect after force-stop, expired session and replay checks. [Windows diagnostics](https://github.com/Daronely/jx-connect/actions/runs/51027000824) used simulated adb responses.

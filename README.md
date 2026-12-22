@@ -2,7 +2,9 @@
 
 [Install the iPhone web app](https://jx3.ir/connect/) · [Android APK](https://github.com/Daronely/jx-connect/releases/latest) · [Setup in Persian](docs/SMS-FA.md)
 
-Version 0.5 adds an opt-in remembered iPhone, local reconnection, PWA update checks and a contact picker. [Windows update](https://github.com/Daronely/jx-connect/releases/download/v0.5.0/JX-Setup-0.5-Windows.zip) · [Android APK](https://github.com/Daronely/jx-connect/releases/download/v0.5.0/JX-SMS-Inbox-0.5.apk)
+The [0.6.0 web interface](docs/SMS-FA.md) works with Android 0.5. It adds a conversation view, contact and keypad sheet, and local connection diagnostics. [Call and Telegram feasibility](docs/CALLS-FA.md) is research only.
+
+Android 0.5 adds an opt-in remembered iPhone, local reconnection, PWA update checks and a contact picker. [Windows update](https://github.com/Daronely/jx-connect/releases/download/v0.5.0/JX-Setup-0.5-Windows.zip) · [Android APK](https://github.com/Daronely/jx-connect/releases/download/v0.5.0/JX-SMS-Inbox-0.5.apk)
 
 ## SMS inbox
 
