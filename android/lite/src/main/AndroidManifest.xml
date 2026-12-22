@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="9" android:versionName="0.9">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="12" android:versionName="0.12">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
@@ -17,7 +17,13 @@
  <uses-permission android:name="android.permission.WAKE_LOCK"/>
  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
  <uses-permission android:name="android.permission.READ_PHONE_STATE"/>
- <application android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="JX SMS Inbox">
+ <uses-permission android:name="android.permission.READ_CALL_LOG"/>
+ <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+ <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
+ <application android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="JX Connect">
+  <service android:name="org.jxconnect.NoticeAccess" android:label="JX Connect" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" android:exported="false">
+   <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
+  </service>
   <service android:name="org.jxconnect.SharingService" android:foregroundServiceType="connectedDevice" android:exported="false"/>
   <receiver android:name="org.jxconnect.AlertReceiver" android:permission="android.permission.BROADCAST_SMS" android:exported="true">
    <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED"/></intent-filter>

@@ -1,5 +1,13 @@
 # Project handoff
 
+## Lite 0.12 (12) and hosted 0.12.0
+
+Based on d0a4c9d. Install over 0.9 with the same signer. Keep the 0.11 web features. GET /device, /audio, /history, /notices and POST /audio, /notice-action use the hosted HTTPS origin, known host, bearer and approved or resumed browser. Lite wires PhoneActions into SharingService. Contacts, gallery and SMS send selections persist alongside the approved browser, cleared on forgetting. Device-level network preferences (audio, call log, all/selected notification sources) survive browser replacement. Review before approving another device. Android permission revocation still applies. Never persist session bearers.
+
+NotificationListenerService needs a manual system grant. The list is the latest 60 eligible active notifications, not a history. App actions depend on RemoteInput and semantic mark-read support. No reactions. Recent calls use up to 50 CallLog records when authorized. Test installer restrictions, DND, vibrate, alarm stop, screen-off, reboot and iOS 15 Safari on hardware. CPU temperature is often unavailable.
+
+Owner requested optional external text mirroring. Email remains generic. Both Telegram text switches default off. Bot messages traverse Worker and Telegram, not end-to-end encrypted. SafePreview is heuristic. Keep synthetic tests, no real numbers, notification contents or keys. Worker only increases sendMessage request capacity for UTF-8. Manual user deployment required. Verify real deliveries separately, including contact routing, old alerts after restart and expired notification replies.
+
 ## Hosted 0.11.0
 Contacts are loaded only with Android permission. Display names do not authorize SMS. Edited names are browser-local overrides keyed by a digest of device name and normalized sender. Hold a message for copy or session-only hiding. Swipe left to return. Theme and resized wallpaper are local preferences. Check iOS 15 keyboard, clipboard, and gestures on hardware.
 

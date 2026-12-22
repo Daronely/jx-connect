@@ -135,6 +135,7 @@ public final class SharingService extends Service {
             NetworkInterface nic = NetworkInterface.getByInetAddress(InetAddress.getByName(ip));
             if (nic == null || !nic.isUp() || nic.isPointToPoint()) return;
             InboxHost active = new InboxHost(getApplicationContext(),ip);
+            active.setActions(new PhoneActions(this));
             active.open();
             synchronized (this) {
                 if (stopped) { active.stop(); return; }
@@ -160,6 +161,7 @@ public final class SharingService extends Service {
         getSharedPreferences("network",0).edit().remove("running").apply();
         if (current == this) current = null;
         if (bot != null) bot.close();
+        NoticeAccess.clear();
         network.shutdownNow();
         discovery.destroy();
         if (host != null) host.stop();

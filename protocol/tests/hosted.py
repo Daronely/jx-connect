@@ -39,6 +39,17 @@ def phone(url, options):
         data = {'key': 'b'*43}
     else:
         assert options['headers']['Authorization'] == 'Bearer ' + ('b' if resumes else 'a')*43
+        if path=='device':
+            return {'data':dict(status='ok',model='Mock',android='16',battery=75,temperature=31,cores=8,free=1,total=2,ram=3,available=1)}
+        if path=='audio':
+            return {'data':dict(status='ok',mode=2,volumes=[dict(max=10,value=5)]*3,playing=(options.get('body') or {}).get('command')=='find')}
+        if path=='notices':
+            return {'data':dict(status='ok',rows=[dict(id='x',app='Example',date=1234,title='Test',body='<b>plain</b>',clear=True,reply=True,read=False)])}
+        if path=='notice-action':
+            assert options['body']==dict(id='x',action='clear',text='')
+            return {'data':dict(status='submitted')}
+        if path=='history':
+            return {'data':dict(status='ok',rows=[dict(type=3,date=1234,duration=0,name='Caller')])}
         if path == 'call':
             return {'data':{'status':call_status}}
         if path == 'gallery':
@@ -113,13 +124,27 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.goto(origin+'/connect/#https://192.168.1.2:43871/#'+'a'*43)
     page.wait_for_selector('#hub.ready')
     page.click('#device')
-    page.wait_for_selector('#device:not(:disabled)')
+    page.wait_for_selector('#locate')
+    assert page.locator('#power').get_attribute('value')=='75'
+    assert 'گزارش نمی‌شود' in page.inner_text('#stats')
+    page.click('#locate')
+    page.locator('#locate',has_text='قطع').wait_for()
+    page.click('#panelBack')
+    page.click('#noticeApp')
+    page.wait_for_selector('.alertItem')
+    assert '<b>plain</b>' in page.inner_text('#alertsList')
+    assert not page.locator('.alertItem p b').count()
+    page.once('dialog',lambda dialog:dialog.accept())
+    page.get_by_text('پاک کردن',exact=True).click()
+    page.get_by_text('درخواست ثبت شد').wait_for()
+    page.click('#panelBack')
     page.click('#smsApp')
     page.wait_for_selector('.row')
     assert not page.evaluate('location.hash || localStorage.length')
     assert '<b>synthetic</b>' in page.inner_text('.row')
     page.click('#goHome')
     page.click('#callApp')
+    page.wait_for_selector('#callHistory .missed')
     page.check('#listen')
     page.wait_for_selector('#ring')
     page.evaluate('pollCalls()')

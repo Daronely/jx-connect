@@ -553,6 +553,7 @@ async function refresh() {
     $('chatCount').textContent = new Set(rows.map(r=>phoneKey(r.sender))).size.toLocaleString('fa-IR')+' گفت‌وگو';
     $('gear').hidden = true;
     $('hub').classList.add('ready');
+    window.syncPhone?.();
     if($('listen').checked || !$('callsPage').hidden) pollCalls();
     $('diagnostics').hidden = true;
     if (jump) { jump = false; $('messages').scrollTop = $('messages').scrollHeight; }
@@ -568,6 +569,7 @@ async function refresh() {
     $('gear').hidden = !$('inbox').classList.contains('home');
     $('lastSync').textContent = 'تلاش دوباره';
     $('live').textContent='در جستجوی اندروید…';
+    window.closePhonePanel?.();
     $('hub').classList.remove('ready');
     failures++;
     $('status').classList.remove('online');
@@ -679,15 +681,6 @@ $('check').onclick = () => {
 };
 $('done').onclick = $('msgDone').onclick = hideSheet;
 $('msgPrefs').onclick = () => sheet('messageSettings');
-$('device').onclick = async () => {
-  const button = $('device');
-  button.disabled = true;
-  button.classList.add('busy');
-  $('lastSync').textContent = 'در حال تازه‌سازی…';
-  await Promise.all([refresh(),new Promise(resolve=>setTimeout(resolve,550))]);
-  button.classList.remove('busy');
-  button.disabled = false;
-};
 $('veil').onclick = e=>{ if (e.target === $('veil')) hideSheet(); };
 document.addEventListener('keydown',e=>{
   if ($('veil').hidden) return;
@@ -1025,6 +1018,7 @@ async function media(path,controller){
 }
 
 function home(){
+  window.closePhonePanel?.();
   $('inbox').classList.add('home');
   $('gear').hidden = initialized;
   $('callsPage').hidden=true;
@@ -1033,6 +1027,7 @@ function home(){
   settle();
 }
 function messagesApp(){
+  window.closePhonePanel?.();
   $('inbox').classList.remove('home');
   $('gear').hidden = true;
   $('callsPage').hidden=true;
@@ -1086,7 +1081,7 @@ async function pollCalls(){
   }
 }
 $('callApp').onclick=()=>{
- $('hub').hidden=true;$('callsPage').hidden=false;
+ $('hub').hidden=true;$('callsPage').hidden=false;window.fetchHistory?.();
  $('callStatus').textContent='بررسی اتصال…';pollCalls();
 };
 $('ring').onclick=()=>{if(canLeave()){leaveGallery();hideSheet();if(thread!==null)$('back').click();home();$('callApp').click();}};

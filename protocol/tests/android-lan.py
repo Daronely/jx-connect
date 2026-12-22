@@ -108,6 +108,9 @@ response = request(endpoint, '/inbox', 'GET', ctx, origin+'Authorization: Bearer
 assert b' 200 ' in response[:30], response[:20]
 assert isinstance(json.loads(response.split(b'\r\n\r\n',1)[1]),list)
 print('Authenticated inbox returned an array')
+# A QR alone must not grant access to phone controls or notifications.
+for route in ['/device','/notices']:
+    assert b' 403 ' in request(endpoint,route,'GET',ctx,origin+'Authorization: Bearer '+endpoint.fragment+'\r\n')[:30]
 
 # Use a synthetic browser identity. No carrier operations or real contacts.
 from base64 import b64encode
@@ -155,6 +158,11 @@ assert b' 403 ' in request(endpoint,'/gallery','GET',ctx,'Authorization: Bearer 
 assert b' 403 ' in request(endpoint,'/call','GET',ctx,origin)[:30]
 assert payload(request(endpoint,'/call','GET',ctx,auth))['status']=='off'
 assert payload(request(endpoint,'/gallery','GET',ctx,auth)) == []
+for route in ['/device','/audio','/notices','/history']:
+    assert b' 403 ' in request(endpoint,route,'GET',ctx,origin)[:30]
+    result=payload(request(endpoint,route,'GET',ctx,auth))
+    assert result['status']==('ok' if route=='/device' else 'off')
+assert payload(post('/audio',{'command':'find'},'Authorization: Bearer '+fresh+'\r\n'))['status']=='off'
 assert b' 403 ' in request(endpoint,'/media?id=unknown','GET',ctx,auth)[:30]
 print('Ping, contact denial, persistent pairing, expired session and replay rejection passed')
 

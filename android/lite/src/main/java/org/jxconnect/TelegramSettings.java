@@ -85,7 +85,7 @@ final class TelegramSettings {
         list.setPadding(42,8,42,18);
         ScrollView scroller = new ScrollView(a); scroller.addView(list);
         TextView info = new TextView(a);
-        info.setText("فقط هنگام اشتراک فعال است. از ربات اختصاصی خودت استفاده کن. نام مستعار انتخابی و متن پاسخ تو از تلگرام عبور می‌کند. متن پیامک ورودی و شماره ارسال نمی‌شود.\n"+prefs.getString("state",""));
+        info.setText("فقط هنگام اشتراک فعال است. از ربات اختصاصی خودت استفاده کن. نام مستعار انتخابی و متن پاسخ تو از تلگرام عبور می‌کند. ارسال متن اختیاری است. متن از تلگرام و در صورت تنظیم از Worker می‌گذرد. تشخیص محتوای حساس ممکن است خطا کند.\n"+prefs.getString("state",""));
         list.addView(info);
         if (!prefs.contains("owner") && prefs.contains("pair")) {
             TextView code = new TextView(a);
@@ -107,6 +107,8 @@ final class TelegramSettings {
         EditText names = field(list,"شماره=نام مستعار");
         names.setText(old.optString("names"));
         CheckBox sms = option(list,"هشدار پیامک",old.optBoolean("sms",true));
+        CheckBox full=option(list,"ارسال متن پیامک به ربات شخصی",old.optBoolean("full"));
+        CheckBox notices=option(list,"ارسال متن اعلان‌های مجاز به تلگرام و امکان پاسخ مستقیم",old.optBoolean("notices"));
         CheckBox calls = option(list,"هشدار تکراری تماس",old.optBoolean("calls"));
         CheckBox lookup = option(list,"نمایش نام مخاطبین گوشی در تلگرام و امکان پاسخ",old.optBoolean("lookup"));
         CheckBox unknown = option(list,"اجازهٔ پاسخ با تأیید به موبایل ناشناس",old.optBoolean("unknown"));
@@ -129,7 +131,7 @@ final class TelegramSettings {
                 if (replies.isChecked() && (!sms.isChecked() || (map.length()==0 && !lookup.isChecked() && !unknown.isChecked()))) {names.setError("هشدار پیامک و مخاطبین یا پاسخ ناشناس را فعال کن");return;}
                 if (!url.equals(old.optString("relay")) && token.getText().length()==0) {token.setError("برای تغییر مسیر، توکن را دوباره وارد کن");return;}
                 JSONObject cfg = new JSONObject().put("token",t).put("relay",url).put("names",book)
-                    .put("lookup",lookup.isChecked()).put("unknown",unknown.isChecked()).put("sms",sms.isChecked()).put("calls",calls.isChecked()).put("replies",replies.isChecked());
+                    .put("full",full.isChecked()).put("notices",notices.isChecked()).put("lookup",lookup.isChecked()).put("unknown",unknown.isChecked()).put("sms",sms.isChecked()).put("calls",calls.isChecked()).put("replies",replies.isChecked());
                 SharedPreferences.Editor edit = prefs.edit();
                 if (!t.equals(old.optString("token")) || !url.equals(old.optString("relay")) || !prefs.contains("owner")) {
                     edit.clear().putString("pair",UUID.randomUUID().toString().replace("-",""))

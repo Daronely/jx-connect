@@ -11,9 +11,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png?v=0.11.0">
-<link rel="stylesheet" href="style.css?v=0.11.0">
-<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.11.0"></script><script defer src="gallery.js?v=0.11.0"></script><script defer src="app.js?v=0.11.0"></script><script defer src="update.js?v=0.11.0"></script>
+<link rel="apple-touch-icon" href="icon.png?v=0.12.0">
+<link rel="stylesheet" href="style.css?v=0.12.0">
+<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.12.0"></script><script defer src="gallery.js?v=0.12.0"></script><script defer src="app.js?v=0.12.0"></script><script defer src="phone.js?v=0.12.0"></script><script defer src="update.js?v=0.12.0"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -36,7 +36,7 @@
 </svg>
 <main>
 <section id="install" hidden>
-<img class="hero" src="icon.png?v=0.11.0" alt="">
+<img class="hero" src="icon.png?v=0.12.0" alt="">
 <h1>نصب JX Connect</h1>
 <p>پیام‌ها، گالری و هشدار تماس اندروید را روی آیفون ببین.</p>
 <div class="glass steps">
@@ -46,7 +46,7 @@
 <button id="continue" class="primary">ادامه در مرورگر</button>
 </section>
 <section id="pair" hidden>
-<img class="hero" src="icon.png?v=0.11.0" alt="">
+<img class="hero" src="icon.png?v=0.12.0" alt="">
 <h1>اتصال به اندروید</h1>
 <p>هر دو گوشی را به یک وای‌فای وصل کن.</p>
 <details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
@@ -64,8 +64,8 @@
 </section>
 <section id="inbox" class="home" hidden>
 <div id="hub">
-<div class="mast"><h1>مرکز کنترل</h1><div class="brand" dir="ltr"><img src="icon.png?v=0.11.0" alt="">JX Connect</div></div>
-<button id="device" aria-label="تازه‌سازی اطلاعات گوشی اندروید">
+<div class="mast"><h1>مرکز کنترل</h1><div class="brand" dir="ltr"><img src="icon.png?v=0.12.0" alt="">JX Connect</div></div>
+<button id="device" aria-label="مشخصات و تنظیمات گوشی اندروید">
   <span id="live" role="status">در حال اتصال…</span>
   <b>گوشی اندروید</b>
   <span class="sync"><svg><use href="#refresh"/></svg><span id="lastSync">بررسی اتصال</span></span>
@@ -74,13 +74,31 @@
 <button id="smsApp"><svg class="appIcon"><use href="#bubble"/></svg><b>پیام‌ها</b><small id="chatCount"></small><svg class="arrow"><use href="#open"/></svg></button>
 <button id="photos"><svg class="appIcon"><use href="#landscape"/></svg><b>گالری</b><small>عکس و ویدیو</small><svg class="arrow"><use href="#open"/></svg></button>
 <button id="callApp"><svg class="appIcon"><use href="#phone"/></svg><b>تماس‌ها</b><small id="alertState"></small><svg class="arrow"><use href="#open"/></svg></button>
+<button id="noticeApp"><svg class="appIcon" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3Z M9 20q3 3 6 0"/></svg><b>اعلان‌ها</b><small>برنامه‌های اندروید</small><svg class="arrow"><use href="#open"/></svg></button>
 <button id="preferences"><svg class="appIcon"><use href="#sliders"/></svg><b>تنظیمات</b><small>ظاهر و اتصال</small><svg class="arrow"><use href="#open"/></svg></button>
 </div></div>
+<div id="accessPanel" hidden>
+<div class="bar"><button class="round" id="panelBack" aria-label="بازگشت"><svg><use href="#chevron"/></svg></button><h1 id="panelTitle"></h1><button class="round" id="panelSync" aria-label="تازه‌سازی"><svg><use href="#refresh"/></svg></button></div>
+<p id="panelStatus" role="status"></p>
+<div id="phonePanel" hidden>
+<div class="glass meter"><small id="model"></small><b id="percent"></b><progress id="power" max="100"></progress><span id="charging"></span></div>
+<div class="glass" id="stats"></div>
+<h2>صدا و لرزش</h2>
+<div class="glass" id="soundPanel">
+<p id="soundInfo" role="status"></p>
+<div id="mix" hidden>
+<button id="locate">پخش زنگ روی اندروید</button>
+<div id="ringer"><button>بی‌صدا</button><button>ویبره</button><button>عادی</button></div>
+<div id="levels"></div></div></div>
+</div>
+<div id="alertsList"></div></div>
 <div id="callsPage" hidden>
 <div class="bar"><button class="round" id="callBack" aria-label="بازگشت به مرکز کنترل"><svg><use href="#chevron"/></svg></button><h1>تماس‌ها</h1></div>
 <div class="glass callCard"><svg class="appIcon"><use href="#phone"/></svg><b id="callStatus" role="status"></b></div>
 <label class="glass">هشدار تماس در این آیفون<input type="checkbox" id="listen"></label>
 <p class="callHelp">برای دریافت هشدار، برنامه را باز نگه دار و به شبکهٔ اندروید وصل بمان.</p>
+<h2>تماس‌های اخیر اندروید</h2>
+<p id="historyState" class="callHelp"></p><div id="callHistory" class="glass"></div>
 <h2>زنگ‌های این اتصال</h2>
 <p id="noCalls">هنوز زنگی در این اتصال دریافت نشده است.</p><ol id="recent" class="glass"></ol>
 <p class="callHelp">فقط ساعت زنگ‌هایی که اینجا دریافت می‌کنی تا پایان اتصال نمایش داده می‌شود.</p>
@@ -167,7 +185,7 @@
 <button id="ping">آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="newPair">اسکن QR جدید</button><button id="disconnect">قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
 
-<h3>JX Connect · 0.11.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
+<h3>JX Connect · 0.12.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
 <button id="repair">تازه‌سازی فایل‌های برنامه</button></div>
 
 <button id="forget">فراموش کردن دستگاه</button></div></section>

@@ -43,7 +43,7 @@ public final class SmsInboxActivity extends Activity {
     private void disconnect(boolean forget) {
         settings().edit().remove("auto").apply();
         if (forget && host != null) host.revoke();
-        java.util.Arrays.fill(grantsNext,false);
+        if(forget || host==null || !host.hasBrowser())java.util.Arrays.fill(grantsNext,false);
         stopHost();
         status = forget ? "دسترسی ذخیره‌شده حذف شد." : "اشتراک پایان یافت.";
         render(true);
@@ -52,16 +52,22 @@ public final class SmsInboxActivity extends Activity {
     private boolean options;
     private final boolean[] grantsNext=new boolean[3];
     private void applyAccess(){
-        if(host==null)return;
+        if(host==null){
+            android.content.SharedPreferences saved=getSharedPreferences("trusted-v1",0);
+            if(saved.contains("browser"))saved.edit().putBoolean("contacts",grantsNext[0])
+                .putBoolean("send",grantsNext[1]).putBoolean("media",grantsNext[2]).apply();
+            return;
+        }
         host.allowContacts(grantsNext[0]);
         host.allowReplies(grantsNext[1]);
         host.setGalleryAllowed(grantsNext[2]);
+        host.persistAccess();
     }
     private void access(int i,String name,String... permissions){
         button((grantsNext[i]?"✓  ":"○  ")+name,()->{
             if(grantsNext[i]){grantsNext[i]=false;applyAccess();render(false);return;}
             new android.app.AlertDialog.Builder(this).setTitle(name)
-              .setMessage("این دسترسی برای آیفون در این نشست فعال شود؟ ارسال پیامک هزینه دارد.")
+              .setMessage("این دسترسی برای آیفون ذخیره‌شده در اتصال‌های بعدی هم فعال بماند؟ ارسال پیامک هزینه دارد.")
               .setNegativeButton("لغو",null).setPositiveButton("فعال کن",(d,w)->requestPermissions(permissions,20+i)).show();
         });
     }
@@ -85,6 +91,31 @@ public final class SmsInboxActivity extends Activity {
               }).show();
         }catch(RuntimeException e){Toast.makeText(this,"فهرست سیم‌کارت در دسترس نیست",Toast.LENGTH_LONG).show();}
     }
+    private void setAllNotices(boolean on){
+        settings().edit().putBoolean("allNotices",on).apply();
+        NoticeAccess.clear();
+        render(false);
+    }
+    private void chooseApps(){
+        android.content.pm.PackageManager pm=getPackageManager();
+        java.util.Map<String,String> labels=new java.util.TreeMap<>();
+        for(android.content.pm.ResolveInfo app:pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)){
+            String pkg=app.activityInfo.packageName;
+            if(!pkg.equals(getPackageName()))labels.put(pkg,app.loadLabel(pm).toString());
+        }
+        java.util.List<String> keys=new java.util.ArrayList<>(labels.keySet());
+        keys.sort((x,y)->labels.get(x).compareToIgnoreCase(labels.get(y)));
+        java.util.Set<String> selected=new java.util.HashSet<>(settings().getStringSet("apps",java.util.Collections.emptySet()));
+        boolean[] checked=new boolean[keys.size()];
+        String[] names=new String[keys.size()];
+        for(int i=0;i<keys.size();i++){checked[i]=selected.contains(keys.get(i));names[i]=labels.get(keys.get(i));}
+        new android.app.AlertDialog.Builder(this).setTitle("اعلان‌های قابل اشتراک")
+          .setMultiChoiceItems(names,checked,(d,i,on)->{if(on)selected.add(keys.get(i));else selected.remove(keys.get(i));})
+          .setPositiveButton("ذخیره",(d,w)->{
+              settings().edit().putStringSet("apps",selected).apply();
+              NoticeAccess.clear();render(false);
+          }).setNegativeButton("لغو",null).show();
+    }
     private void preferences(){
         button("بازگشت به اتصال",()->{options=false;render(false);});
         label("آیفون من",19);
@@ -93,15 +124,37 @@ public final class SmsInboxActivity extends Activity {
         if(saved)button("حذف آیفون و قطع دسترسی",()->new android.app.AlertDialog.Builder(this)
           .setMessage("دسترسی قبلی لغو شود؟ گواهی باقی می‌ماند.").setNegativeButton("لغو",null)
           .setPositiveButton("حذف",(d,w)->{options=false;
-            if(host==null)getSharedPreferences("trusted-v1",0).edit().remove("browser").apply();
+            if(host==null)getSharedPreferences("trusted-v1",0).edit().remove("browser").remove("contacts").remove("send").remove("media").apply();
             disconnect(true);}).show());
-        label("دسترسی‌های این نشست",19);
+        label("دسترسی‌های آیفون ذخیره‌شده",19);
         access(0,"نمایش مخاطبین",Manifest.permission.READ_CONTACTS);
         access(1,"ارسال پیامک",Manifest.permission.SEND_SMS);
         access(2,"گالری عکس و فیلم",android.os.Build.VERSION.SDK_INT>=34?
           new String[]{Manifest.permission.READ_MEDIA_IMAGES,Manifest.permission.READ_MEDIA_VIDEO,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED}:
           android.os.Build.VERSION.SDK_INT>=33?new String[]{Manifest.permission.READ_MEDIA_IMAGES,Manifest.permission.READ_MEDIA_VIDEO}:
           new String[]{Manifest.permission.READ_EXTERNAL_STORAGE});
+        label("گوشی و اعلان‌ها",19);
+        boolean history=settings().getBoolean("history",false)&&checkSelfPermission(Manifest.permission.READ_CALL_LOG)==0;
+        button((history?"✓ ":"○ ")+"۵۰ تماس اخیر",()->{
+            if(history){settings().edit().putBoolean("history",false).apply();render(false);}
+            else requestPermissions(new String[]{Manifest.permission.READ_CALL_LOG},25);
+        });
+        boolean audio=settings().getBoolean("audio",false);
+        button((audio?"✓ ":"○ ")+"کنترل صدا و زنگ پیدا کردن گوشی",()->{
+            settings().edit().putBoolean("audio",!audio).apply();
+            if(audio && host!=null && host.getActions()!=null)host.getActions().handle("/audio",new org.json.JSONObject());
+            render(false);
+        });
+        button("مجوز خواندن اعلان‌ها در اندروید",()->startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        boolean all=settings().getBoolean("allNotices",false);
+        button((all?"✓ ":"○ ")+"اعلان همهٔ برنامه‌ها",()->{
+            if(all){setAllNotices(false);return;}
+            new android.app.AlertDialog.Builder(this).setTitle("همهٔ برنامه‌ها")
+              .setMessage("اعلان‌های فعلی و آیندهٔ برنامه‌ها برای آیفون تأییدشده قابل مشاهده می‌شوند. اگر ارسال اعلان تلگرام را روشن کرده‌ای، متن اعلان‌های جدید از مسیر ربات نیز می‌گذرد.")
+              .setPositiveButton("فعال کن",(d,w)->setAllNotices(true)).setNegativeButton("لغو",null).show();
+        });
+        if(!all)button("انتخاب برنامه‌های اعلان · "+settings().getStringSet("apps",java.util.Collections.emptySet()).size(),this::chooseApps);
+        label("برای دیدن اعلان‌ها، مجوز سیستم و همهٔ برنامه‌ها یا فهرست انتخابی را فعال کن. پاسخ و حذف روی اندروید اعمال می‌شود.",14);
         label("پیامک و تماس",19);
         button("ارسال با "+settings().getString("simLabel","پیش‌فرض اندروید"),this::chooseSim);
         boolean local=settings().getBoolean("callsLocal",false);
@@ -134,6 +187,10 @@ public final class SmsInboxActivity extends Activity {
         if (active != host || (starting && android.os.SystemClock.elapsedRealtime()-requested>4800)
             || (watching && !starting && service == null)) {
             if(host!=null)java.util.Arrays.fill(grantsNext,false);
+            if(active!=null && active.hasBrowser()){
+                android.content.SharedPreferences saved=getSharedPreferences("trusted-v1",0);
+                grantsNext[0]=saved.getBoolean("contacts",false);grantsNext[1]=saved.getBoolean("send",false);grantsNext[2]=saved.getBoolean("media",false);
+            }
             host = active;
             if(host!=null){
                 grantsNext[0]|=host.contactsEnabled();grantsNext[1]|=host.repliesEnabled();grantsNext[2]|=host.getGalleryAllowed();
@@ -256,6 +313,10 @@ public final class SmsInboxActivity extends Activity {
     @Override public void onCreate(Bundle state) { super.onCreate(state);
         dark = (getResources().getConfiguration().uiMode & 48) == 32;
         getWindow().getDecorView().setLayoutDirection(android.view.View.LAYOUT_DIRECTION_RTL);
+        android.content.SharedPreferences saved=getSharedPreferences("trusted-v1",0);
+        if(saved.contains("browser")){
+            grantsNext[0]=saved.getBoolean("contacts",false);grantsNext[1]=saved.getBoolean("send",false);grantsNext[2]=saved.getBoolean("media",false);
+        }
         render(true);
         if (SharingService.current != null) {
             watching = true;
@@ -381,6 +442,12 @@ public final class SmsInboxActivity extends Activity {
             if (service != null) service.restartBot();
             telegram();
             return;
+        }
+        if(code==25){
+            boolean allowed=checkSelfPermission(Manifest.permission.READ_CALL_LOG)==0;
+            settings().edit().putBoolean("history",allowed).apply();
+            if(!allowed)Toast.makeText(this,"اندروید دسترسی به تاریخچه را نداد.",Toast.LENGTH_LONG).show();
+            render(false);return;
         }
         if(code>=20 && code<=24){
             boolean ok=false;

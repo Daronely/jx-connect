@@ -23,8 +23,34 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     }
     fun hasBrowser() = pairing.remembered()
     fun pendingCode() = pairing.code()
-    fun approve(code: String) = pairing.approve(code)
-    @Synchronized fun revoke() { stop(); pairing.forget() }
+    interface CompanionActions {
+        fun handle(route:String, data:JSONObject):JSONObject
+        fun close()
+    }
+    @Volatile var actions:CompanionActions?=null
+    @Volatile private var verified=false
+    fun approve(code:String):Boolean {
+        if(!pairing.approve(code))return false
+        verified=true
+        persistAccess()
+        return true
+    }
+    fun persistAccess(){
+        if(!hasBrowser())return
+        prefs.edit().putBoolean("contacts",contactsAllowed).putBoolean("send",enabled)
+            .putBoolean("media",galleryAllowed).apply()
+    }
+    @Synchronized private fun resumeVerified():Response {
+        if(stopped)return denied()
+        if(!verified){
+            allowContacts(prefs.getBoolean("contacts",false))
+            allowReplies(prefs.getBoolean("send",false))
+            galleryAllowed=prefs.getBoolean("media",false)
+        }
+        verified=true
+        return json(JSONObject().put("key",secret))
+    }
+    @Synchronized fun revoke() { stop(); pairing.forget(); prefs.edit().remove("contacts").remove("send").remove("media").apply() }
     @Volatile private var lastRead = -60000L
     fun connected() = SystemClock.elapsedRealtime() - lastRead < 16000
     @Volatile private var contactsAllowed = false
@@ -190,6 +216,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
             stopped = true
             enabled = false
         }
+        actions?.close()
         bootstrap.stop()
         super.stop()
     }
@@ -242,7 +269,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     override fun serve(request: IHTTPSession): Response {
         val route = request.uri
         val webClient = request.headers["origin"] == "https://jx3.ir" &&
-            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call")
+            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call", "/history", "/device", "/audio", "/notices", "/notice-action")
         val authorized = MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray())
         val authority = request.headers["host"].orEmpty()
         val knownHost = authority == "$ip:$listeningPort" || authority == "$localName:$listeningPort"
@@ -252,9 +279,13 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
             route == "/ping" && request.method == Method.GET -> result("pong")
             webClient && knownHost && route == "/challenge" && request.method == Method.GET -> json(pairing.challenge(authority))
             webClient && knownHost && route == "/resume" && request.method == Method.POST ->
-                if (pairing.verify(body(request), authority)) json(JSONObject().put("key", secret)) else denied()
+                if (pairing.verify(body(request), authority)) resumeVerified() else denied()
             route == "/" && request.method == Method.GET -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page)
             !authorized -> denied()
+            webClient && knownHost && verified && !stopped && actions!=null &&
+                ((request.method==Method.GET && route in setOf("/history","/device","/audio","/notices")) ||
+                (request.method==Method.POST && route in setOf("/audio","/notice-action"))) ->
+                json(actions!!.handle(route,if(request.method==Method.POST) body(request) else JSONObject()))
             webClient && knownHost && request.method==Method.GET && route=="/call" ->
                 result(if (!context.getSharedPreferences("network",0).getBoolean("callsLocal",false)) "off" else if(ringing) "ringing" else "idle")
             webClient && knownHost && request.method == Method.GET && route == "/gallery" ->

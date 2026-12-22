@@ -13,6 +13,10 @@ holds the SIM and hosts the inbox. Preserve setup without an iOS build, jailbrea
 root or VPN. Keep the SwiftUI client in `ios/` and the earlier TCP protocol separate.
 Defer VPN, files, gallery and calls unless the user reopens that scope.
 
+## 0.12 owner-approved changes
+
+Start with the 0.12 handoff. Keep the approved browser and signed-resume gates for phone APIs. The owner requested persistent feature choices for that browser. Clear its grants on forget, keep session credentials ephemeral, and check runtime permissions. Lite supports optional recent calls, audio controls and active notifications from selected apps or an explicitly enabled all-apps mode. Never auto-grant listener access. Telegram text mirroring is an explicit exception to the older privacy defaults below, only when separately enabled for the paired personal bot. Keep filtering, confirmation and email privacy intact. Never put real payloads into tests or logs. Run the Lite unit suite and node protocol/tests/relay.mjs too.
+
 ## 0.5 changes
 
 Read the 0.5 section of docs/HANDOFF.md before using the older baseline below. Preserve

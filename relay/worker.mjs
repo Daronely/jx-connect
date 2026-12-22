@@ -61,11 +61,13 @@ export default {
     if (auth.length>110 || !crypto.subtle.timingSafeEqual(await digest(auth),await digest('Bearer '+env.BOT_TOKEN)))
       return error(403);
     if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') return error(415);
-    if (Number(request.headers.get('content-length'))>8192) return error(413);
+    // Persian and emoji can require multiple bytes per character.
+    const limit=pathname==='/sendMessage'?24576:8192;
+    if (Number(request.headers.get('content-length'))>limit) return error(413);
     try {
       const reader=request.body?.getReader();
       if (!reader) return error(400);
-      const body=new Uint8Array(8192);
+      const body=new Uint8Array(limit);
       let length=0;
       for (;;) {
         const {done,value}=await reader.read();

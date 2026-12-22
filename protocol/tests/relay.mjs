@@ -22,6 +22,13 @@ assert.equal(await run('sendPhoto',env.BOT_TOKEN),404);
 assert.equal(await run('getUpdates',env.BOT_TOKEN,' '.repeat(8193)),413);
 assert.equal(await run('getUpdates',env.BOT_TOKEN),200);
 assert.equal(calls,1);
+globalThis.fetch=async (url,options)=>{
+  assert.equal(url,'https://api.telegram.org/bot'+env.BOT_TOKEN+'/sendMessage');
+  assert.equal(JSON.parse(options.body).text,'文'.repeat(3500));
+  return Response.json({ok:true,result:{}});
+};
+assert.equal(await run('sendMessage',env.BOT_TOKEN,JSON.stringify({text:'文'.repeat(3500)})),200);
+assert.equal(await run('sendMessage',env.BOT_TOKEN,' '.repeat(24577)),413);
 console.log('Relay auth, size, method and destination checks passed with a mocked Telegram endpoint');
 for(const [kind,status] of [['no-token','TOKEN_MISSING_OR_FORMAT'],['invalid','TOKEN_REJECTED'],['hook','WEBHOOK_ACTIVE'],['offline','NETWORK_ERROR']]){
   const probe=(await import('../../relay/worker.mjs?'+kind)).default;

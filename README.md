@@ -1,8 +1,8 @@
 # JX Connect
 
-[0.9 setup in Persian](docs/SMS-FA.md) · [Android and Windows downloads](https://github.com/Daronely/jx-connect/releases/tag/v0.9.0) · [Optional Worker](relay/worker.mjs)
+[0.12 setup in Persian](docs/SMS-FA.md) · [Android and Windows downloads](https://github.com/Daronely/jx-connect/releases/tag/v0.12.0) · [Optional Worker](relay/worker.mjs)
 
-Lite hosts the inbox in a visible foreground service. Optional personal Telegram alerts share generic events, optional contact names or aliases. Outgoing Telegram replies require explicit confirmation.
+Lite hosts the inbox in a visible foreground service. The paired phone panel offers device status, optional audio controls, recent calls and active notifications. Separate opt-ins can forward SMS and notification text via Cloudflare and Telegram. Bot chats lack end-to-end encryption and filtering can miss sensitive content. See [privacy and setup](docs/TELEGRAM-FA.md). Outgoing Telegram replies require explicit confirmation.
 
 [Install the iPhone web app](https://jx3.ir/connect/) · [Android APK](https://github.com/Daronely/jx-connect/releases/latest) · [Setup in Persian](docs/SMS-FA.md)
 

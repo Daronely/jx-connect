@@ -392,3 +392,36 @@ article:active{opacity:.82}
 #simWrap svg{pointer-events:none;width:17px;height:17px}
 #simWrap svg:last-child{stroke-width:2.6}
 #sim{-webkit-appearance:none;appearance:none;margin:0;padding:0 2px;min-height:36px;font-weight:600}
+
+/* Companion pages */
+#noticeApp .appIcon{background:linear-gradient(145deg,#ff9775,#fa4259 54%,#bc1859);box-shadow:inset 0 2px 3px #ffffff90,0 6px 16px #cf355236;padding:9px}
+#inbox:not(.home) #accessPanel{display:none}
+#accessPanel{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:16px 18px calc(22px + var(--bottom))}
+#accessPanel .bar{padding:0;gap:12px}
+#panelTitle{font-size:24px;flex:1}
+#panelStatus,#soundInfo{font-size:14px;line-height:1.9;margin:12px 4px}
+#phonePanel h2{margin:18px 4px 10px}
+#phonePanel .glass,#alertsList .glass,#callHistory{padding:10px 16px;margin:12px 0;border-radius:24px;overflow-wrap:anywhere}
+#phonePanel .meter{display:grid;grid-template-columns:1fr auto;align-items:center;color:white;padding:18px 20px;gap:8px;background:radial-gradient(circle at 100% 0%,#32a9f4,transparent 65%),linear-gradient(130deg,#303bc2,#175eda)}
+.meter small{grid-column:1/-1;color:white;font-size:15px;direction:ltr;text-align:right}
+#percent{font-size:32px;line-height:1.3}
+#power{width:125px;height:12px;accent-color:#79ffbe}
+#charging{font-size:14px}
+.metric,.callItem{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:14px;padding:10px 0}
+.metric+.metric,.callItem+.callItem{border-top:1px solid var(--line)}
+.metric span,.callItem span{color:var(--muted)}
+.metric b{text-align:left}
+#locate{width:100%;background:var(--action);color:white;border-radius:15px}
+#ringer{display:flex;gap:4px;padding:4px;background:var(--line);border-radius:16px;margin:14px 0}
+#ringer button{flex:1;font-size:15px;color:var(--ink)}
+#ringer [aria-pressed=true]{background:var(--surface);border-radius:12px;box-shadow:var(--shadow);color:var(--blue)}
+#levels label{display:grid;grid-template-columns:66px 1fr 24px;gap:10px;align-items:center;font-size:14px}
+#levels input{appearance:auto;-webkit-appearance:slider-horizontal;direction:ltr;accent-color:var(--action)}
+#levels span{font-variant-numeric:tabular-nums;text-align:center}
+.alertItem p{white-space:pre-wrap;line-height:1.9;padding:5px 0}
+.alertItem button{padding:0 6px;font-size:14px}
+.alertItem .metric{color:var(--blue)}
+.callItem{display:grid;grid-template-columns:1fr auto}
+.callItem span{grid-column:1/-1}
+.callItem.missed b{color:var(--danger)}
+#callHistory:empty{display:none}

@@ -14,7 +14,15 @@ public final class AlertReceiver extends BroadcastReceiver {
         TelegramBridge bot = active == null ? null : active.bot;
         if (bot != null) {
             android.telephony.SmsMessage[] parts = Telephony.Sms.Intents.getMessagesFromIntent(intent);
-            if (parts.length > 0 && parts[0] != null) bot.sms(parts[0].getOriginatingAddress());
+            if (parts.length > 0 && parts[0] != null) {
+                String sender=parts[0].getOriginatingAddress();
+                StringBuilder body=new StringBuilder();
+                for(android.telephony.SmsMessage part:parts){
+                    if(part==null||!java.util.Objects.equals(sender,part.getOriginatingAddress()))continue;
+                    if(part.getMessageBody()!=null)body.append(part.getMessageBody());
+                }
+                bot.sms(sender,body.toString());
+            }
         }
         String token = context.getSharedPreferences("alerts", Context.MODE_PRIVATE).getString("key", "");
         if (token.isEmpty()) return;
