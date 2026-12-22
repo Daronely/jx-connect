@@ -1,0 +1,105 @@
+"""Desktop Chromium smoke test. All SMS, contacts and Android responses are synthetic."""
+from pathlib import Path
+from base64 import b64decode
+from urllib.parse import urlsplit
+import shutil
+import threading
+import tempfile
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+from playwright.sync_api import sync_playwright
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+
+
+class Static(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def phone(url, options):
+    global public, resumes
+    headers = {}
+    authority, path = urlsplit(url).netloc, urlsplit(url).path[1:]
+    if move and authority.startswith('192.'):
+        return None
+    if path == 'challenge':
+        data = {'challenge': 'JX-Connect/v1|' + authority + '|' + 'z'*43}
+    elif path == 'resume':
+        proof = options['body']
+        public.verify(b64decode(proof['signature']), proof['challenge'].encode(), padding.PKCS1v15(), hashes.SHA256())
+        if revoked:
+            return {'status':403}
+        resumes += 1
+        data = {'key': 'b'*43}
+    else:
+        assert options['headers']['Authorization'] == 'Bearer ' + ('b' if resumes else 'a')*43
+        if path == 'pair':
+            public = serialization.load_der_public_key(b64decode(options['body']['key']))
+            data = {'status':'pending'}
+        elif path == 'contacts':
+            data = [{'name':'Fixture', 'number':'+12025550123'}]
+        else:
+            assert path == 'inbox'
+            headers.update({'X-JX-Local':'jx-12345678-123.local','X-JX-Trusted':'yes' if public else 'no',
+                            'X-JX-Reply':'enabled','X-JX-Contacts':'enabled'})
+            data = [{'sender':'+12025550100','id':'1','date':100,'body':'<b>synthetic</b>','sent':True}]
+    return {'headers': headers,'data': data}
+
+
+public, resumes, move, revoked = None, 0, False, False
+with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
+    root = Path(temp)/'connect'
+    shutil.copytree('web',root)
+    server = ThreadingHTTPServer(('127.0.0.1',0),partial(Static,directory=temp))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    origin = 'http://127.0.0.1:'+str(server.server_port)
+    browser = pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
+    context = browser.new_context(viewport={'width':375,'height':667})
+    page = context.new_page()
+    page.set_default_timeout(12000)
+    errors = []
+    page.on('pageerror',lambda error: errors.append(str(error)))
+    page.expose_function('mockPhone',phone)
+    page.add_init_script("""
+      const original = window.fetch;
+      window.fetch = async (input, options) => {
+        if (!String(input).startsWith('https://')) return original(input,options);
+        const result = await mockPhone(String(input),{headers:options.headers,body:options.body && JSON.parse(options.body)});
+        if (!result) throw Error('unavailable');
+        return new Response(JSON.stringify(result.data),{status:result.status || 200,headers:result.headers});
+      };
+    """)
+    page.add_init_script('Object.defineProperty(navigator,"standalone",{value:true})')
+    page.goto(origin+'/connect/#https://192.168.1.2:43871/#'+'a'*43)
+    page.wait_for_selector('.row')
+    assert not page.evaluate('location.hash || localStorage.length')
+    assert '<b>synthetic</b>' in page.inner_text('.row')
+    page.click('#remember')
+    page.locator('#approval').wait_for(state='visible')
+    assert public
+    page.evaluate('navigator.serviceWorker.ready.then(()=>true)')
+    move = True
+    page.reload()
+    page.wait_for_selector('.row')
+    assert resumes and page.evaluate('remembered.privateKey.extractable === false')
+    page.click('#new')
+    page.click('#contacts button')
+    page.fill('#draft','synthetic draft')
+    page.once('dialog',lambda dialog: dialog.dismiss())
+    page.click('#send')
+    assert page.input_value('#draft') == 'synthetic draft'
+    assert page.evaluate('document.documentElement.scrollWidth <= 375')
+    page.locator('#updateStatus',has_text='آخرین').wait_for(state='attached')
+    page.evaluate("document.getElementById('repair').click()")
+    page.locator('#updateStatus',has_text='آماده').wait_for(state='attached')
+    assert page.input_value('#draft') == 'synthetic draft'
+    revoked = True
+    page.reload()
+    page.wait_for_selector('#diagnostics')
+    assert 'حذف' in page.inner_text('#messages')
+    assert not errors, errors
+    browser.close()
+    server.shutdown()
+    print('Hosted UI, pairing, signed reconnect after IP change, contacts, draft, repair and revocation passed')

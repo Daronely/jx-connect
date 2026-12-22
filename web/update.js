@@ -1,0 +1,63 @@
+'use strict';
+(() => {
+  const version = '0.5.0';
+  const sw = navigator.serviceWorker;
+  const status = $('updateStatus');
+  let checking = false, loading = false, queued = false;
+  function message(worker, command) {
+    return new Promise((resolve,reject)=>{
+      const channel = new MessageChannel();
+      const timeout = setTimeout(()=>reject(Error()),12000);
+      channel.port1.onmessage = event => {
+        clearTimeout(timeout);
+        channel.port1.close();
+        if (event.data) resolve(event.data); else reject(Error());
+      };
+      worker.postMessage(command,[channel.port2]);
+    });
+  }
+  async function activate(repair=false) {
+    if (!sw.controller) return;
+    const active = await message(sw.controller,repair ? 'repair' : 'version');
+    if (!repair && active === version) return;
+    if (loading) return;
+    if (sending || $('draft').value || stream || $('approval').textContent || (session && !remembered)) {
+      status.textContent = 'نسخه آماده است. پس از پایان کار، برنامه را دوباره باز کن.';
+      return;
+    }
+    const guard = 'jx-reload-'+active;
+    if (!repair && Date.now()-Number(sessionStorage.getItem(guard)) < 60000) return;
+    sessionStorage.setItem(guard,String(Date.now()));
+    loading = true;
+    location.reload();
+  }
+  async function check(repair=false) {
+    if (!sw) return;
+    if (checking) { queued = queued || repair; return; }
+    checking = true;
+    status.textContent = 'در حال بررسی…';
+    const abort = new AbortController();
+    const timeout = setTimeout(()=>abort.abort(),10000);
+    try {
+      const registration = await sw.register('./sw.js',{updateViaCache:'none'});
+      await registration.update();
+      const response = await fetch('./version.json?t='+Date.now(),{cache:'no-store',signal:abort.signal});
+      if (!response.ok) throw Error();
+      const latest = (await response.json()).version;
+      status.textContent = latest === version ? 'آخرین نسخه نصب است.' : 'در انتظار فعال شدن نسخهٔ جدید…';
+      await activate(repair && latest === version);
+    } catch { status.textContent = 'بررسی آنلاین ممکن نشد. نسخهٔ فعلی در دسترس است.'; }
+    finally { clearTimeout(timeout); checking = false; if (queued) { queued = false; check(true); } }
+  }
+  if (!sw) {
+    status.textContent = 'به‌روزرسانی خودکار در این مرورگر پشتیبانی نمی‌شود.';
+    $('repair').hidden = $('update').hidden = true;
+    return;
+  }
+  $('update').onclick = () => check();
+  $('repair').onclick = () => check(true);
+  sw.addEventListener('controllerchange',()=>activate().catch(()=>{}));
+  document.addEventListener('visibilitychange',()=>{ if (!document.hidden) check(); });
+  window.addEventListener('online',()=>check());
+  check();
+})();

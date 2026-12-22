@@ -16,7 +16,7 @@ import java.security.spec.ECGenParameterSpec
 import java.util.Date
 import javax.net.ssl.*
 
-internal class InboxIdentity(context: Context, ip: String) {
+internal class InboxIdentity(context: Context, ip: String, localName: String) {
     val certificate: ByteArray
     val sockets: SSLServerSocketFactory
 
@@ -47,8 +47,8 @@ internal class InboxIdentity(context: Context, ip: String) {
         }
         certificate = root.encoded
         val leafKeys = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
-        val builder = JcaX509v3CertificateBuilder(issuer, BigInteger(128, random), Date(now-60000), Date(now+day), X500Name("CN=JX Connect"), leafKeys.public)
-        builder.addExtension(Extension.subjectAlternativeName, false, GeneralNames(GeneralName(GeneralName.iPAddress, ip)))
+        val builder = JcaX509v3CertificateBuilder(issuer, BigInteger(128, random), Date(now-60000), Date(minOf(now+30*day, root.notAfter.time)), X500Name("CN=JX Connect"), leafKeys.public)
+        builder.addExtension(Extension.subjectAlternativeName, false, GeneralNames(arrayOf(GeneralName(GeneralName.iPAddress, ip), GeneralName(GeneralName.dNSName, localName))))
         builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
         builder.addExtension(Extension.keyUsage, true, KeyUsage(KeyUsage.digitalSignature))
         val encoded = builder.build(JcaContentSignerBuilder("SHA256withECDSA").build(store.getKey(alias, null) as PrivateKey)).encoded

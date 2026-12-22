@@ -14,3 +14,8 @@ local.properties
 /shared/
 jx-alert-private.json
 JX-alert-key.txt
+
+*.jks
+*.p12
+*.pfx
+JX-recovery*

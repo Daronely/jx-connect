@@ -13,10 +13,10 @@
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
-<script defer src="jsQR.js"></script><script defer src="app.js"></script>
+<script defer src="jsQR.js"></script><script defer src="pairing.js"></script><script defer src="app.js"></script><script defer src="update.js"></script>
 </head>
 <body>
-<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+<svg width="0" height="0" aria-hidden="true" class="symbols">
 <symbol id="share" viewBox="0 0 24 24"><path d="M12 15V2m-5 5 5-5 5 5M7 10H4v12h16V10h-3"/></symbol>
 <symbol id="plus" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 7v10M7 12h10"/></symbol>
 <symbol id="qr" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M4 12h16"/></symbol>
@@ -52,7 +52,13 @@
 </section>
 <section id="inbox" hidden>
 <header><button id="back" hidden>پیام‌ها ‹</button><small id="status" role="status"></small><button id="disconnect">قطع اتصال</button></header>
-<h1 id="heading">پیام‌ها</h1>
+<div class="titlebar"><h1 id="heading">پیام‌ها</h1>
+<button id="new" aria-label="پیام جدید" hidden><svg viewBox="0 0 24 24"><path d="M14 4H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-9M8 16l1-5L19 1l4 4-10 10-5 1Z"/></svg></button></div>
+<small id="health" role="status"></small>
+<div id="trust" class="glass" hidden><p id="approval"></p><button id="remember">ذخیرهٔ این آیفون</button></div>
+<section id="picker" hidden class="glass"><button id="closePicker">بستن</button>
+<input id="searchContact" type="search" placeholder="نام یا شماره" aria-label="جستجوی مخاطب">
+<div id="contacts"></div></section>
 <label class="glass" id="filter"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="جستجو در پیام‌ها" aria-label="جستجو در پیام‌ها"></label>
 <section id="composer" hidden>
 <p id="guide"></p>
@@ -66,9 +72,16 @@
 <div id="diagnostics" hidden>
 <button id="retry">تلاش دوباره</button>
 <button id="direct" class="primary">باز کردن مستقیم صندوق روی اندروید</button>
+<p>در تنظیمات VPN هر دو گوشی، دسترسی به شبکهٔ محلی (Allow LAN) را فعال کن.</p>
+<div id="move" hidden><input dir="ltr" id="ip" inputmode="decimal" placeholder="192.168.…" aria-label="نشانی جدید اندروید"><button id="changeIp">امتحان IP جدید</button></div>
 <p>اگر Safari هشدار امنیتی داد، ادامه نده. در تنظیمات آیفون، General ← About ← Certificate Trust Settings را بررسی کن.</p>
 </div>
 </section>
 <button id="notice" role="status" class="glass" hidden></button>
+<details class="glass" id="settings"><summary>تنظیمات · JX 0.5.0</summary>
+<p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
+<button id="repair">تازه‌سازی فایل‌های برنامه</button>
+<button id="reconnect">اتصال به دستگاه ذخیره‌شده</button>
+<button id="forget">فراموش کردن دستگاه</button></details>
 </main>
 </body></html>

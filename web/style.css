@@ -66,3 +66,17 @@ article p{color:inherit;white-space:pre-wrap}
 #send:disabled{opacity:.55}
 
 #diagnostics p{margin:16px 0;font-size:15px}#diagnostics{text-align:center}
+.titlebar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#heading{min-width:0}#new{width:46px;flex-shrink:0}
+#health{display:block;font-size:12px;margin:0 6px 12px}
+#trust,#picker{padding:10px 16px;margin:12px 0}
+#contacts{max-height:42vh;overflow:auto}
+#contacts button,#settings button{display:block;width:100%;text-align:right;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#settings{font-size:15px;margin-top:24px}
+#approval{font-size:15px}
+article{width:fit-content;max-width:87%}
+article.sent{margin-right:auto;background:#0867d7;color:#fff;border-radius:22px 22px 22px 5px}
+.sent time{color:#eaf4ff}
+#status{font-size:12px}
+#ip{border:1px solid var(--line);border-radius:16px;padding:8px 12px}
+.symbols{position:absolute}

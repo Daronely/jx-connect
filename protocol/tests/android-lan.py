@@ -39,9 +39,9 @@ def qr():
     raise RuntimeError('No pairing QR on Android screen')
 
 
-def request(endpoint, path, method='GET', context=None, headers=''):
+def request(endpoint, path, method='GET', context=None, headers='', body=b''):
     host = endpoint.hostname
-    data = f'{method} {path} HTTP/1.1\r\nHost: {endpoint.netloc}\r\nConnection: close\r\n{headers}\r\n'.encode()
+    data = f'{method} {path} HTTP/1.1\r\nHost: {endpoint.netloc}\r\nConnection: close\r\n{headers}\r\n'.encode() + body
     process = subprocess.Popen(['adb', 'shell', '-T', 'toybox', 'nc', host, str(endpoint.port)],
                                stdin=subprocess.PIPE, stdout=subprocess.PIPE)
     try:
@@ -107,3 +107,45 @@ response = request(endpoint, '/inbox', 'GET', ctx, origin+'Authorization: Bearer
 assert b' 200 ' in response[:30], response[:20]
 assert isinstance(json.loads(response.split(b'\r\n\r\n',1)[1]),list)
 print('Authenticated inbox returned an array')
+
+# Use a synthetic browser identity. No carrier operations or real contacts.
+from base64 import b64encode
+from hashlib import sha256
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
+
+def post(path, value, extra=''):
+    body = json.dumps(value).encode()
+    return request(endpoint, path, 'POST', ctx, origin+extra+f'Content-Type: text/plain\r\nContent-Length: {len(body)}\r\n', body)
+
+
+def payload(response):
+    assert b' 200 ' in response[:30]
+    return json.loads(response.split(b'\r\n\r\n',1)[1])
+
+
+assert payload(request(endpoint,'/ping','GET',ctx,origin))['status'] == 'pong'
+assert b' 403 ' in request(endpoint,'/contacts','GET',ctx,origin+'Authorization: Bearer '+endpoint.fragment+'\r\n')[:30]
+key = rsa.generate_private_key(public_exponent=65537,key_size=2048)
+der = key.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)
+offer = {'key':b64encode(der).decode()}
+assert b' 403 ' in post('/pair',offer)[:30]
+assert payload(post('/pair',offer,'Authorization: Bearer '+endpoint.fragment+'\r\n'))['status'] == 'pending'
+time.sleep(3)
+tap(sha256(der).hexdigest()[:8])
+tap('کد یکسان است')
+time.sleep(1)
+adb('shell','am force-stop org.jxconnect.inbox')
+adb('shell','am start -W -n org.jxconnect.inbox/org.jxconnect.SmsInboxActivity')
+tap('شروع با شبکه')
+time.sleep(5)
+assert b' 403 ' in request(endpoint,'/inbox','GET',ctx,origin+'Authorization: Bearer '+endpoint.fragment+'\r\n')[:30]
+challenge = payload(request(endpoint,'/challenge','GET',ctx,origin))['challenge']
+assert challenge.startswith('JX-Connect/v1|'+endpoint.netloc+'|')
+proof = {'challenge':challenge,'signature':b64encode(key.sign(challenge.encode(),padding.PKCS1v15(),hashes.SHA256())).decode()}
+fresh = payload(post('/resume',proof))['key']
+assert fresh != endpoint.fragment
+assert b' 403 ' in post('/resume',proof)[:30]
+assert isinstance(payload(request(endpoint,'/inbox','GET',ctx,origin+'Authorization: Bearer '+fresh+'\r\n')),list)
+print('Ping, contact denial, persistent pairing, expired session and replay rejection passed')

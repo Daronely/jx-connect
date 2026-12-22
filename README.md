@@ -2,15 +2,11 @@
 
 [Install the iPhone web app](https://jx3.ir/connect/) · [Android APK](https://github.com/Daronely/jx-connect/releases/latest) · [Setup in Persian](docs/SMS-FA.md)
 
-Version 0.2 adds a hosted Persian web app, local QR pairing, conversation search and opt-in generic email alerts in the lite Android app. See [the handoff](docs/HANDOFF.md) for deployment.
-
-**Android SMS inbox for iPhone Safari** is now the Android launcher. See the [Persian setup guide](docs/SMS-FA.md). The older native pairing prototype is described below.
-
-Local, encrypted Android–iPhone companion prototype. Phase 1 uses an Android listener and an iOS QR scanner on the same Wi-Fi network. No account, server, SIM, jailbreak, or root is needed.
+Version 0.5 adds an opt-in remembered iPhone, local reconnection, PWA update checks and a contact picker. [Windows update](https://github.com/Daronely/jx-connect/releases/download/v0.5.0/JX-Setup-0.5-Windows.zip) · [Android APK](https://github.com/Daronely/jx-connect/releases/download/v0.5.0/JX-SMS-Inbox-0.5.apk)
 
 ## SMS inbox
 
-Install [**JX-SMS-Inbox.apk**](../../releases/latest) on Android. The standalone Android module is `android/lite`. The **JX-SMS-Inbox** workflow artifact contains its Gradle debug build. Open the app on the phone with the SIM, grant SMS read access, and start sharing on Wi-Fi. On the iPhone, install the Android host's public certificate once, then scan the private inbox QR in Camera. Safari displays the 50 newest incoming SMS messages and refreshes every five seconds while open. The app reads the SMS provider, including notifications-disabled messages. MMS, RCS and sent messages are outside this inbox.
+Use the signed Lite release on the Android phone with a SIM. Keep v0.4 installed during the update. A CI debug APK can have a different signer. Start sharing on the same Wi-Fi or the Android hotspot. Use the iPhone Home Screen app for pairing. Safari and standalone storage can be separate. The hosted app reads the latest 200 received and sent SMS records over the LAN. The direct fallback shows 50 incoming SMS. MMS and RCS are outside this flow. Sending requires a separate Android opt-in and confirmation before each submission. Carrier charges apply.
 
 The first QR serves only the public CA certificate over HTTP. Compare the certificate's SHA-256 fingerprint on the two screens before trusting it, or transfer the exported certificate through a trusted channel. The second QR contains a session credential in the URL fragment. Safari removes the fragment and sends the credential over HTTPS. Stopping the Android host invalidates the link. The CA signing key resides in Android Keystore. Clear app data or reinstallation requires installing a new certificate.
 

@@ -1,6 +1,15 @@
 # Project handoff
 
-The Android phone with the SIM hosts a read-only inbox. The receiver is an iPhone 7 running iOS 15.8.8 without a SIM. The user prioritized a simple way to view incoming SMS in Safari over a signed iOS app. No cloud backend is part of this flow.
+The Android phone with the SIM hosts the SMS inbox. The receiver is an iPhone 7 running iOS 15.8.8 without a SIM. The user prioritized a simple way to view incoming SMS in Safari over a signed iOS app. No cloud backend is part of this flow.
+
+## 0.5 operational notes
+
+- The owner reported a working SMS send on 0.4. Real iOS checks for 0.5 remain separate from emulator and Chromium tests.
+- Lite listens on the selected LAN IP at TCP 43871. The private root remains in Android Keystore. The short-lived leaf covers both IP and random local name. Lite advertises via JmDNS while sharing. The bootstrap check probes HTTPS /ping. Local multicast and VPN routing vary by network.
+- The hosted PWA asks for up to 200 incoming and sent messages using X-JX-History. The fallback stays read-only. READ_CONTACTS plus per-session approval unlocks /contacts (up to 2000 numbers). SEND_SMS is independent. A new recipient must match a shared contact or a verified incoming record.
+- See InboxPairing.kt and web/pairing.js. One approved browser keeps a non-exportable RSA signing key in IndexedDB. Enrollment requires the QR session and an Android comparison of the public-key digest. Resume signs a single-use, host-bound 30-second challenge. A new session bearer stays in memory. Revocation stops sharing. No relay or persistent bearer. The hosting origin must remain trusted.
+- Keep web/version.json, update.js, sw.js and index.html versions synchronized. Deploy the worker last. Test with python protocol/tests/hosted.py using Playwright, Chromium and cryptography. Verify Android 16 via install.yml. The APK signer SHA-256 is 8ddfaf7442151fb00804fbcf21973ebe0bc1f74b62200996b9dc3c853ef78813. Ask the owner for access to encrypted recovery material separately.
+- The release APK and Windows installer are linked in README.md. Production web deployment and GitHub publishing are independent.
 
 ## Main entry points
 

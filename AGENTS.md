@@ -13,6 +13,15 @@ holds the SIM and hosts the inbox. Preserve setup without an iOS build, jailbrea
 root or VPN. Keep the SwiftUI client in `ios/` and the earlier TCP protocol separate.
 Defer VPN, files, gallery and calls unless the user reopens that scope.
 
+## 0.5 changes
+
+Read the 0.5 section of docs/HANDOFF.md before using the older baseline below. Preserve
+InboxPairing.kt, LocalDiscovery.java, the per-session permission gates, and web/pairing.js.
+Do not store raw QR or bearer values. Test 200-record hosted history separately from
+the direct fallback. Run python protocol/tests/hosted.py for Chromium with synthetic data.
+Keep sw.js, update.js, version.json and index.html versions synchronized. The owner
+reported a successful real SMS send on 0.4. Recheck new versions separately.
+
 ## Known working baseline
 
 - The user reported a successful connection over the Android 16 phone's hotspot

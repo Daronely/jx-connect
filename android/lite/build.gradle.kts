@@ -10,8 +10,8 @@ android {
         applicationId = "org.jxconnect.inbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
     }
     sourceSets["main"].assets.srcDir("../app/src/main/assets")
     compileOptions {
@@ -23,9 +23,10 @@ android {
 }
 kotlin.sourceSets.getByName("main").kotlin.apply {
     srcDir("../app/src/main/java")
-    include("**/InboxHost.kt", "**/InboxIdentity.kt")
+    include("**/InboxHost.kt", "**/InboxIdentity.kt", "**/InboxPairing.kt")
 }
 dependencies {
+    implementation("org.jmdns:jmdns:3.6.1")
     implementation("org.bouncycastle:bcpkix-jdk15to18:1.80")
     implementation("org.nanohttpd:nanohttpd:2.3.1")
     implementation("com.google.zxing:core:3.5.3")

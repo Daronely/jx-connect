@@ -3,6 +3,9 @@ Options -Indexes
     Require all denied
 </FilesMatch>
 <IfModule mod_headers.c>
+    <FilesMatch "^(sw\.js|version\.json|index\.html)$">
+        Header always set Cache-Control "no-store, max-age=0, must-revalidate"
+    </FilesMatch>
     Header always set X-Frame-Options "DENY"
     Header always set Referrer-Policy "no-referrer"
 </IfModule>

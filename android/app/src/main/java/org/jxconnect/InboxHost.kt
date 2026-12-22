@@ -15,14 +15,29 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 
-class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 0) {
+class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43871) {
+    private val prefs = context.getSharedPreferences("trusted-v1", Context.MODE_PRIVATE)
+    private val pairing = InboxPairing(prefs)
+    val localName = prefs.getString("name", null) ?: ("jx-" + UUID.randomUUID().toString().take(12) + ".local").also {
+        prefs.edit().putString("name", it).apply()
+    }
+    fun hasBrowser() = pairing.remembered()
+    fun pendingCode() = pairing.code()
+    fun approve(code: String) = pairing.approve(code)
+    @Synchronized fun revoke() { stop(); pairing.forget() }
+    @Volatile private var lastRead = -60000L
+    fun connected() = SystemClock.elapsedRealtime() - lastRead < 16000
+    @Volatile private var contactsAllowed = false
+    fun contactsEnabled() = contactsAllowed && context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+    fun allowContacts(value: Boolean) { contactsAllowed = value }
+
     private val secret = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
     val link get() = "https://$ip:$listeningPort/#$secret"
     val certificate: ByteArray
     private val page = context.assets.open("inbox.html").bufferedReader().use { it.readText() }
 
     init {
-        val identity = InboxIdentity(context, ip)
+        val identity = InboxIdentity(context, ip, localName)
         certificate = identity.certificate
         makeSecure(identity.sockets, arrayOf("TLSv1.2"))
     }
@@ -58,6 +73,19 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 0)
                     <h2>آیفون به اندروید وصل است</h2>
                     <p>اگر گواهی همین گوشی را از قبل فعال کرده‌ای، QR دوم را با دوربین آیفون باز کن.</p>
                     <p>برای نصب اول، بعد از دانلود، اثر انگشت گواهی را با صفحهٔ اندروید مقایسه کن.</p>
+                    <p id="health">در حال بررسی گواهی…</p>
+                    <script>
+                    async function check() {
+                      const label = document.getElementById("health");
+                      try {
+                        const reply = await fetch("https://$ip:43871/ping", {cache:"no-store",credentials:"omit",redirect:"error"});
+                        if ((await reply.json()).status !== "pong") throw Error();
+                        label.textContent = "گواهی معتبر است و اندروید پاسخ داد. نیازی به نصب گواهی نیست.";
+                      } catch { label.textContent = "ارتباط امن تأیید نشد. شبکه و اعتماد به گواهی را بررسی کن."; }
+                    }
+                    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+                    check();
+                    </script>
                     <a href="/jx.mobileconfig">دانلود پروفایل گواهی</a>
                     <p>در Settings ← General ← About ← Certificate Trust Settings اعتماد به گواهی JX را فعال کن.</p></html>"""
                 return newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", html).apply {
@@ -102,12 +130,15 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 0)
         enabled = value && !stopped
     }
 
-    private fun reply(request: IHTTPSession): Response {
+    private fun body(request: IHTTPSession): JSONObject {
         val size = request.headers["content-length"]?.toIntOrNull() ?: 0
-        if (size !in 1..4096 || request.headers.containsKey("transfer-encoding")) return result("invalid")
+        require(size in 1..4096 && !request.headers.containsKey("transfer-encoding"))
         val bytes = ByteArray(size)
         DataInputStream(request.inputStream).readFully(bytes)
-        val data = JSONObject(String(bytes, Charsets.UTF_8))
+        return JSONObject(String(bytes, Charsets.UTF_8))
+    }
+    private fun reply(request: IHTTPSession): Response {
+        val data = body(request)
         return submit(data.getString("id"), data.getString("sender"), data.getString("text"), data.getString("nonce"))
     }
 
@@ -118,11 +149,16 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 0)
         if (stopped || !repliesEnabled()) return result("disabled")
         if (!sender.matches(Regex("[+]?[0-9]{8,15}")) || text.isBlank() || text.length > 420 ||
             !nonce.matches(Regex("[a-f0-9]{32}"))) return result("invalid")
-        val incoming = inbox()
-        if ((0 until incoming.length()).none {
-                val row = incoming.getJSONObject(it)
-                row.getString("id") == id && row.getString("sender") == sender
-            }) return result("invalid")
+        if (id == "contact") {
+            if (!contactsEnabled() || !contacts().let { a -> (0 until a.length()).any { a.getJSONObject(it).getString("number") == sender } })
+                return result("invalid")
+        } else {
+            val incoming = inbox(true)
+            if ((0 until incoming.length()).none {
+                    val row = incoming.getJSONObject(it)
+                    !row.getBoolean("sent") && row.getString("id") == id && row.getString("sender") == sender
+                }) return result("invalid")
+        }
         val now = SystemClock.elapsedRealtime()
         if (now - lastAttempt < 5000 || requests.size >= 100) return result("limited")
         if (!requests.add(nonce)) return result("duplicate")
@@ -147,31 +183,51 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 0)
         super.stop()
     }
 
+    private fun json(value: Any) = newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", value.toString())
+    private fun denied() = newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain", "")
     override fun serve(request: IHTTPSession): Response {
-        val webClient = request.headers["origin"] == "https://jx3.ir" && request.uri in setOf("/inbox", "/reply")
-        val response = when {
+        val route = request.uri
+        val webClient = request.headers["origin"] == "https://jx3.ir" &&
+            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping")
+        val authorized = MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray())
+        val authority = request.headers["host"].orEmpty()
+        val knownHost = authority == "$ip:$listeningPort" || authority == "$localName:$listeningPort"
+        val response = try { when {
             webClient && request.method == Method.OPTIONS ->
                 newFixedLengthResponse(Response.Status.NO_CONTENT, "text/plain", "")
-            webClient && request.uri == "/reply" && request.method == Method.POST &&
-                MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray()) ->
-                try { reply(request) } catch (_: Exception) { result("invalid") }
-            request.method != Method.GET -> newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, "text/plain", "")
-            request.uri == "/" -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page)
-            request.uri != "/inbox" -> newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "")
-            !MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray()) ->
-                newFixedLengthResponse(Response.Status.FORBIDDEN, "text/plain", "")
-            else -> try {
-                newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", inbox().toString())
-            } catch (_: RuntimeException) {
-                newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "text/plain", "")
+            route == "/ping" && request.method == Method.GET -> result("pong")
+            webClient && knownHost && route == "/challenge" && request.method == Method.GET -> json(pairing.challenge(authority))
+            webClient && knownHost && route == "/resume" && request.method == Method.POST ->
+                if (pairing.verify(body(request), authority)) json(JSONObject().put("key", secret)) else denied()
+            route == "/" && request.method == Method.GET -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page)
+            !authorized -> denied()
+            webClient && route == "/pair" && request.method == Method.POST -> result(pairing.offer(body(request).getString("key")))
+            webClient && route == "/reply" && request.method == Method.POST -> reply(request)
+            webClient && route == "/contacts" && request.method == Method.GET && contactsEnabled() -> json(contacts())
+            route == "/inbox" && request.method == Method.GET -> {
+                val rows = inbox(webClient && request.headers["x-jx-history"] == "1")
+                lastRead = SystemClock.elapsedRealtime()
+                json(rows)
             }
+            else -> denied()
+        } } catch (_: Exception) {
+            if (request.method == Method.POST) result("invalid")
+            else newFixedLengthResponse(Response.Status.SERVICE_UNAVAILABLE, "text/plain", "")
+        }
+        if (route == "/ping" && request.headers["origin"] == "http://$ip:${bootstrap.listeningPort}") {
+            response.addHeader("Access-Control-Allow-Origin", "http://$ip:${bootstrap.listeningPort}")
         }
         if (webClient) {
             response.addHeader("X-JX-Reply", if (repliesEnabled()) "enabled" else "disabled")
-            response.addHeader("Access-Control-Expose-Headers", "X-JX-Reply")
+            if (authorized) {
+                response.addHeader("X-JX-Local", localName)
+                response.addHeader("X-JX-Contacts", if (contactsEnabled()) "enabled" else "disabled")
+                response.addHeader("X-JX-Trusted", if (hasBrowser()) "yes" else "no")
+            }
+            response.addHeader("Access-Control-Expose-Headers", "X-JX-Reply, X-JX-Local, X-JX-Contacts, X-JX-Trusted")
             response.addHeader("Access-Control-Allow-Origin", "https://jx3.ir")
             response.addHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-            response.addHeader("Access-Control-Allow-Headers", "Authorization")
+            response.addHeader("Access-Control-Allow-Headers", "Authorization, X-JX-History")
             response.addHeader("Access-Control-Allow-Private-Network", "true")
             response.addHeader("Access-Control-Max-Age", "300")
         }
@@ -183,13 +239,29 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 0)
         return response
     }
 
-    private fun inbox(): JSONArray {
+    private fun contacts(): JSONArray {
+        val phone = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        val list = JSONArray()
+        context.contentResolver.query(phone, arrayOf("display_name", "data1"), null, null, "display_name ASC")?.use {
+            while (it.moveToNext() && list.length() < 2000) {
+                val number = it.getString(1).orEmpty().replace(Regex("[ ()-]"), "")
+                if (number.matches(Regex("[+]?[0-9]{8,15}")))
+                    list.put(JSONObject().put("name", it.getString(0).orEmpty()).put("number", number))
+            }
+        }
+        return list
+    }
+
+    private fun inbox(history: Boolean): JSONArray {
         val rows = JSONArray()
-        val uri = Telephony.Sms.Inbox.CONTENT_URI
-        val cursor = context.contentResolver.query(uri, arrayOf("address","date","body","_id"), null, null, "date DESC, _id DESC") ?: error("SMS provider unavailable")
+        val uri = if (history) Telephony.Sms.CONTENT_URI else Telephony.Sms.Inbox.CONTENT_URI
+        val selection = if (history) "type IN (1,2)" else null
+        val cursor = context.contentResolver.query(uri, arrayOf("address","date","body","_id","type"), selection, null, "date DESC, _id DESC") ?: error("SMS provider unavailable")
         cursor.use {
-            while (rows.length() < 50 && it.moveToNext()) {
-                rows.put(JSONObject().put("id", it.getString(3)).put("sender", it.getString(0).orEmpty()).put("date", it.getLong(1)).put("body", it.getString(2).orEmpty()))
+            val limit = if (history) 200 else 50
+            while (rows.length() < limit && it.moveToNext()) {
+                rows.put(JSONObject().put("id", it.getString(3)).put("sender", it.getString(0).orEmpty())
+                    .put("date", it.getLong(1)).put("body", it.getString(2).orEmpty()).put("sent", it.getInt(4) == 2))
             }
         }
         return rows

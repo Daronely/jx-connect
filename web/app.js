@@ -7,9 +7,10 @@ const show = id => {
 };
 show(installed ? 'pair' : 'install');
 $('continue').onclick = () => show('pair');
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
 
 let session, timer, request, thread = null, rows = [], initialized = false;
+let remembered, failures = 0, contact = null, contacts = [], contactsAllowed = false;
 let stream, scanId = 0, bannerTimer;
 function parseLink(raw) {
   raw = raw.trim().replace(/^https:\/\/jx3\.ir\/connect\/#/, '');
@@ -98,6 +99,7 @@ function connect(raw) {
     return;
   }
   $('error').textContent = '';
+  remembered = null;
   session = next;
   show('inbox');
   $('status').textContent = 'در حال اتصال…';
@@ -105,7 +107,12 @@ function connect(raw) {
 }
 function reset(reason = '') {
   clearTimeout(timer);
-  session = null;
+  session = remembered = null;
+  failures = 0;
+  contact = null;
+  closePicker();
+  $('health').textContent = $('approval').textContent = '';
+  $('trust').hidden = $('new').hidden = true;
   if (request) request.abort();
   replyMode = null;
   composing = null;
@@ -119,10 +126,13 @@ function reset(reason = '') {
   show('pair');
   $('error').textContent = reason;
 }
-$('disconnect').onclick = () => reset();
+function canLeave() {
+  return !sending && (!$('draft').value || confirm('پیش‌نویس پاک شود؟'));
+}
+$('disconnect').onclick = () => { if (canLeave()) reset(); };
 $('retry').onclick = () => refresh();
 $('direct').onclick = () => {
-  if (!session) return;
+  if (!session || !session.key) return;
   const local = new URL('/', session.url);
   local.hash = session.key;
   location.assign(local.href);
@@ -141,17 +151,17 @@ function updateComposer() {
     composing = thread;
     $('draft').value = $('feedback').textContent = '';
   }
-  const eligible = /^[+]?[0-9]{8,15}$/.test(thread || '') && rows.some(r => r.sender === thread);
+  const eligible = /^[+]?[0-9]{8,15}$/.test(thread || '') && (rows.some(r => r.sender === thread && !r.sent) || (contact === thread && contactsAllowed));
   $('controls').hidden = !eligible || replyMode !== 'enabled';
   $('guide').textContent = !eligible ? 'پاسخ فقط برای شماره‌های تلفن موجود در صندوق فعال است.' :
     replyMode === 'enabled' ? '' : replyMode === 'disabled' ?
       'در اندروید، زیر کد دوم «اجازهٔ پاسخ از آیفون» را بزن.' : 'برای پاسخ، نسخهٔ ۰٫۳ اندروید را نصب کن.';
 }
 $('send').onclick = async () => {
-  const row = rows.find(r => r.sender === thread);
+  const row = rows.find(r => r.sender === thread && !r.sent) || (contact === thread && contactsAllowed ? {sender:thread,id:'contact'} : null);
   const text = $('draft').value.trim();
   if (!text) { $('feedback').textContent = 'متن پاسخ را بنویس.'; return; }
-  if (sending || !session || !row || replyMode !== 'enabled') return;
+  if (sending || !session || !session.key || !initialized || !row || replyMode !== 'enabled') return;
   if (!confirm('ارسال پیامک از سیم‌کارت اندروید به ' + row.sender + '؟ هزینهٔ پیامک اعمال می‌شود.')) return;
   const active = session;
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),b => b.toString(16).padStart(2,'0')).join('');
@@ -183,6 +193,7 @@ $('send').onclick = async () => {
 };
 function render() {
   updateComposer();
+  $('new').hidden = !initialized || thread !== null;
   const list = $('messages');
   list.textContent = '';
   $('back').hidden = thread === null;
@@ -196,6 +207,7 @@ function render() {
     if (thread !== null) {
       if (thread !== row.sender) continue;
       const item = document.createElement('article');
+      if (row.sent) item.className = 'sent';
       item.append(element('p',row.body),time);
       list.append(item);
       continue;
@@ -215,7 +227,7 @@ function render() {
   if (initialized && !list.children.length) list.append(element('p',term?'پیامی پیدا نشد.':'پیامی برای نمایش نیست.'));
 }
 $('query').oninput = render;
-$('back').onclick = () => {thread = null; render();};
+$('back').onclick = () => {if (canLeave()) {thread = contact = null; render();}};
 async function refresh() {
   clearTimeout(timer);
   if (!session || document.hidden) return;
@@ -224,40 +236,69 @@ async function refresh() {
   request = current;
   const timeout = setTimeout(() => current.abort(),9000);
   let responseStatus = 0;
+  const start = performance.now();
   try {
-    const r = await fetch(session.url,{headers:{Authorization:'Bearer '+session.key},cache:'no-store',
+    if (remembered && !session.key) {
+      const active = await pairing.resume(remembered,current.signal);
+      if (current !== request || !session) return;
+      session = active;
+    }
+    const headers = {Authorization:'Bearer '+session.key};
+    if (new URL(session.url).port === '43871') headers['X-JX-History'] = '1';
+    const r = await fetch(session.url,{headers,cache:'no-store',
       credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:current.signal});
     if (current !== request || !session) return;
     responseStatus = r.status;
-    if (r.status === 403) return reset('دسترسی پایان یافته. دوباره QR صندوق را اسکن کن.');
+    if (r.status === 403 && !remembered) return reset('دسترسی پایان یافته. دوباره QR صندوق را اسکن کن.');
     if (!r.ok) throw Error();
     const next = await r.json();
     if (current !== request || !session) return;
     if (!Array.isArray(next) || next.some(item => typeof item.body !== 'string' || typeof item.sender !== 'string' || !item.id)) throw Error();
-    if (initialized && next.length && !rows.some(old => old.id === next[0].id)) {
+    if (initialized && next.length && !next[0].sent && !rows.some(old => old.id === next[0].id)) {
       const sender = next[0].sender;
       $('notice').textContent = 'پیام تازه از ' + (sender || 'ناشناس');
       $('notice').hidden = false;
-      $('notice').onclick = () => {thread = sender; $('notice').hidden = true; render(); window.scrollTo(0,0);};
+      $('notice').onclick = () => {if (!canLeave()) return; thread = sender; $('notice').hidden = true; render(); window.scrollTo(0,0);};
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('notice').hidden = true,5000);
     }
     const mode = r.headers.get('X-JX-Reply');
-    const changed = mode !== replyMode || !initialized || JSON.stringify(rows)!==JSON.stringify(next);
+    const localName = r.headers.get('X-JX-Local');
+    const allowed = r.headers.get('X-JX-Contacts') === 'enabled';
+    if (contactsAllowed && !allowed) { contact = null; closePicker(); }
+    const changed = allowed !== contactsAllowed || mode !== replyMode || !initialized || JSON.stringify(rows)!==JSON.stringify(next);
+    contactsAllowed = allowed;
+    failures = 0;
+    $('health').textContent = 'گواهی معتبر  ·  پاسخ '+Math.round(performance.now()-start)+' ms  ·  '+new Date().toLocaleTimeString('fa-IR');
+    const trusted = r.headers.get('X-JX-Trusted') === 'yes';
+    $('trust').hidden = !localName || trusted;
+    if (trusted && !remembered) {
+      const device = await pairing.load().catch(()=>null);
+      if (current !== request || !session) return;
+      if (device && device.name === localName) remembered = device;
+    }
+    session.name = localName;
     replyMode = mode;
     rows = next;
     initialized = true;
     if (changed) render();
-    $('status').textContent = 'متصل به اندروید';
+    $('status').textContent = trusted && remembered ? '● متصل به اندروید ذخیره‌شده' : '● متصل به اندروید';
     $('diagnostics').hidden = true;
-  } catch {
+  } catch (error) {
     if (current !== request || !session) return;
+    if (remembered && responseStatus !== 503) session = {url:remembered.url};
+    failures++;
+    $('health').textContent = '';
+    $('move').hidden = !remembered;
+    $('new').hidden = $('trust').hidden = true;
+    closePicker();
     const host = new URL(session.url).hostname;
-    $('status').textContent = 'اتصال برقرار نشد';
+    $('status').textContent = 'در جستجوی اندروید…';
     $('diagnostics').hidden = false;
-    $('direct').hidden = !!responseStatus;
+    $('direct').hidden = !!responseStatus || !session.key;
     $('notice').hidden = true;
-    $('messages').textContent = responseStatus === 503
+    $('messages').textContent = error.message === 'revoked' ? 'آیفون تأیید نشده یا دسترسی آن حذف شده است. در اندروید وضعیت تأیید را بررسی کن.' :
+      failures < 2 && !responseStatus ? 'در حال بررسی شبکه و گواهی…' : responseStatus === 503
       ? 'اندروید در دسترس است ولی خواندن پیامک‌ها ممکن نشد. مجوز SMS برنامه را در تنظیمات اندروید بررسی کن.'
       : responseStatus ? 'پاسخ نامعتبر از اندروید (' + responseStatus + ').'
       : current.signal.aborted
@@ -268,7 +309,7 @@ async function refresh() {
     updateComposer();
   } finally {
     clearTimeout(timeout);
-    if (current === request && session && !document.hidden) timer = setTimeout(refresh,5000);
+    if (current === request && session && !document.hidden) timer = setTimeout(refresh,failures ? Math.min(30000,1000*2**Math.min(5,failures)) : 5000);
   }
 }
 document.addEventListener('visibilitychange',() => {
@@ -276,6 +317,8 @@ document.addEventListener('visibilitychange',() => {
   else refresh();
 });
 window.addEventListener('pagehide',stopCamera);
+window.addEventListener('online',refresh);
+window.addEventListener('pageshow',event=>{ if (event.persisted) refresh(); });
 
 function openPairingLink() {
   if (!location.hash) return;
@@ -285,4 +328,89 @@ function openPairingLink() {
   connect(link);
 }
 window.addEventListener('hashchange',openPairingLink);
-openPairingLink();
+
+function closePicker() {
+  contacts = [];
+  $('picker').hidden = true;
+  $('searchContact').value = $('contacts').textContent = '';
+}
+function listContacts() {
+  const box = $('contacts');
+  box.textContent = '';
+  const term = $('searchContact').value.toLowerCase().trim();
+  for (const {name,number} of contacts) {
+    if (!(name+' '+number).toLowerCase().includes(term)) continue;
+    const pick = element('button',name+' · '+number);
+    pick.onclick = () => {
+      contact = thread = number;
+      closePicker();
+      render();
+      $('draft').focus();
+    };
+    box.append(pick);
+  }
+  if (!box.children.length) box.textContent = 'مخاطبی پیدا نشد.';
+}
+$('closePicker').onclick = closePicker;
+$('searchContact').oninput = listContacts;
+$('new').onclick = async () => {
+  const active = session;
+  $('picker').hidden = false;
+  const box = $('contacts');
+  if (!contactsAllowed || replyMode !== 'enabled') {
+    box.textContent = 'روی اندروید «اشتراک مخاطبین با آیفون» و «اجازهٔ پاسخ از آیفون» را فعال کن و دوباره مداد را بزن.';
+    return;
+  }
+  box.textContent = 'دریافت مخاطبین…';
+  try {
+    const r = await fetch(new URL('/contacts',active.url),{credentials:'omit',cache:'no-store',
+      redirect:'error',headers:{Authorization:'Bearer '+active.key}});
+    if (!r.ok) throw Error();
+    const data = await r.json();
+    if (active !== session || $('picker').hidden || !contactsAllowed) return;
+    contacts = data;
+    listContacts();
+  } catch { box.textContent = 'خواندن مخاطبین ممکن نشد.'; }
+};
+
+$('remember').onclick = async () => {
+  const active = session;
+  const controller = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(),10000);
+  $('remember').disabled = true;
+  try {
+    const code = await pairing.enroll(active,active.name,controller.signal);
+    if (active !== session) return;
+    $('approval').textContent = code ? 'این کد را روی اندروید مقایسه و تأیید کن · '+code : 'ذخیره شد';
+  } catch {
+    $('approval').textContent = 'ذخیره انجام نشد. دسترسی دستگاه قبلی و فضای ذخیره‌سازی مرورگر را بررسی کن.';
+  } finally { clearTimeout(timeout); $('remember').disabled = false; }
+};
+async function restore(manual) {
+  const device = await pairing.load().catch(()=>null);
+  if (!device || session) {
+    if (manual) $('updateStatus').textContent = session ? 'ابتدا اتصال فعلی را قطع کن.' : 'دستگاه ذخیره نشده است.';
+    return;
+  }
+  stopCamera();
+  remembered = device;
+  session = {url:device.url};
+  show('inbox');
+  $('status').textContent = 'در جستجوی اندروید…';
+  refresh();
+}
+$('reconnect').onclick = () => restore(true);
+$('forget').onclick = async () => {
+  if (!canLeave() || !confirm('کلید این مرورگر حذف شود؟ روی اندروید هم «حذف آیفون» را بزن.')) return;
+  try { await pairing.forget(); reset('دستگاه فراموش شد.'); }
+  catch { $('updateStatus').textContent = 'حذف کلید انجام نشد.'; }
+};
+$('changeIp').onclick = () => {
+  const parsed = parseLink('https://'+$('ip').value.trim()+':43871/#'+'a'.repeat(43));
+  if (!parsed || !remembered) { $('messages').textContent = 'IP خصوصی اندروید را وارد کن.'; return; }
+  remembered.url = parsed.url;
+  session = {url:parsed.url};
+  refresh();
+};
+if (location.hash) openPairingLink();
+else restore(false);

@@ -1,15 +1,27 @@
-const cacheName = 'jx-shell-04';
-const files = ['./','./style.css','./icon.png','./app.js','./app.webmanifest','./jsQR.js'];
+const version = '0.5.0';
+const cacheName = 'jx-shell-' + version;
+const files = ['./','./style.css','./icon.png','./app.js','./pairing.js','./update.js','./app.webmanifest','./jsQR.js'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
-self.addEventListener('install', event => event.waitUntil(
-  caches.open(cacheName).then(cache => cache.addAll(files)).then(() => self.skipWaiting())
-));
+async function populate() {
+  const cache = await caches.open(cacheName);
+  await cache.addAll(Array.from(urls,url => new Request(url,{cache:'reload',redirect:'error'})));
+}
+self.addEventListener('install', event => event.waitUntil(populate().then(()=>self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil((async () => {
   for (const key of await caches.keys()) {
     if (key.startsWith('jx-shell-') && key !== cacheName) await caches.delete(key);
   }
   await self.clients.claim();
 })()));
+self.addEventListener('message',event=>{
+  if (!event.ports.length) return;
+  event.waitUntil((async()=>{
+    try {
+      if (event.data === 'repair') await populate();
+      event.ports[0].postMessage(version);
+    } catch { event.ports[0].postMessage(null); }
+  })());
+});
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET' || !urls.has(event.request.url)) return;
   event.respondWith(caches.open(cacheName).then(async cache => (await cache.match(event.request)) || fetch(event.request)));
