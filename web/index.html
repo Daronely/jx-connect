@@ -11,9 +11,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png?v=0.10.1">
-<link rel="stylesheet" href="style.css?v=0.10.1">
-<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.10.1"></script><script defer src="gallery.js?v=0.10.1"></script><script defer src="app.js?v=0.10.1"></script><script defer src="update.js?v=0.10.1"></script>
+<link rel="apple-touch-icon" href="icon.png?v=0.11.0">
+<link rel="stylesheet" href="style.css?v=0.11.0">
+<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.11.0"></script><script defer src="gallery.js?v=0.11.0"></script><script defer src="app.js?v=0.11.0"></script><script defer src="update.js?v=0.11.0"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -36,7 +36,7 @@
 </svg>
 <main>
 <section id="install" hidden>
-<img class="hero" src="icon.png?v=0.10.1" alt="">
+<img class="hero" src="icon.png?v=0.11.0" alt="">
 <h1>نصب JX Connect</h1>
 <p>پیام‌ها، گالری و هشدار تماس اندروید را روی آیفون ببین.</p>
 <div class="glass steps">
@@ -46,7 +46,7 @@
 <button id="continue" class="primary">ادامه در مرورگر</button>
 </section>
 <section id="pair" hidden>
-<img class="hero" src="icon.png?v=0.10.1" alt="">
+<img class="hero" src="icon.png?v=0.11.0" alt="">
 <h1>اتصال به اندروید</h1>
 <p>هر دو گوشی را به یک وای‌فای وصل کن.</p>
 <details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
@@ -64,7 +64,7 @@
 </section>
 <section id="inbox" class="home" hidden>
 <div id="hub">
-<div class="mast"><h1>مرکز کنترل</h1><div class="brand" dir="ltr"><img src="icon.png?v=0.10.1" alt="">JX Connect</div></div>
+<div class="mast"><h1>مرکز کنترل</h1><div class="brand" dir="ltr"><img src="icon.png?v=0.11.0" alt="">JX Connect</div></div>
 <button id="device" aria-label="تازه‌سازی اطلاعات گوشی اندروید">
   <span id="live" role="status">در حال اتصال…</span>
   <b>گوشی اندروید</b>
@@ -92,11 +92,11 @@
 <button id="msgPrefs" class="round" aria-label="تنظیمات پیام‌ها" aria-haspopup="dialog"><svg><use href="#sliders"/></svg></button>
 </header>
 <div id="trust" class="glass" hidden><p id="approval"></p><button id="remember">ذخیرهٔ این آیفون</button></div>
-<label id="filter"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="جستجو در پیام‌ها" aria-label="جستجو در پیام‌ها"></label>
+<div id="filter"><label><svg><use href="#search"/></svg><input id="query" type="search" enterkeyhint="search" autocomplete="off" placeholder="جست‌وجوی نام، شماره یا پیام" aria-label="جستجو در پیام‌ها"></label><button id="clearQuery" hidden aria-label="پاک کردن جست‌وجو">×</button><button id="cancelQuery">لغو</button></div>
 
 <div id="messages"></div>
 <section id="composer" hidden>
-<select id="sim" aria-label="سیم‌کارت ارسال" hidden><option value="-1">انتخاب اندروید</option></select><p id="guide"></p>
+<label id="simWrap" hidden><svg viewBox="0 0 24 24"><path d="M5 8 11 2h7a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z"/><rect x="9" y="10" width="7" height="8" rx="1"/><path d="M12.5 10v8M9 14h7"/></svg><select id="sim" aria-label="سیم‌کارت ارسال" hidden><option value="-1">انتخاب اندروید</option></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></label><p id="guide"></p>
 <div id="controls" hidden>
 <textarea id="draft" autocomplete="off" rows="1" maxlength="420" dir="auto" placeholder="پیامک" aria-label="متن پیام"></textarea>
 <button id="send" aria-label="ارسال پیامک"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
@@ -123,6 +123,14 @@
 <div id="galleryHint" role="status" hidden></div>
 <div id="tiles"><div id="grid"></div></div><div id="preview" hidden></div></section>
 <div id="veil" hidden>
+<section id="actions" role="dialog" aria-modal="true" aria-labelledby="actionTitle" hidden>
+<div class="sheetHead"><h2 id="actionTitle"></h2><button id="closeAction">بستن</button></div>
+<div class="scroll"><div id="profileFields"><p id="profileNumber" dir="ltr"></p>
+<input id="nickname" maxlength="42" placeholder="نام نمایشی" aria-label="نام نمایشی" autocomplete="off">
+<p>این نام فقط در همین مرورگر ذخیره می‌شود.</p>
+<button id="saveName" class="primary">ذخیرهٔ نام</button></div>
+<div class="group"><button id="copyItem"></button><button id="hideItem">حذف از نمایش این نشست</button></div>
+<p role="status" id="actionInfo"></p></div></section>
 <section id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="pickTitle">
 <div class="sheetHead"><h2 id="pickTitle">پیام جدید</h2><button id="closePicker">لغو</button></div>
 <div class="segments"><button id="people" aria-pressed="true">مخاطبین</button><button id="numbers" aria-pressed="false">شماره‌گیر</button></div>
@@ -143,7 +151,10 @@
 <section id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
 <div class="sheetHead"><h2 id="settingsTitle">تنظیمات</h2><button id="done">تمام</button></div>
 <div class="scroll">
-<h3>ظاهر شیشه‌ای</h3>
+<h3>تم و پس‌زمینه</h3>
+<div id="theme" class="segments"><button data-mode="auto">خودکار</button><button data-mode="light">روشن</button><button data-mode="dark">تیره</button></div>
+<div class="group"><button id="chooseWall">انتخاب عکس پس‌زمینه</button><button id="clearWall" hidden>حذف عکس پس‌زمینه</button><input id="wallFile" type="file" accept="image/*" hidden></div>
+<p id="wallStatus" role="status"></p><h3>ظاهر شیشه‌ای</h3>
 <div id="glassSample" aria-hidden="true"><div class="glass"><svg class="appIcon"><use href="#bubble"/></svg><b>پیش‌نمایش</b><svg><use href="#sliders"/></svg></div></div>
 <div class="group" id="appearance">
 <label>شفافیت<output for="alpha" id="alphaValue"></output><input type="range" dir="ltr" id="alpha" min="5" max="65" value="36"></label>
@@ -156,7 +167,7 @@
 <button id="ping">آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="newPair">اسکن QR جدید</button><button id="disconnect">قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
 
-<h3>JX Connect · 0.10.1</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
+<h3>JX Connect · 0.11.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
 <button id="repair">تازه‌سازی فایل‌های برنامه</button></div>
 
 <button id="forget">فراموش کردن دستگاه</button></div></section>

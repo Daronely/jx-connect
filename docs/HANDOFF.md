@@ -1,5 +1,8 @@
 # Project handoff
 
+## Hosted 0.11.0
+Contacts are loaded only with Android permission. Display names do not authorize SMS. Edited names are browser-local overrides keyed by a digest of device name and normalized sender. Hold a message for copy or session-only hiding. Swipe left to return. Theme and resized wallpaper are local preferences. Check iOS 15 keyboard, clipboard, and gestures on hardware.
+
 ## Hosted 0.10.1
 
 Glass message list, thread, contacts, pairing and call panels. Main screens suppress page zoom. Pinch and double tap inside the photo viewer still use its own transform. Chromium mobile touch simulation passed for page scale and photo zoom. Verify on physical iOS 15 Safari and standalone.

@@ -118,6 +118,7 @@ function connect(raw) {
   refresh();
 }
 function reset(reason = '') {
+  resetChat();
   stopCalls();
   clearRings();
   $('hub').classList.remove('ready');
@@ -254,6 +255,126 @@ function avatar(label) {
   } else node.textContent = label.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('');
   return node;
 }
+const names = new Map(), aliases = new Map(), hiddenItems = new Set();
+let chosen, hold, startPoint;
+function labelFor(sender) {
+  const key = phoneKey(sender);
+  return aliases.get(key) || names.get(key) || '';
+}
+function clearDirectory() {
+  lookupRequest?.abort();
+  lookupRequest = null;
+  contacts = [];
+  names.clear();
+  selectedName = '';
+  contact = null;
+  contactsAllowed = false;
+  closePicker();
+  if (!$('actions').hidden) dismiss();
+}
+function resetChat() {
+  clearDirectory();
+  aliases.clear();
+  hiddenItems.clear();
+  $('clearQuery').hidden = true;
+  $('inbox').classList.remove('searching');
+}
+async function aliasKey(device, number) {
+  const bytes = new TextEncoder().encode(device+'|'+phoneKey(number));
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  return 'jx-name-'+btoa(String.fromCharCode(...digest));
+}
+async function loadAliases(active) {
+  if (!active.name) return;
+  try {
+    if (!localStorage.getItem('jx-has-names')) return;
+    const keys = new Set(rows.map(r=>phoneKey(r.sender)));
+    await Promise.all([...keys].map(async key=>{
+      const id = await aliasKey(active.name,key);
+      if (active !== session || aliases.has(key)) return;
+      const name = localStorage.getItem(id);
+      if (name) aliases.set(key,name);
+    }));
+    if (active===session && initialized) render();
+  } catch {}
+}
+function openActions(row) {
+  if (!initialized || thread===null || !$('veil').hidden) return;
+  swipe=null;
+  chosen=row;
+  $('profileFields').hidden=!!row;
+  $('hideItem').hidden=!row;
+  $('actionTitle').textContent=row?'گزینه‌های پیام':'پروفایل';
+  $('copyItem').textContent=row?'کپی متن پیام':'کپی شماره';
+  $('actionInfo').textContent=row?'پیام روی اندروید باقی می‌ماند.':'';
+  if (!row) {
+    $('profileNumber').textContent=display(thread);
+    $('nickname').value=labelFor(thread) || selectedName;
+    $('saveName').disabled=!session.name;
+  }
+  sheet('actions');
+}
+$('identity').onclick=()=>openActions(null);
+$('identity').onkeydown=e=>{
+  if (thread!==null && ['Enter',' '].includes(e.key)) { e.preventDefault(); openActions(null); }
+};
+$('closeAction').onclick=hideSheet;
+$('saveName').onclick=async()=>{
+  const number=thread, active=session, name=$('nickname').value.trim();
+  try {
+    const id=await aliasKey(active.name,number);
+    if (active!==session || number!==thread || $('actions').hidden) return;
+    if (name) {
+      localStorage.setItem('jx-has-names','1');
+      localStorage.setItem(id,name);
+      aliases.set(phoneKey(number),name);
+    } else {
+      localStorage.removeItem(id);
+      aliases.delete(phoneKey(number));
+    }
+    dismiss();
+    render();
+  } catch { $('actionInfo').textContent='ذخیرهٔ نام در مرورگر ممکن نشد.'; }
+};
+$('copyItem').onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText(chosen?chosen.body:thread);
+    $('actionInfo').textContent='کپی شد.';
+  } catch { $('actionInfo').textContent='اجازهٔ کپی در مرورگر را بررسی کن.'; }
+};
+$('hideItem').onclick=()=>{
+  if (!chosen) return;
+  hiddenItems.add(chosen.id);
+  dismiss();
+  render();
+};
+function bindActions(item,row) {
+  item.tabIndex=0;
+  item.onkeydown=e=>{
+    if (e.key==='Enter' || e.key===' ') { e.preventDefault(); openActions(row); }
+  };
+  item.oncontextmenu=e=>{ e.preventDefault(); clearTimeout(hold); openActions(row); };
+  item.onpointerdown=e=>{
+    clearTimeout(hold);
+    if (!e.isPrimary || e.button!==0) return;
+    startPoint=[e.clientX,e.clientY];
+    hold=setTimeout(()=>{if(item.isConnected)openActions(row);},480);
+  };
+  item.onpointermove=e=>{
+    if (startPoint && Math.hypot(e.clientX-startPoint[0],e.clientY-startPoint[1])>9) clearTimeout(hold);
+  };
+  item.onpointerup=item.onpointercancel=item.onpointerleave=()=>clearTimeout(hold);
+}
+function cancelSearch() {
+  $('query').value='';
+  $('query').blur();
+  $('inbox').classList.remove('searching');
+  $('query').oninput();
+}
+$('query').onfocus=()=>$('inbox').classList.add('searching');
+$('query').onkeydown=e=>{if(e.key==='Escape')cancelSearch();};
+$('cancelQuery').onclick=cancelSearch;
+$('clearQuery').onclick=()=>{ $('query').value=''; $('query').oninput(); $('query').focus(); };
 let selectedName = '', returnScroll = 0, jump = false;
 function enter(number, name='', fromContacts=false) {
   if (thread === null) returnScroll = $('messages').scrollTop;
@@ -275,14 +396,19 @@ function render() {
   list.textContent = '';
   $('back').hidden = !chat;
   $('filter').hidden = chat;
-  $('heading').textContent = chat ? selectedName || display(thread) : 'پیام‌ها';
+  $('msgPrefs').hidden=chat;
+  $('identity').tabIndex=chat?0:-1;
+  if (chat) $('identity').setAttribute('role','button'); else $('identity').removeAttribute('role');
+  const title=chat ? labelFor(thread) || selectedName : '';
+  $('heading').textContent = chat ? title || display(thread) : 'پیام‌ها';
   $('portrait').hidden = !chat;
   $('portrait').replaceChildren();
-  if (chat) $('portrait').append(avatar(selectedName || thread));
+  if (chat) $('portrait').append(avatar(title || thread));
   const seen = new Set();
   const term = ascii($('query').value.trim().toLowerCase());
   let day = '';
   for (const row of chat ? rows.slice().reverse() : rows) {
+    if (hiddenItems.has(row.id)) continue;
     const date = new Date(row.date);
     const time = element('time',date.toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}));
     if (chat) {
@@ -294,20 +420,21 @@ function render() {
       const item = document.createElement('article');
       if (row.sent) item.className = 'sent';
       item.append(element('p',row.body),time);
+      bindActions(item,row);
       list.append(item);
       continue;
     }
     const key = phoneKey(row.sender);
-    if (seen.has(key) || !ascii([row.sender,key,display(row.sender),row.body].join(' ').toLowerCase()).includes(term)) continue;
+    if (seen.has(key) || !ascii([labelFor(row.sender),row.sender,key,display(row.sender),row.body].join(' ').toLowerCase()).includes(term)) continue;
     seen.add(key);
     if (date.toDateString() !== new Date().toDateString()) time.textContent = date.toLocaleDateString('fa-IR',{month:'short',day:'numeric'});
     const button = document.createElement('button');
     button.className = 'row';
     const preview = document.createElement('div');
     preview.className = 'preview';
-    preview.append(element('b',display(row.sender)),time);
+    preview.append(element('b',labelFor(row.sender)||display(row.sender)),time);
     if ($('showText').checked) preview.append(element('span',row.body));
-    button.append(avatar(key),preview);
+    button.append(avatar(labelFor(row.sender)||key),preview);
     button.onclick = () => enter(row.sender);
     list.append(button);
   }
@@ -315,7 +442,7 @@ function render() {
   list.scrollTop = chat && (jump || bottom) ? list.scrollHeight : top;
   jump = false;
 }
-$('query').oninput = () => { render(); $('messages').scrollTop = 0; };
+$('query').oninput = () => { $('clearQuery').hidden=!$('query').value; render(); $('messages').scrollTop = 0; };
 $('back').onclick = () => {
   if (!canLeave()) return;
   conversation++;
@@ -385,7 +512,7 @@ async function refresh() {
         const [id,slot]=token.split(':');
         selector.add(new Option('سیم‌کارت '+slot,id));
       }
-      selector.hidden=selector.length<2;
+      selector.hidden=$('simWrap').hidden=selector.length<2;
     }
     const available=r.headers.get('X-JX-Gallery');
     if(available!==$('library').dataset.permission && available){
@@ -395,8 +522,9 @@ async function refresh() {
     const mode = r.headers.get('X-JX-Reply');
     const localName = r.headers.get('X-JX-Local');
     const allowed = r.headers.get('X-JX-Contacts') === 'enabled';
-    if (contactsAllowed && !allowed) { contact = null; selectedName = ''; closePicker(); }
+    const needNames=allowed && !contactsAllowed;
     const changed = allowed !== contactsAllowed || mode !== replyMode || !initialized || JSON.stringify(rows)!==JSON.stringify(next);
+    if (contactsAllowed && !allowed) clearDirectory();
     contactsAllowed = allowed;
     failures = 0;
     $('health').textContent = 'گواهی معتبر · '+Math.round(performance.now()-start).toLocaleString('fa-IR')+' میلی‌ثانیه · '+new Date().toLocaleTimeString('fa-IR');
@@ -416,7 +544,8 @@ async function refresh() {
     replyMode = mode;
     rows = next;
     initialized = true;
-    if (changed) render();
+    if (changed) { render(); loadAliases(session); }
+    if (needNames) loadContacts();
     $('status').textContent = trusted && remembered ? 'متصل · دستگاه ذخیره‌شده' : 'متصل به اندروید';
     $('status').classList.add('online');
     $('live').textContent = trusted && remembered ? 'متصل · ذخیره‌شده' : 'متصل';
@@ -431,6 +560,9 @@ async function refresh() {
     if (current !== request || !session) return;
     if (remembered && responseStatus !== 503) session = {url:remembered.url};
     leaveGallery();
+    clearDirectory();
+    $('portrait').replaceChildren();
+    $('heading').textContent='پیام‌ها';
     stopCalls();
     clearRings();
     $('gear').hidden = !$('inbox').classList.contains('home');
@@ -489,19 +621,20 @@ function sheet(id) {
   document.querySelector('main').setAttribute('aria-hidden','true');
   const scroller = $(id).querySelector('.scroll');
   if (scroller) scroller.scrollTop = 0;
-  $(({picker:'closePicker',settings:'done',messageSettings:'msgDone'})[id]).focus({preventScroll:true});
+  $(({picker:'closePicker',settings:'done',messageSettings:'msgDone',actions:'closeAction'})[id]).focus({preventScroll:true});
 }
 function dismiss() {
   if ($('veil').hidden) return;
-  $('messageSettings').hidden = $('settings').hidden = $('veil').hidden = $('picker').hidden = true;
+  chosen=null;
+  $('nickname').value=$('profileNumber').textContent='';
+  $('actions').hidden=$('messageSettings').hidden = $('settings').hidden = $('veil').hidden = $('picker').hidden = true;
   document.querySelector('main').classList.remove('sheetOpen');
   document.querySelector('main').removeAttribute('aria-hidden');
   if (opener && !opener.hidden) opener.focus({preventScroll:true});
   settle();
 }
 function closePicker() {
-  if (lookupRequest) lookupRequest.abort();
-  contacts = [];
+
   if (!$('picker').hidden) dismiss();
   $('searchContact').value = $('number').value = $('contacts').textContent = '';
 }
@@ -575,8 +708,9 @@ function listContacts() {
   for (const r of rows) {
     if (!r.sent && /^\+?\d{8,15}$/.test(r.sender)) choices.push({name:'',number:r.sender});
   }
-  for (const {name,number,shared} of choices) {
+  for (const {name:original,number,shared} of choices) {
     const key = phoneKey(number);
+    const name=aliases.get(key)||original;
     if (seen.has(key) || !(name.toLowerCase().includes(term) || number.includes(digits) || key.includes(digits) ||
         (/^09/.test(key) && ('+98'+key.slice(1)).includes(digits)))) continue;
     seen.add(key);
@@ -587,7 +721,7 @@ function listContacts() {
     pick.append(avatar(name || number),info);
     pick.onclick = () => {
       closePicker();
-      enter(number,name,shared);
+      enter(number,original,shared);
       if (!$('controls').hidden) $('draft').focus();
     };
     box.append(pick);
@@ -674,11 +808,14 @@ $('pad').append($('erase'));
 $('erase').onclick = () => { $('number').value = $('number').value.slice(0,-1); listContacts(); };
 $('closePicker').onclick = closePicker;
 $('number').oninput = $('searchContact').oninput = listContacts;
-$('new').onclick = async () => {
-  const active = session;
+$('new').onclick = () => {
   sheet('picker');
   mode(false);
-  if (!contactsAllowed) return;
+  loadContacts();
+};
+async function loadContacts() {
+  const active = session;
+  if (!contactsAllowed || lookupRequest || !active?.key) return;
   const controller = new AbortController();
   lookupRequest = controller;
   const timeout = setTimeout(()=>controller.abort(),9000);
@@ -687,14 +824,20 @@ $('new').onclick = async () => {
       redirect:'error',signal:controller.signal,headers:{Authorization:'Bearer '+active.key}});
     if (!r.ok) throw Error();
     const data = await r.json();
-    if (active !== session || $('picker').hidden || !contactsAllowed || lookupRequest !== controller) return;
-    contacts = data;
-    listContacts();
+    if (active !== session || !contactsAllowed || lookupRequest !== controller) return;
+    contacts = data.filter(c=>typeof c.name==='string' && typeof c.number==='string');
+    names.clear();
+    for (const c of contacts) {
+      const key=phoneKey(c.number);
+      if (!names.has(key)) names.set(key,c.name);
+    }
+    render();
+    if (!$('picker').hidden) listContacts();
   } catch {
     if (!$('picker').hidden && lookupRequest === controller)
       $('contacts').prepend(element('p','خواندن مخاطبین ممکن نشد.','hint'));
-  } finally { clearTimeout(timeout); }
-};
+  } finally { clearTimeout(timeout); if (lookupRequest===controller) lookupRequest=null; }
+}
 $('remember').onclick = async () => {
   const active = session;
   const controller = new AbortController();
@@ -773,7 +916,7 @@ const inbox = $('inbox');
 inbox.addEventListener('touchstart',e=>{
   swipe = null;
   if ($('inbox').classList.contains('home') && $('callsPage').hidden || !$('veil').hidden || e.touches.length!==1 ||
-      e.target.closest('button,input,textarea') || window.getSelection()?.toString()) return;
+      e.target.closest('button:not(.row),input,textarea,select') || window.getSelection()?.toString()) return;
   const t = e.touches[0];
   swipe = {x:t.clientX,y:t.clientY,time:Date.now()};
 },{passive:true});
@@ -784,13 +927,73 @@ inbox.addEventListener('touchcancel',()=>{swipe=null;});
 inbox.addEventListener('touchend',e=>{
   const start = swipe;
   swipe = null;
-  if (!start || Date.now()-start.time > 800 || !e.changedTouches.length) return;
+  if (!$('veil').hidden || !start || Date.now()-start.time > 800 || !e.changedTouches.length) return;
   const dx = start.x-e.changedTouches[0].clientX;
-  if (dx > Math.min(115,innerWidth*.24) && dx>2.5*Math.abs(start.y-e.changedTouches[0].clientY)) { if(thread===null)home();else $('back').click(); }
+  if (dx > Math.min(85,innerWidth*.19) && dx>2.5*Math.abs(start.y-e.changedTouches[0].clientY)) { if(thread!==null) $('back').click(); else if (inbox.classList.contains('searching')) cancelSearch(); else home(); }
 },{passive:true});
 
 $('rescan').onclick=$('newPair').onclick=()=>{
   if(canLeave()) reset('در اندروید «QR جدید» را بزن و کد صندوق را اسکن کن.');
+};
+const systemDark=matchMedia('(prefers-color-scheme: dark)');
+let themeMode='auto', wallpaperUrl;
+function setTheme(mode) {
+  themeMode=mode;
+  const dark=mode==='dark' || (mode==='auto' && systemDark.matches);
+  document.documentElement.classList.toggle('dark',dark);
+  for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content=dark?'#0d1930':'#e1efff';
+  for (const button of $('theme').children) button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+}
+for (const button of $('theme').children) button.onclick=()=>{
+  setTheme(button.dataset.mode);
+  try {localStorage.setItem('jx-theme',themeMode);}catch{}
+};
+systemDark.addListener(()=>setTheme(themeMode));
+function wallpaper(encoded) {
+  const root=document.documentElement;
+  if (wallpaperUrl) URL.revokeObjectURL(wallpaperUrl);
+  wallpaperUrl=null;
+  root.style.removeProperty('--picture');
+  root.classList.toggle('customWall',!!encoded);
+  $('clearWall').hidden=!encoded;
+  if (!encoded) return;
+  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+  wallpaperUrl=URL.createObjectURL(new Blob([bytes],{type:'image/jpeg'}));
+  root.style.setProperty('--picture','url("'+wallpaperUrl+'")');
+}
+try {
+  themeMode=localStorage.getItem('jx-theme')||'auto';
+  wallpaper(localStorage.getItem('jx-wall'));
+} catch {}
+setTheme(themeMode);
+$('chooseWall').onclick=()=>$('wallFile').click();
+$('clearWall').onclick=()=>{
+  wallpaper(null);
+  try {localStorage.removeItem('jx-wall');}catch{}
+  $('wallStatus').textContent='';
+};
+$('wallFile').onchange=async e=>{
+  const file=e.target.files[0];
+  e.target.value='';
+  if (!file) return;
+  const url=URL.createObjectURL(file);
+  $('chooseWall').disabled=true;
+  try {
+    const img=new Image();
+    img.src=url;
+    await img.decode();
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(1,1440/Math.max(img.naturalWidth,img.naturalHeight));
+    canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const encoded=canvas.toDataURL('image/jpeg',.84).split(',')[1];
+    if (!encoded) throw Error();
+    localStorage.setItem('jx-wall',encoded);
+    wallpaper(encoded);
+    $('wallStatus').textContent='عکس در همین مرورگر ذخیره شد.';
+  } catch { $('wallStatus').textContent='ذخیره نشد. یک عکس کوچک‌تر با فرمت JPEG انتخاب کن.'; }
+  finally {URL.revokeObjectURL(url);$('chooseWall').disabled=false;}
 };
 const appearance=['alpha','blur','tint','motion'];
 function paint(){
@@ -835,7 +1038,7 @@ function messagesApp(){
   $('callsPage').hidden=true;
   settle();
 }
-$('goHome').onclick=home;
+$('goHome').onclick=()=>{cancelSearch();home();};
 $('smsApp').onclick=messagesApp;
 $('preferences').onclick=()=>$('gear').click();
 $('callBack').onclick=home;
