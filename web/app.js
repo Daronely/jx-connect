@@ -102,16 +102,21 @@ function connect(raw) {
   $('error').textContent = '';
   remembered = null;
   hideSheet();
+  home();
+  $('hub').classList.remove('ready');
+  $('live').textContent='در حال اتصال…';
   session = next;
   show('inbox');
   $('status').textContent = 'در حال اتصال…';
   refresh();
 }
 function reset(reason = '') {
+  stopCalls();
   conversation++;
   clearTimeout(feedbackTimer);
   clearTimeout(timer);
   leaveGallery();
+  home();
   session = remembered = null;
   failures = 0;
   $('status').classList.remove('online');
@@ -167,14 +172,15 @@ function updateComposer() {
   $('controls').hidden = !eligible || replyMode !== 'enabled';
   $('guide').textContent = !eligible ? 'برای ارسال به این شماره، آن را از مخاطبین انتخاب کن.' :
     replyMode === 'enabled' ? '' : replyMode === 'disabled' ?
-      'در اندروید، زیر کد دوم «اجازهٔ پاسخ از آیفون» را بزن.' : 'برای پاسخ، نسخهٔ ۰٫۳ اندروید را نصب کن.';
+      'در تنظیمات اندروید «ارسال پیامک» را فعال کن.' : 'برای پاسخ، نسخهٔ ۰٫۳ اندروید را نصب کن.';
 }
 $('send').onclick = async () => {
   const row = recipient();
   const text = $('draft').value.trim();
   if (!text) { $('feedback').textContent = 'متن پاسخ را بنویس.'; return; }
   if (sending || !session || !session.key || !initialized || !row || replyMode !== 'enabled') return;
-  if (!confirm('ارسال پیامک از سیم‌کارت اندروید به ' + row.sender + '؟ هزینهٔ پیامک اعمال می‌شود.')) return;
+  const sim=Number($('sim').value);
+  if (!confirm('ارسال پیامک با '+$('sim').selectedOptions[0].textContent+' به ' + row.sender + '؟ هزینهٔ پیامک اعمال می‌شود.')) return;
   const active = session;
   const revision = conversation;
   clearTimeout(feedbackTimer);
@@ -188,7 +194,7 @@ $('send').onclick = async () => {
     const response = await fetch(active.url.replace('/inbox','/reply'),{
       method:'POST',credentials:'omit',cache:'no-store',redirect:'error',signal:abort.signal,
       headers:{Authorization:'Bearer '+active.key,'Content-Type':'text/plain;charset=UTF-8'},
-      body:JSON.stringify({id:row.id,sender:row.sender,text,nonce})
+      body:JSON.stringify({id:row.id,sender:row.sender,text,nonce,sim})
     });
     if (!response.ok) throw Error();
     const result = await response.json();
@@ -348,9 +354,26 @@ async function refresh() {
       const sender = next[0].sender;
       $('notice').textContent = 'پیام تازه از ' + (sender || 'ناشناس');
       $('notice').hidden = false;
-      $('notice').onclick = () => {if (!canLeave()) return; hideSheet(); $('notice').hidden = true; enter(sender);};
+      $('notice').onclick = () => {if (!canLeave()) return; hideSheet(); messagesApp(); $('notice').hidden = true; enter(sender);};
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('notice').hidden = true,5000);
+    }
+    const simList=r.headers.get('X-JX-Sims')||'';
+    const selector=$('sim');
+    if(selector.dataset.list!==simList){
+      selector.dataset.list=simList;
+      selector.replaceChildren(new Option('انتخاب اندروید','-1'));
+      for(const token of simList.split(',')){
+        if(!/^\d+:\d+$/.test(token)) continue;
+        const [id,slot]=token.split(':');
+        selector.add(new Option('سیم‌کارت '+slot,id));
+      }
+      selector.hidden=selector.length<2;
+    }
+    const available=r.headers.get('X-JX-Gallery');
+    if(available!==$('library').dataset.permission && available){
+      $('library').dataset.permission=available;
+      if(!$('library').hidden) gallery();
     }
     const mode = r.headers.get('X-JX-Reply');
     const localName = r.headers.get('X-JX-Local');
@@ -379,12 +402,18 @@ async function refresh() {
     if (changed) render();
     $('status').textContent = trusted && remembered ? 'متصل · دستگاه ذخیره‌شده' : 'متصل به اندروید';
     $('status').classList.add('online');
+    $('live').textContent=$('status').textContent;
+    $('hub').classList.add('ready');
+    if($('listen').checked || !$('callsPage').hidden) pollCalls();
     $('diagnostics').hidden = true;
     if (jump) { jump = false; $('messages').scrollTop = $('messages').scrollHeight; }
   } catch (error) {
     if (current !== request || !session) return;
     if (remembered && responseStatus !== 503) session = {url:remembered.url};
     leaveGallery();
+    stopCalls();
+    $('live').textContent='در جستجوی اندروید…';
+    $('hub').classList.remove('ready');
     failures++;
     $('status').classList.remove('online');
     $('health').textContent = 'اتصال برقرار نشد. شبکه و وضعیت اشتراک را بررسی کن.';
@@ -657,6 +686,7 @@ function fitViewport() {
   const list = $('messages');
   const pinned = thread !== null && list.scrollHeight-list.scrollTop-list.clientHeight < 60;
   const view = window.visualViewport;
+  if(view && view.height<120)return;
   const root = document.documentElement;
   root.style.setProperty('--height',(view ? view.height : innerHeight)+'px');
   root.style.setProperty('--top',(view && innerHeight-view.height > 70 ? Math.max(0,view.offsetTop) : 0)+'px');
@@ -685,7 +715,7 @@ let swipe = null;
 const inbox = $('inbox');
 inbox.addEventListener('touchstart',e=>{
   swipe = null;
-  if (thread === null || !$('veil').hidden || e.touches.length!==1 ||
+  if ($('inbox').classList.contains('home') && $('callsPage').hidden || !$('veil').hidden || e.touches.length!==1 ||
       e.target.closest('button,input,textarea') || window.getSelection()?.toString()) return;
   const t = e.touches[0];
   swipe = {x:t.clientX,y:t.clientY,time:Date.now()};
@@ -697,9 +727,9 @@ inbox.addEventListener('touchcancel',()=>{swipe=null;});
 inbox.addEventListener('touchend',e=>{
   const start = swipe;
   swipe = null;
-  if (!start || thread === null || Date.now()-start.time > 800 || !e.changedTouches.length) return;
+  if (!start || Date.now()-start.time > 800 || !e.changedTouches.length) return;
   const dx = start.x-e.changedTouches[0].clientX;
-  if (dx > Math.min(115,innerWidth*.24) && dx>2.5*Math.abs(start.y-e.changedTouches[0].clientY)) $('back').click();
+  if (dx > Math.min(115,innerWidth*.24) && dx>2.5*Math.abs(start.y-e.changedTouches[0].clientY)) { if(thread===null)home();else $('back').click(); }
 },{passive:true});
 
 $('rescan').onclick=$('newPair').onclick=()=>{
@@ -774,10 +804,13 @@ async function gallery(){
   const info=$('progress');
   info.textContent='دریافت از اندروید…';
   try{
-    const ids=await (await media('/gallery',controller)).json();
+    let offset=0;
+    while(!controller.signal.aborted){
+    const ids=await (await media('/gallery?offset='+offset,controller)).json();
     if(controller.signal.aborted)return;
-    info.textContent=ids.length?ids.length.toLocaleString('fa-IR')+' مورد':'در اندروید «انتخاب عکس و ویدیو» را بزن، سپس تازه‌سازی کن.';
-    for(const [index,id] of ids.entries()){
+    info.textContent=(offset+ids.length)?(offset+ids.length).toLocaleString('fa-IR')+' مورد':'در تنظیمات اندروید، گالری را فعال کن و اجازهٔ دسترسی کامل بده.';
+    for(const [localIndex,id] of ids.entries()){
+      const index=offset+localIndex;
       if(controller.signal.aborted)return;
       const tile=element('button','باز کردن '+(index+1));
       tile.onclick=()=>viewFile(id,index,controller);
@@ -792,7 +825,11 @@ async function gallery(){
         tile.replaceChildren(img);
       }catch{}
     }
-  }catch{if(!controller.signal.aborted)info.textContent='اتصال و نسخهٔ ۰٫۸ اندروید را بررسی کن.';}
+    if(ids.length<48)break;
+    offset+=ids.length;
+    while(!controller.signal.aborted && ($('tiles').scrollHeight-$('tiles').scrollTop-$('tiles').clientHeight>420 || !$('preview').hidden))await new Promise(resolve=>setTimeout(resolve,300));
+    }
+  }catch{if(!controller.signal.aborted)info.textContent='اتصال و نسخهٔ ۰٫۹ اندروید را بررسی کن.';}
 }
 $('photos').onclick=$('reloadMedia').onclick=gallery;
 $('leave').onclick=()=>$('preview').hidden?leaveGallery():closeOriginal();
@@ -802,5 +839,56 @@ $('library').ontouchend=e=>{
  if(finger && finger.clientX-end.clientX>90 && Math.abs(finger.clientY-end.clientY)<40)$('leave').click();
  finger=null;
 };
+function home(){
+  $('inbox').classList.add('home');
+  $('callsPage').hidden=true;
+  $('hub').hidden=false;
+  $('inbox').scrollTop=0;
+  settle();
+}
+function messagesApp(){
+  $('inbox').classList.remove('home');
+  $('callsPage').hidden=true;
+  settle();
+}
+$('goHome').onclick=home;
+$('smsApp').onclick=messagesApp;
+$('preferences').onclick=()=>$('gear').click();
+$('callBack').onclick=home;
+let callTimer,callRequest;
+function stopCalls(){
+  clearTimeout(callTimer);
+  if(callRequest)callRequest.abort();
+  callRequest=null;
+  $('ring').hidden=true;
+}
+async function pollCalls(){
+  if(callRequest || !session?.key || document.hidden || (!$('listen').checked && $('callsPage').hidden))return;
+  clearTimeout(callTimer);
+  const c=callRequest=new AbortController();
+  const timeout=setTimeout(()=>c.abort(),4000);
+  try{
+    const {status}=await (await media('/call',c)).json();
+    if(callRequest!==c)return;
+    $('callStatus').textContent=status==='ringing'?'تماس ورودی':status==='idle'?'آمادهٔ دریافت تماس':'هشدار تماس را در تنظیمات اندروید روشن کن.';
+    $('ring').hidden=status!=='ringing'||!$('listen').checked;
+  }catch{if(callRequest===c){$('ring').hidden=true;$('callStatus').textContent='دسترسی به اندروید برقرار نیست.';}}
+  finally{
+    clearTimeout(timeout);
+    if(callRequest===c){callRequest=null;callTimer=setTimeout(pollCalls,1800);}
+  }
+}
+$('callApp').onclick=()=>{
+ $('hub').hidden=true;$('callsPage').hidden=false;
+ $('callStatus').textContent='بررسی اتصال…';pollCalls();
+};
+$('ring').onclick=()=>{if(canLeave()){leaveGallery();hideSheet();if(thread!==null)$('back').click();home();$('callApp').click();}};
+try{$('listen').checked=localStorage.getItem('jx-call')==='true';}catch{}
+$('listen').onchange=()=>{
+ try{localStorage.setItem('jx-call',String($('listen').checked));}catch{}
+ stopCalls();pollCalls();
+};
+document.addEventListener('visibilitychange',()=>document.hidden?stopCalls():pollCalls());
+window.addEventListener('pageshow',settle);
 if(location.hash)openPairingLink();
 else restore(false);

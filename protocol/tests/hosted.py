@@ -38,6 +38,8 @@ def phone(url, options):
         data = {'key': 'b'*43}
     else:
         assert options['headers']['Authorization'] == 'Bearer ' + ('b' if resumes else 'a')*43
+        if path == 'call':
+            return {'data':{'status':'ringing'}}
         if path == 'gallery':
             return {'data':['fixture']}
         if path == 'media':
@@ -45,6 +47,7 @@ def phone(url, options):
         if path == 'reply':
             assert options['body']['sender']=='+12025550123'
             assert options['body']['id']=='contact'
+            assert options['body']['sim']==102
             assert options['body']['text']=='synthetic draft'
             return {'data': {'status':'submitted'}}
         if path == 'pair':
@@ -54,8 +57,8 @@ def phone(url, options):
             data = [{'name':'مخاطب آزمایشی', 'number':'+989120000000'}, {'name':'Fixture', 'number':'+12025550123'}]
         else:
             assert path == 'inbox'
-            headers.update({'X-JX-Local':'jx-12345678-123.local','X-JX-Trusted':'yes' if public else 'no',
-                            'X-JX-Reply':'enabled','X-JX-Contacts':'enabled'})
+            headers.update({'X-JX-Local':'jx-12345678-123.local','X-JX-Trusted':'yes' if approved else 'no',
+                            'X-JX-Sims':'101:1,102:2','X-JX-Reply':'enabled','X-JX-Contacts':'enabled'})
             data = [
                 {'sender':'+989120000000','id':'3','date':300,'body':'<b>synthetic</b>','sent':True},
                 {'sender':'09120000000','id':'2','date':200,'body':'پیام آزمایشی','sent':False},
@@ -64,6 +67,7 @@ def phone(url, options):
     return {'headers': headers,'data': data}
 
 
+approved = False
 public, resumes, move, revoked = None, 0, False, False
 with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     root = Path(temp)/'connect'
@@ -89,9 +93,17 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     """)
     page.add_init_script('Object.defineProperty(navigator,"standalone",{value:true})')
     page.goto(origin+'/connect/#https://192.168.1.2:43871/#'+'a'*43)
+    page.wait_for_selector('#hub.ready')
+    page.click('#smsApp')
     page.wait_for_selector('.row')
     assert not page.evaluate('location.hash || localStorage.length')
     assert '<b>synthetic</b>' in page.inner_text('.row')
+    page.click('#goHome')
+    page.click('#callApp')
+    page.check('#listen')
+    page.wait_for_selector('#ring')
+    page.uncheck('#listen')
+    page.click('#callBack')
     page.click('#photos')
     page.click('#tiles button')
     page.wait_for_selector('#preview a')
@@ -102,10 +114,24 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#remember')
     page.locator('#approval').wait_for(state='visible')
     assert public
+    approved = True
     page.evaluate('navigator.serviceWorker.ready.then(()=>true)')
     move = True
     page.reload()
+    page.wait_for_selector('#hub.ready')
+    page.click('#smsApp')
     page.wait_for_selector('.row')
+    page.evaluate('''() => {
+      const fixture=rows;
+      rows=Array.from({length:200},(_,i)=>({...fixture[0],sender:String(1000000000+i),id:String(i)}));
+      render();
+      const list=$('messages');
+      list.scrollTop=500;
+      if(list.scrollTop<400)throw Error('scroll locked after reload');
+      render();
+      if(list.scrollTop<400)throw Error('refresh changed position');
+      rows=fixture;render();
+    }''')
     assert resumes and page.evaluate('remembered.privateKey.extractable === false')
     page.click('#new')
     page.get_by_text('مخاطب آزمایشی',exact=True).wait_for()
@@ -134,11 +160,14 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#back')
     page.click('#gear')
     page.locator('#settings').wait_for()
+    page.locator('#settings .scroll').evaluate('(el)=>el.scrollTop=el.scrollHeight')
+    assert page.locator('#settings .scroll').evaluate('(el)=>el.scrollTop>0')
     page.click('#ping')
     page.locator('#results',has_text='نام محلی پاسخ داد').wait_for()
     page.click('#done')
     page.click('#new')
     page.get_by_text('Fixture',exact=True).click()
+    page.select_option('#sim','102')
     page.fill('#draft','synthetic draft')
     page.once('dialog',lambda dialog: dialog.dismiss())
     page.click('#send')
@@ -165,7 +194,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     revoked = True
     page.reload()
     page.wait_for_selector('#diagnostics')
-    assert 'حذف' in page.inner_text('#messages')
+    assert 'حذف' in page.text_content('#messages')
     assert not errors, errors
     browser.close()
     server.shutdown()

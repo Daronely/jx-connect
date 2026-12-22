@@ -152,6 +152,8 @@ assert isinstance(payload(request(endpoint,'/inbox','GET',ctx,origin+'Authorizat
 auth = origin+'Authorization: Bearer '+fresh+'\r\n'
 assert b' 403 ' in request(endpoint,'/gallery','GET',ctx,origin)[:30]
 assert b' 403 ' in request(endpoint,'/gallery','GET',ctx,'Authorization: Bearer '+fresh+'\r\n')[:30]
+assert b' 403 ' in request(endpoint,'/call','GET',ctx,origin)[:30]
+assert payload(request(endpoint,'/call','GET',ctx,auth))['status']=='off'
 assert payload(request(endpoint,'/gallery','GET',ctx,auth)) == []
 assert b' 403 ' in request(endpoint,'/media?id=unknown','GET',ctx,auth)[:30]
 print('Ping, contact denial, persistent pairing, expired session and replay rejection passed')

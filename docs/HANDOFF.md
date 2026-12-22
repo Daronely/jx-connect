@@ -1,5 +1,9 @@
 # Project handoff
 
+## 0.9
+
+Read the first sections of SMS-FA, TELEGRAM-FA and CALLS-FA. Lite 9 uses the same package and signing certificate. A single trusted browser can be removed in Settings. Access switches for media, contacts and replies apply to the current or next sharing session. The media picker has been replaced by Android MediaStore paging. On Android 14+ account for [partial media permissions](https://developer.android.com/about/versions/14/changes/partial-photo-video-access). GET /call is local, authenticated and gated. No carrier audio is handled. Unknown-sender Telegram replies require separate opt-in and explicit confirmation. No SIM change should silently reroute a pending Telegram reply. Test on a real dual SIM handset and iOS 15 before relying on alerts.
+
 ## 0.8 change map
 
 The hosted client at https://jx3.ir/connect/ uses shell 0.8.0. Lite 8 retains the signing identity. Replacing a browser runs on the service network executor, revokes the old key and restarts the HTTPS host. A linked Telegram owner receives one diagnostic message when a bridge starts. The diagnostic checks Telegram API acceptance. Local sharing stays usable independently.

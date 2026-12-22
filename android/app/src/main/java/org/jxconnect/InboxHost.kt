@@ -137,15 +137,22 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
         DataInputStream(request.inputStream).readFully(bytes)
         return JSONObject(String(bytes, Charsets.UTF_8))
     }
+    private fun simOptions():String {
+        if(!repliesEnabled() || context.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)!=0)return ""
+        return try{
+            context.getSystemService(android.telephony.SubscriptionManager::class.java).activeSubscriptionInfoList.orEmpty()
+                .joinToString(","){ "${it.subscriptionId}:${it.simSlotIndex+1}" }
+        }catch(_:RuntimeException){""}
+    }
     private fun reply(request: IHTTPSession): Response {
         val data = body(request)
-        return submit(data.getString("id"), data.getString("sender"), data.getString("text"), data.getString("nonce"))
+        return submit(data.getString("id"), data.getString("sender"), data.getString("text"), data.getString("nonce"), data.optInt("sim",-1))
     }
 
     private fun result(status: String) = newFixedLengthResponse(Response.Status.OK, "application/json",
         JSONObject().put("status", status).toString())
 
-    @Synchronized private fun submit(id: String, sender: String, text: String, nonce: String): Response {
+    @Synchronized private fun submit(id: String, sender: String, text: String, nonce: String, selected:Int): Response {
         if (stopped || !repliesEnabled()) return result("disabled")
         if (!sender.matches(Regex("[+]?[0-9]{8,15}")) || text.isBlank() || text.length > 420 ||
             !nonce.matches(Regex("[a-f0-9]{32}"))) return result("invalid")
@@ -164,7 +171,11 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
         if (!requests.add(nonce)) return result("duplicate")
         lastAttempt = now
         return try {
-            val sms = SmsManager.getDefault()
+            val sub=if(selected>=0) selected else context.getSharedPreferences("network",0).getInt("sim",-1)
+            val sms = if(sub<0) SmsManager.getDefault() else {
+                if(context.getSystemService(android.telephony.SubscriptionManager::class.java).getActiveSubscriptionInfo(sub)==null) return result("failed")
+                SmsManager.getSmsManagerForSubscriptionId(sub)
+            }
             val parts = sms.divideMessage(text)
             if (parts.size == 1) sms.sendTextMessage(sender, null, text, null, null)
             else sms.sendMultipartTextMessage(sender, null, parts, null, null)
@@ -184,12 +195,35 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     }
 
     private fun json(value: Any) = newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8", value.toString())
-    @Volatile private var media = emptyMap<String,android.net.Uri>()
-    fun shareMedia(items: List<android.net.Uri>) {
-        media = items.filter { it.scheme=="content" }.distinct().associateBy { UUID.randomUUID().toString() }
+    private val media = java.util.concurrent.ConcurrentHashMap<String,android.net.Uri>()
+    @Volatile var galleryAllowed = false
+        @Synchronized set(value) {
+            field=value
+            if(!value) media.clear()
+        }
+    @Volatile var ringing = false
+    @Synchronized private fun gallery(request:IHTTPSession): Response {
+        if (!galleryAllowed) return json(JSONArray())
+        val offset=request.parameters["offset"]?.firstOrNull()?.toIntOrNull() ?: 0
+        require(offset>=0)
+        val out=JSONArray()
+        val files=android.provider.MediaStore.Files.getContentUri("external")
+        if(offset==0) media.clear()
+        context.contentResolver.query(files,arrayOf("_id","media_type"),
+            "media_type IN (1,3) AND _size>0",null,"date_added DESC, _id DESC")?.use { cursor ->
+            if(cursor.moveToPosition(offset)) do {
+                val uri=android.content.ContentUris.withAppendedId(
+                    if(cursor.getInt(1)==3) android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    else android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cursor.getLong(0))
+                val id=UUID.randomUUID().toString()
+                media[id]=uri
+                out.put(id)
+            } while(out.length()<48 && cursor.moveToNext())
+        }
+        return json(out)
     }
-    fun mediaCount() = media.size
     private fun mediaResponse(request:IHTTPSession):Response {
+        if(!galleryAllowed) return denied()
         val uri = media[request.parameters["id"]?.firstOrNull()] ?: return denied()
         val resolver=context.contentResolver
         val type=resolver.getType(uri) ?: return denied()
@@ -208,7 +242,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     override fun serve(request: IHTTPSession): Response {
         val route = request.uri
         val webClient = request.headers["origin"] == "https://jx3.ir" &&
-            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media")
+            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call")
         val authorized = MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray())
         val authority = request.headers["host"].orEmpty()
         val knownHost = authority == "$ip:$listeningPort" || authority == "$localName:$listeningPort"
@@ -221,8 +255,10 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
                 if (pairing.verify(body(request), authority)) json(JSONObject().put("key", secret)) else denied()
             route == "/" && request.method == Method.GET -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page)
             !authorized -> denied()
+            webClient && knownHost && request.method==Method.GET && route=="/call" ->
+                result(if (!context.getSharedPreferences("network",0).getBoolean("callsLocal",false)) "off" else if(ringing) "ringing" else "idle")
             webClient && knownHost && request.method == Method.GET && route == "/gallery" ->
-                json(JSONArray(media.keys.toList()))
+                gallery(request)
             webClient && knownHost && request.method == Method.GET && route == "/media" ->
                 mediaResponse(request)
             webClient && route == "/pair" && request.method == Method.POST -> result(pairing.offer(body(request).getString("key")))
@@ -244,11 +280,15 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
         if (webClient) {
             response.addHeader("X-JX-Reply", if (repliesEnabled()) "enabled" else "disabled")
             if (authorized) {
+                if(route=="/inbox"){
+                    response.addHeader("X-JX-Sims",simOptions())
+                    response.addHeader("X-JX-Gallery",if(galleryAllowed)"enabled" else "disabled")
+                }
                 response.addHeader("X-JX-Local", localName)
                 response.addHeader("X-JX-Contacts", if (contactsEnabled()) "enabled" else "disabled")
                 response.addHeader("X-JX-Trusted", if (hasBrowser()) "yes" else "no")
             }
-            response.addHeader("Access-Control-Expose-Headers", "X-JX-Reply, X-JX-Local, X-JX-Contacts, X-JX-Trusted")
+            response.addHeader("Access-Control-Expose-Headers", "X-JX-Reply, X-JX-Local, X-JX-Contacts, X-JX-Trusted, X-JX-Sims, X-JX-Gallery")
             response.addHeader("Access-Control-Allow-Origin", "https://jx3.ir")
             response.addHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             response.addHeader("Access-Control-Allow-Headers", "Authorization, X-JX-History")

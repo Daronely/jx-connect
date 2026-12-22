@@ -54,9 +54,32 @@ public final class SharingService extends Service {
         wake.acquire();
         prefs.edit().putString("running",router==null?"":router).apply();
         current = this;
+        monitorCalls();
         restartBot();
         network.scheduleWithFixedDelay(this::maintain,0,6,TimeUnit.SECONDS);
         return START_STICKY;
+    }
+    private android.telephony.PhoneStateListener calls;
+    private volatile boolean ringing;
+    void monitorCalls(){
+        android.telephony.TelephonyManager tm=getSystemService(android.telephony.TelephonyManager.class);
+        ringing=false;
+        if(host!=null)host.setRinging(false);
+        try{
+            if(calls!=null)tm.listen(calls,0);
+            calls=null;
+            if(stopped || !getSharedPreferences("network",0).getBoolean("callsLocal",false) ||
+                checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE)!=0)return;
+            calls=new android.telephony.PhoneStateListener(){
+                public void onCallStateChanged(int state,String number){
+                    if(stopped || this!=calls)return;
+                    ringing=state==android.telephony.TelephonyManager.CALL_STATE_RINGING;
+                    InboxHost currentHost=host;
+                    if(currentHost!=null)currentHost.setRinging(ringing);
+                }
+            };
+            tm.listen(calls,android.telephony.PhoneStateListener.LISTEN_CALL_STATE);
+        }catch(RuntimeException failure){getSharedPreferences("network",0).edit().putBoolean("callsLocal",false).apply();}
     }
     void restartBot() {
         if (bot != null) bot.close();
@@ -123,6 +146,7 @@ public final class SharingService extends Service {
                 edit.apply();
                 opened = SystemClock.elapsedRealtime();
                 host = active;
+                active.setRinging(ringing);
                 discovery.start(getApplicationContext(),active);
             }
         } catch (Exception unavailable) {
@@ -132,6 +156,7 @@ public final class SharingService extends Service {
     synchronized void shutdown() {
         if (stopped) return;
         stopped = true;
+        monitorCalls();
         getSharedPreferences("network",0).edit().remove("running").apply();
         if (current == this) current = null;
         if (bot != null) bot.close();

@@ -214,3 +214,51 @@ html,body{height:100%;margin:0;overscroll-behavior-y:none}
 @media(prefers-reduced-transparency:reduce){:root{--opacity:1!important;--fog:0px!important}}
 #library #leave{left:auto;right:16px}
 #library .sheetHead button{min-height:44px;width:auto}
+/* App center and independent scroll surfaces */
+#hub,#callsPage{display:none}
+.home #hub,.home #callsPage{display:block;flex:1 1 0;overflow-y:auto;min-height:0;padding:24px 22px}
+#inbox.home header,#inbox.home #messages,#inbox.home #filter,#inbox.home #composer,.conversation #goHome{display:none}
+#inbox.home{overflow-y:auto}
+#inbox.home #trust,#inbox.home #diagnostics{flex:none}
+#inbox.home #diagnostics:not([hidden]){max-height:55%;overflow-y:auto}
+#hub .brand{direction:ltr;text-align:right;font-size:15px;letter-spacing:.5px;font-weight:650;margin-top:8px}
+#hub h1,#callsPage h1{font-size:30px;margin:6px 0 22px;letter-spacing:-.7px}
+#hub .device,#callsPage label,#ring{
+ display:flex;align-items:center;gap:12px;background:rgba(var(--ice),var(--opacity));border-radius:26px;
+ padding:17px;box-shadow:inset 0 1px 1px #ffffff90,0 12px 30px #17396010;
+ -webkit-backdrop-filter:blur(var(--fog));backdrop-filter:blur(var(--fog))}
+.device svg{width:44px;height:44px;color:var(--blue)}
+.device small{display:block;font-size:13px;color:var(--muted)}
+.device i{margin-right:auto;width:10px;height:10px;border-radius:50%;background:#eda124}
+.ready .device i{background:#17bb71;box-shadow:0 0 0 5px #17bb711c}
+.apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.apps button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:9px;min-height:124px;border-radius:29px;font-size:16px;color:var(--ink);background:rgba(var(--ice),var(--opacity));border:1px solid #ffffff47;box-shadow:inset 0 1px 1px #ffffff56,0 10px 24px #15335f0d;-webkit-backdrop-filter:blur(var(--fog));backdrop-filter:blur(var(--fog))}
+.apps svg{width:58px;height:58px;color:white;padding:5px;border-radius:16px;box-shadow:inset 0 1px 2px #ffffff85,0 6px 15px #13274b1c;background:linear-gradient(155deg,#51ee93,#019f60)}
+#photos svg{background:white}
+#callApp svg{background:linear-gradient(145deg,#53caff,#2456f2)}
+#preferences svg{background:linear-gradient(150deg,#96a9c5,#354462)}
+#ring{position:fixed;top:calc(10px + var(--safe));width:90%;left:5%;z-index:12;justify-content:center;background:#087d51;color:white}
+#callsPage label{justify-content:space-between}
+#callsPage p{line-height:2;font-size:15px}
+#callsPage input,#appearance input[type=checkbox]{appearance:auto;-webkit-appearance:checkbox;width:25px;height:25px;min-height:0;accent-color:var(--blue)}
+#goHome{width:38px;flex:none}
+#goHome svg{width:24px}
+#messages,#settings .scroll,#tiles{flex:1 1 0;min-height:0;overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+#tiles{align-content:start}
+#settings .sheetHead{flex:none}
+#veil #settings{background:var(--panel);overflow:hidden}
+#veil #settings .group{background:var(--surface);padding:4px 16px}
+#appearance label{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+#appearance input[type=range]{appearance:auto;-webkit-appearance:slider-horizontal;min-height:42px;width:50%;padding:0;accent-color:var(--blue);background:transparent}
+#appearance input[type=color]{appearance:auto;-webkit-appearance:auto;padding:0;width:54px;height:35px;min-height:35px}
+#settings h3{color:var(--muted);font-size:14px}
+#settings .group button{min-height:48px}
+#settings #disconnect,#settings #forget{color:#d93547}
+#inbox:not(.home) header{flex:none}
+@media(max-height:500px){.apps{grid-template-columns:repeat(4,1fr)}.apps button{min-height:96px}.apps svg{width:44px;height:44px}}
+#sim{border:none;border-radius:12px;background:var(--surface);color:var(--blue);font:inherit;font-size:15px;min-height:38px;margin-bottom:6px;padding:4px 10px}
+#inbox.home~#gear{display:none}
+#inbox.home #hub:not(.ready) .apps{display:none}
+#inbox.home:has(#hub:not(.ready))~#gear{display:grid}
+#inbox.home #trust{margin:12px 20px calc(14px + env(safe-area-inset-bottom))}
+#settings .scroll{padding-bottom:calc(30px + env(safe-area-inset-bottom))}

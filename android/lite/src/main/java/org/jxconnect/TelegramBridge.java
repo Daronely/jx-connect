@@ -27,7 +27,7 @@ final class TelegramBridge {
     volatile String check = "در حال بررسی دریافت…";
     private boolean tested, attempted;
     private long offset, lastSend = -10000;
-    private int count;
+    private int count,pendingSim;
     private final ReplyApproval approval = new ReplyApproval();
 
     TelegramBridge(SharingService s) throws Exception {
@@ -101,26 +101,47 @@ final class TelegramBridge {
         return ((JSONObject)api("sendMessage",body)).getLong("message_id");
     }
     private void callAlert(long id,int round,long prior) {
-        if (closed || ring!=id || round>=5) return;
+        if(closed)return;
+        if(ring!=id || round>=5){
+            if(prior==0) delayedCall(id,0);
+            return;
+        }
         long latest=prior;
         try {
             latest=message("📞 تماس ورودی روی اندروید",null);
             if (prior!=0) api("deleteMessage",new JSONObject().put("chat_id",owner).put("message_id",prior));
         } catch (Exception failed) { state("هشدار تماس کامل نشد"); }
         long next=latest;
-        if (!closed && ring==id) events.schedule(()->callAlert(id,round+1,next),7,TimeUnit.SECONDS);
+        if (!closed) events.schedule(()->callAlert(id,round+1,next),7,TimeUnit.SECONDS);
+    }
+    private void delayedCall(long id,int attempt){
+        if(closed || attempt>=5 || SystemClock.elapsedRealtime()-id>180000)return;
+        try{ message("تماس ورودی روی اندروید ثبت شد · هشدار با تأخیر",null); }
+        catch(Exception unavailable){if(!closed)events.schedule(()->delayedCall(id,attempt+1),15,TimeUnit.SECONDS);}
+    }
+    private String label(String n){
+        if(names.has(n))return names.optString(n);
+        if(!config.optBoolean("lookup") || service.checkSelfPermission(Manifest.permission.READ_CONTACTS)!=0)return "";
+        android.net.Uri uri=android.net.Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI,android.net.Uri.encode(n));
+        try(android.database.Cursor c=service.getContentResolver().query(uri,new String[]{"display_name","number"},null,null,null)){
+            while(c!=null && c.moveToNext()){
+                String display=c.getString(0), number=c.getString(1);
+                if(number!=null && n.equals(TelegramSettings.normalize(number)) && display!=null && display.matches("[\\p{L}\\p{M} ‌_-]{1,60}"))return display;
+            }
+        }catch(RuntimeException ignored){}
+        return "";
     }
     void sms(String sender) {
         if (closed || owner==0 || !config.optBoolean("sms")) return;
         String n=TelegramSettings.normalize(sender==null?"":sender);
-        String approved=names.has(n)?n:"";
+        String approved=n.matches("09[0-9]{9}|[+][1-9][0-9]{9,14}")?n:"";
         if (!events.isShutdown()) events.execute(()->alert(approved,0));
     }
     private void alert(String approved,int retry) {
         if (closed) return;
         try {
-            String name=names.optString(approved,"");
-            boolean reply=!name.isEmpty() && config.optBoolean("replies");
+            String name=approved.isEmpty()?"":label(approved);
+            boolean reply=!approved.isEmpty() && (!name.isEmpty() || config.optBoolean("unknown")) && config.optBoolean("replies");
             long id=message(name.isEmpty()?"✉️ پیامک جدید داری":"✉️ پیامک جدید از "+name+
                 (reply?"\nبرای پاسخ روی همین اعلان Reply بزن.":""),null);
             if (reply) {
@@ -186,12 +207,15 @@ final class TelegramBridge {
         JSONObject previous=m.optJSONObject("reply_to_message");
         if (previous==null) return;
         String n=targets.get(previous.optLong("message_id"));
-        if (n==null || !names.has(n)) { message("برای این اعلان پاسخ مجاز نیست یا نشست پایان یافته است.",null); return; }
+        if (n==null || (label(n).isEmpty() && !config.optBoolean("unknown"))) { message("برای این اعلان پاسخ مجاز نیست یا نشست پایان یافته است.",null); return; }
         if (Math.abs(System.currentTimeMillis()/1000-m.optLong("date"))>300) return;
         ReplyApproval.Draft d=new ReplyApproval.Draft(n,text,SystemClock.elapsedRealtime());
         JSONArray buttons=new JSONArray().put(new JSONObject().put("text","ارسال پیامک").put("callback_data",d.nonce))
             .put(new JSONObject().put("text","لغو").put("callback_data","cancel"+d.nonce));
-        d.prompt=message("ارسال به "+names.getString(n)+" از سیم‌کارت پیش‌فرض؟ هزینه دارد.\n"+text,
+        String target=label(n);
+        if(target.isEmpty())target="فرستندهٔ ناشناس همین اعلان";
+        pendingSim=service.getSharedPreferences("network",0).getInt("sim",-1);
+        d.prompt=message("ارسال به "+target+" با "+service.getSharedPreferences("network",0).getString("simLabel","پیش‌فرض اندروید")+"؟ هزینه دارد.\n"+text,
             new JSONObject().put("inline_keyboard",new JSONArray().put(buttons)));
         approval.offer(d);
     }
@@ -205,12 +229,13 @@ final class TelegramBridge {
         if (d==null) return;
         String status="لغو شد";
         if (data.equals(d.nonce)) {
-            if (closed || now-lastSend<5000 || count>=100 ||
+            if (closed || pendingSim!=service.getSharedPreferences("network",0).getInt("sim",-1) || now-lastSend<5000 || count>=100 ||
                 service.checkSelfPermission(Manifest.permission.SEND_SMS)!=0) status="ارسال نشد. مجوز، زمان یا محدودیت ارسال را بررسی کن.";
             else {
                 lastSend=now; count++;
                 try {
-                    SmsManager sms=SmsManager.getDefault();
+                    if(pendingSim>=0 && service.getSystemService(SubscriptionManager.class).getActiveSubscriptionInfo(pendingSim)==null)throw new IllegalStateException();
+                    SmsManager sms=pendingSim<0?SmsManager.getDefault():SmsManager.getSmsManagerForSubscriptionId(pendingSim);
                     ArrayList<String> parts=sms.divideMessage(d.text);
                     if (parts.size()==1) sms.sendTextMessage(d.number,null,d.text,null,null);
                     else sms.sendMultipartTextMessage(d.number,null,parts,null,null);

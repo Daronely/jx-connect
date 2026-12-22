@@ -43,19 +43,102 @@ public final class SmsInboxActivity extends Activity {
     private void disconnect(boolean forget) {
         settings().edit().remove("auto").apply();
         if (forget && host != null) host.revoke();
+        java.util.Arrays.fill(grantsNext,false);
         stopHost();
         status = forget ? "دسترسی ذخیره‌شده حذف شد." : "اشتراک پایان یافت.";
         render(true);
     }
     private TextView botLine;
-    private InboxHost picking;
+    private boolean options;
+    private final boolean[] grantsNext=new boolean[3];
+    private void applyAccess(){
+        if(host==null)return;
+        host.allowContacts(grantsNext[0]);
+        host.allowReplies(grantsNext[1]);
+        host.setGalleryAllowed(grantsNext[2]);
+    }
+    private void access(int i,String name,String... permissions){
+        button((grantsNext[i]?"✓  ":"○  ")+name,()->{
+            if(grantsNext[i]){grantsNext[i]=false;applyAccess();render(false);return;}
+            new android.app.AlertDialog.Builder(this).setTitle(name)
+              .setMessage("این دسترسی برای آیفون در این نشست فعال شود؟ ارسال پیامک هزینه دارد.")
+              .setNegativeButton("لغو",null).setPositiveButton("فعال کن",(d,w)->requestPermissions(permissions,20+i)).show();
+        });
+    }
+    private void chooseSim(){
+        if(checkSelfPermission(Manifest.permission.READ_PHONE_STATE)!=0){
+            requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},24);return;
+        }
+        try{
+            java.util.List<android.telephony.SubscriptionInfo> sims=getSystemService(android.telephony.SubscriptionManager.class).getActiveSubscriptionInfoList();
+            java.util.ArrayList<String> labels=new java.util.ArrayList<>();
+            java.util.ArrayList<Integer> ids=new java.util.ArrayList<>();
+            labels.add("پیش‌فرض اندروید");ids.add(-1);
+            if(sims!=null)for(android.telephony.SubscriptionInfo sim:sims){
+                labels.add("سیم "+(sim.getSimSlotIndex()+1)+" · "+sim.getCarrierName());
+                ids.add(sim.getSubscriptionId());
+            }
+            new android.app.AlertDialog.Builder(this).setTitle("ارسال از آیفون و تلگرام")
+              .setSingleChoiceItems(labels.toArray(new String[0]),ids.indexOf(settings().getInt("sim",-1)),(d,n)->{
+                settings().edit().putInt("sim",ids.get(n)).putString("simLabel",labels.get(n)).apply();
+                d.dismiss();render(false);
+              }).show();
+        }catch(RuntimeException e){Toast.makeText(this,"فهرست سیم‌کارت در دسترس نیست",Toast.LENGTH_LONG).show();}
+    }
+    private void preferences(){
+        button("بازگشت به اتصال",()->{options=false;render(false);});
+        label("آیفون من",19);
+        boolean saved=getSharedPreferences("trusted-v1",0).contains("browser");
+        label((saved?"یک دستگاه ذخیره شده":"بدون دستگاه ذخیره‌شده")+(host!=null && host.connected()?"  ·  متصل":"  ·  آفلاین"),16);
+        if(saved)button("حذف آیفون و قطع دسترسی",()->new android.app.AlertDialog.Builder(this)
+          .setMessage("دسترسی قبلی لغو شود؟ گواهی باقی می‌ماند.").setNegativeButton("لغو",null)
+          .setPositiveButton("حذف",(d,w)->{options=false;
+            if(host==null)getSharedPreferences("trusted-v1",0).edit().remove("browser").apply();
+            disconnect(true);}).show());
+        label("دسترسی‌های این نشست",19);
+        access(0,"نمایش مخاطبین",Manifest.permission.READ_CONTACTS);
+        access(1,"ارسال پیامک",Manifest.permission.SEND_SMS);
+        access(2,"گالری عکس و فیلم",android.os.Build.VERSION.SDK_INT>=34?
+          new String[]{Manifest.permission.READ_MEDIA_IMAGES,Manifest.permission.READ_MEDIA_VIDEO,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED}:
+          android.os.Build.VERSION.SDK_INT>=33?new String[]{Manifest.permission.READ_MEDIA_IMAGES,Manifest.permission.READ_MEDIA_VIDEO}:
+          new String[]{Manifest.permission.READ_EXTERNAL_STORAGE});
+        label("پیامک و تماس",19);
+        button("ارسال با "+settings().getString("simLabel","پیش‌فرض اندروید"),this::chooseSim);
+        boolean local=settings().getBoolean("callsLocal",false);
+        button((local?"✓ ":"○ ")+"هشدار تماس روی آیفون",()->{
+            if(!local)requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},23);
+            else setCall(false);
+        });
+        botLine=new TextView(this);
+        botLine.setTextColor(dark?0xffc7dcff:0xff254676);
+        panel.addView(botLine);
+        button("تنظیمات تلگرام",this::telegram);
+        if(host==null && !watching)alerts();
+        boolean auto=settings().getBoolean("auto",false);
+        button((auto?"✓ ":"○ ")+"شروع خودکار برای آیفون ذخیره‌شده",()->{
+            settings().edit().putBoolean("auto",!auto).apply();render(false);});
+    }
+    private void setCall(boolean on){
+        settings().edit().putBoolean("callsLocal",on).apply();
+        SharingService active=SharingService.current;
+        if(active!=null)active.monitorCalls();
+        render(false);
+    }
+    @Override public void onBackPressed(){
+        if(options){options=false;render(false);}else super.onBackPressed();
+    }
     private boolean wasConnected, fresh;
     private void tick() {
         SharingService service = SharingService.current;
         InboxHost active = service == null ? null : service.host;
         if (active != host || (starting && android.os.SystemClock.elapsedRealtime()-requested>4800)
             || (watching && !starting && service == null)) {
+            if(host!=null)java.util.Arrays.fill(grantsNext,false);
             host = active;
+            if(host!=null){
+                grantsNext[0]|=host.contactsEnabled();grantsNext[1]|=host.repliesEnabled();grantsNext[2]|=host.getGalleryAllowed();
+                applyAccess();
+            }
             wasConnected=false;
             starting = false;
             watching = service != null;
@@ -66,9 +149,9 @@ public final class SmsInboxActivity extends Activity {
         }
         if (host != null) {
             if (host.connected() != wasConnected) { wasConnected=host.connected(); render(false); }
-            if (botLine!=null && service!=null) botLine.setText("۱   تلگرام   ·   "+(service.bot==null?"غیرفعال":service.bot.check));
+            if (botLine!=null && service!=null) botLine.setText("تلگرام   ·   "+(service.bot==null?"غیرفعال":service.bot.check));
             if (!java.util.Objects.equals(shownCode,host.pendingCode())) render(false);
-            connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
+            if(connection!=null)connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
         }
         handler.postDelayed(this::tick,900);
     }
@@ -211,10 +294,12 @@ public final class SmsInboxActivity extends Activity {
         scroll.addView(panel); setContentView(scroll);
         scroll.setBackgroundColor(dark ? 0xff101b2c : 0xffeef4fc);
         label("JX Connect", 26);
-        shownCode = null;
+        shownCode = host==null?null:host.pendingCode();
+        if(options){preferences();return;}
+        button("تنظیمات",()->{options=true;render(false);});
         if (watching && host == null && !starting) button("پایان انتظار", () -> disconnect(false));
-        if (!starting && host == null && !watching) alerts();
-        if (!starting && host == null) button("تنظیمات تلگرام",this::telegram);
+
+
         if (watching && host == null && !starting) { label(status,16); return; }
         if (host == null) {
             label(status, 17);
@@ -226,11 +311,8 @@ public final class SmsInboxActivity extends Activity {
             }
             return;
         }
-        botLine=new TextView(this);
-        botLine.setTextColor(dark?0xffc7dcff:0xff254676);
-        botLine.setPadding(0,dp(12),0,dp(12));
-        panel.addView(botLine);
-        label("۲   اتصال آیفون",18);
+        botLine=null;
+        label("اتصال آیفون",18);
         connection = new TextView(this);
         connection.setTextColor(dark ? 0xff79e6c6 : 0xff00765d);
         connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
@@ -259,14 +341,6 @@ public final class SmsInboxActivity extends Activity {
                     if(s!=null && s.host==expected){fresh=true;s.replacePhone(expected);}
                   }).show();
             });
-            boolean auto = settings().getBoolean("auto",false);
-            button(auto ? "خاموش کردن شروع خودکار" : "شروع خودکار اشتراک با باز شدن برنامه", () -> {
-                settings().edit().putBoolean("auto",!auto).apply();
-                render(false);
-            });
-            button("حذف آیفون و قطع دسترسی", () -> new android.app.AlertDialog.Builder(this)
-                .setMessage("برای اتصال بعدی اسکن دوباره لازم است.").setNegativeButton("لغو",null)
-                .setPositiveButton("حذف", (d,w) -> disconnect(true)).show());
         } else if (certificate || !host.connected()) try {
             BitMatrix matrix = new MultiFormatWriter().encode(certificate ? host.getCheckLink() : host.getWebLink(), BarcodeFormat.QR_CODE, 400,400);
             int[] pixels = new int[160000];
@@ -289,63 +363,10 @@ public final class SmsInboxActivity extends Activity {
         });
         if(certificate) label("SHA-256\n"+host.getFingerprint(),14);
         button(certificate?"گواهی نصب شده؛ نمایش QR صندوق":"نمایش QR گواهی",()->render(!certificate));
-        if (!certificate) {
-            button(host.repliesEnabled() ? "غیرفعال کردن پاسخ" : "اجازهٔ پاسخ از آیفون", () -> {
-                if (host.repliesEnabled()) {
-                    host.allowReplies(false);
-                    render(false);
-                    return;
-                }
-                new android.app.AlertDialog.Builder(this).setTitle("پاسخ در این اتصال")
-                    .setMessage("دارندهٔ این QR می‌تواند از سیم‌کارت پیش‌فرض به شماره‌های تاریخچه و در صورت اجازه، مخاطبین پیام بفرستد. هزینهٔ پیامک با شماست.")
-                    .setNegativeButton("لغو", null)
-                    .setPositiveButton("اجازه می‌دهم", (dialog, which) -> {
-                        if (host == null) return;
-                        if (checkSelfPermission(Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED) {
-                            host.allowReplies(true);
-                            render(false);
-                        } else requestPermissions(new String[]{Manifest.permission.SEND_SMS}, 4);
-                    }).show();
-            });
-        }
-        if (!certificate) {
-            label("۳   دسترسی‌های این نشست",18);
-            button("انتخاب عکس و ویدیو برای گالری  ·  "+host.mediaCount(),()->{
-                picking=host;
-                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                  .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/*","video/*"})
-                  .putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true).putExtra(Intent.EXTRA_LOCAL_ONLY,true);
-                try { startActivityForResult(i,11); }
-                catch(android.content.ActivityNotFoundException e){ picking=null; Toast.makeText(this,"انتخاب فایل در دسترس نیست",Toast.LENGTH_LONG).show(); }
-            });
-            if(host.mediaCount()>0) button("قطع اشتراک گالری",()->{host.shareMedia(java.util.Collections.emptyList());render(false);});
-        }
-        if (!certificate) button(host.contactsEnabled() ? "قطع اشتراک مخاطبین" : "اشتراک مخاطبین با آیفون", () -> {
-            if (host.contactsEnabled()) { host.allowContacts(false); render(false); return; }
-            new android.app.AlertDialog.Builder(this).setMessage("نام و شمارهٔ مخاطبین اندروید در این اتصال برای آیفون قابل خواندن می‌شود. در صورت فعال بودن ارسال، پیام جدید هم مجاز است.")
-              .setNegativeButton("لغو",null).setPositiveButton("اجازه", (d,w) -> {
-                if (host == null) return;
-                if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-                    host.allowContacts(true); render(false);
-                } else requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},5);
-              }).show();
-        });
-        button("تنظیمات تلگرام",this::telegram);
         button("قطع دسترسی",()->disconnect(false));
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if(request==11){
-            InboxHost target=picking; picking=null;
-            if(result!=RESULT_OK || data==null || target==null || target!=host)return;
-            java.util.List<android.net.Uri> list=new java.util.ArrayList<>();
-            android.content.ClipData items=data.getClipData();
-            if(items!=null) for(int i=0;i<items.getItemCount();i++){
-                android.net.Uri uri=items.getItemAt(i).getUri();
-                if(uri!=null)list.add(uri);
-            } else if(data.getData()!=null)list.add(data.getData());
-            target.shareMedia(list);render(false);return;
-        }
         if(request != 2 || result != RESULT_OK || data == null || data.getData() == null || host == null) return;
         try(OutputStream stream = getContentResolver().openOutputStream(data.getData())) {
             if(stream == null) throw new java.io.IOException();
@@ -361,13 +382,13 @@ public final class SmsInboxActivity extends Activity {
             telegram();
             return;
         }
-        if (code == 5 || code == 4) {
-            if (host == null) return;
-            if (code == 5) { host.allowContacts(grants.length > 0 && grants[0] == 0); render(false); return; }
-            host.allowReplies(grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED);
-            render(false);
-            if (!host.repliesEnabled()) Toast.makeText(this, "اجازهٔ ارسال پیامک داده نشد", Toast.LENGTH_LONG).show();
-            return;
+        if(code>=20 && code<=24){
+            boolean ok=false;
+            for(int g:grants)if(g==0)ok=true;
+            if(code==24){if(ok)chooseSim();return;}
+            if(code==23){setCall(ok);return;}
+            grantsNext[code-20]=ok;
+            applyAccess();render(false);return;
         }
         if (code == 3) {
             if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) enableAlerts();
