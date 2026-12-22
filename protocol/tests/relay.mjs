@@ -8,7 +8,7 @@ let calls=0;
 globalThis.fetch=async (url,options)=>{
   calls++;
   assert.equal(url,'https://api.telegram.org/bot'+env.BOT_TOKEN+'/getUpdates');
-  assert.equal(options.redirect,'error');
+  assert.equal(options.redirect,'manual');
   return Response.json({ok:true,result:[]});
 };
 async function run(path,token,body='{}') {

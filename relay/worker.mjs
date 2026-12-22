@@ -29,7 +29,7 @@ export default {
       }
       const payload=JSON.parse(new TextDecoder().decode(body.subarray(0,length)));
       const response=await fetch('https://api.telegram.org/bot'+env.BOT_TOKEN+pathname,{
-        method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
+        method:'POST',headers:{'Content-Type':'application/json'},redirect:'manual',
         body:JSON.stringify(payload)
       });
       if (!response.ok) return error(response.status>=400?response.status:502);
