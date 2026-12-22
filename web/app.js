@@ -1,5 +1,11 @@
 'use strict';
 const $ = id => document.getElementById(id);
+// Safari can ignore viewport scale limits. The photo viewer implements its
+// own zoom using Pointer Events, independently of page magnification.
+document.addEventListener('gesturestart', event => event.preventDefault(), {passive:false});
+document.addEventListener('touchmove', event => {
+  if (event.touches.length > 1 && !event.target.closest('.zoomable') && event.cancelable) event.preventDefault();
+}, {passive:false});
 const video = document.querySelector('video');
 const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const show = id => {
@@ -270,6 +276,9 @@ function render() {
   $('back').hidden = !chat;
   $('filter').hidden = chat;
   $('heading').textContent = chat ? selectedName || display(thread) : 'پیام‌ها';
+  $('portrait').hidden = !chat;
+  $('portrait').replaceChildren();
+  if (chat) $('portrait').append(avatar(selectedName || thread));
   const seen = new Set();
   const term = ascii($('query').value.trim().toLowerCase());
   let day = '';

@@ -1,5 +1,9 @@
 # Project handoff
 
+## Hosted 0.10.1
+
+Glass message list, thread, contacts, pairing and call panels. Main screens suppress page zoom. Pinch and double tap inside the photo viewer still use its own transform. Chromium mobile touch simulation passed for page scale and photo zoom. Verify on physical iOS 15 Safari and standalone.
+
 ## Hosted 0.10.0 with Android v0.9.0
 
 The control center, launcher icon, device refresh, message preferences, glass preview and gallery are web changes. The device card reads the existing inbox. The Android package and signing identity are unchanged. Keep device keys in IndexedDB and store only UI preferences in localStorage. The last 30 observed ringing transitions are in memory until a disconnect or reload. Android 0.9 only returns ringing/idle/off, without a call log or caller details.

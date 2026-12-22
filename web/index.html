@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="JX Connect">
 <meta name="theme-color" content="#e1efff" media="(prefers-color-scheme:light)">
@@ -11,9 +11,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png?v=0.10.0">
-<link rel="stylesheet" href="style.css?v=0.10.0">
-<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.10.0"></script><script defer src="gallery.js?v=0.10.0"></script><script defer src="app.js?v=0.10.0"></script><script defer src="update.js?v=0.10.0"></script>
+<link rel="apple-touch-icon" href="icon.png?v=0.10.1">
+<link rel="stylesheet" href="style.css?v=0.10.1">
+<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.10.1"></script><script defer src="gallery.js?v=0.10.1"></script><script defer src="app.js?v=0.10.1"></script><script defer src="update.js?v=0.10.1"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -36,7 +36,7 @@
 </svg>
 <main>
 <section id="install" hidden>
-<img class="hero" src="icon.png?v=0.10.0" alt="">
+<img class="hero" src="icon.png?v=0.10.1" alt="">
 <h1>نصب JX Connect</h1>
 <p>پیام‌ها، گالری و هشدار تماس اندروید را روی آیفون ببین.</p>
 <div class="glass steps">
@@ -46,7 +46,7 @@
 <button id="continue" class="primary">ادامه در مرورگر</button>
 </section>
 <section id="pair" hidden>
-<img class="hero" src="icon.png?v=0.10.0" alt="">
+<img class="hero" src="icon.png?v=0.10.1" alt="">
 <h1>اتصال به اندروید</h1>
 <p>هر دو گوشی را به یک وای‌فای وصل کن.</p>
 <details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
@@ -54,17 +54,17 @@
 <a href="https://github.com/Daronely/jx-connect/releases/latest" rel="noreferrer">دریافت برنامهٔ اندروید</a></details>
 <p>روی اندروید «نمایش QR صندوق» را بزن و کد دوم را با دوربین خود آیفون یا همین‌جا اسکن کن.</p>
 <button class="primary" id="scan"><svg><use href="#qr"/></svg>اسکن کد اتصال</button>
-<button id="photo">انتخاب عکس کد QR</button>
+<button id="photo" class="glass"><svg><use href="#landscape"/></svg>انتخاب عکس کد QR</button>
 <input type="file" id="imageFile" accept="image/*" hidden>
 <div id="camera" hidden><video muted playsinline></video><button id="cancel">بستن دوربین</button></div>
-<details><summary>ورود با لینک خصوصی</summary>
+<details class="glass"><summary>ورود با لینک خصوصی</summary>
 <input id="address" dir="ltr" type="password" autocomplete="off" placeholder="https://192.168.…" aria-label="لینک خصوصی صندوق">
 <button id="join">اتصال</button></details>
 <p id="error" role="alert"></p>
 </section>
 <section id="inbox" class="home" hidden>
 <div id="hub">
-<div class="mast"><h1>مرکز کنترل</h1><div class="brand" dir="ltr"><img src="icon.png?v=0.10.0" alt="">JX Connect</div></div>
+<div class="mast"><h1>مرکز کنترل</h1><div class="brand" dir="ltr"><img src="icon.png?v=0.10.1" alt="">JX Connect</div></div>
 <button id="device" aria-label="تازه‌سازی اطلاعات گوشی اندروید">
   <span id="live" role="status">در حال اتصال…</span>
   <b>گوشی اندروید</b>
@@ -80,14 +80,14 @@
 <div class="bar"><button class="round" id="callBack" aria-label="بازگشت به مرکز کنترل"><svg><use href="#chevron"/></svg></button><h1>تماس‌ها</h1></div>
 <div class="glass callCard"><svg class="appIcon"><use href="#phone"/></svg><b id="callStatus" role="status"></b></div>
 <label class="glass">هشدار تماس در این آیفون<input type="checkbox" id="listen"></label>
-<p>برای دریافت هشدار، برنامه را باز نگه دار و به شبکهٔ اندروید وصل بمان.</p>
+<p class="callHelp">برای دریافت هشدار، برنامه را باز نگه دار و به شبکهٔ اندروید وصل بمان.</p>
 <h2>زنگ‌های این اتصال</h2>
 <p id="noCalls">هنوز زنگی در این اتصال دریافت نشده است.</p><ol id="recent" class="glass"></ol>
-<p>فقط ساعت زنگ‌هایی که اینجا دریافت می‌کنی تا پایان اتصال نمایش داده می‌شود.</p>
+<p class="callHelp">فقط ساعت زنگ‌هایی که اینجا دریافت می‌کنی تا پایان اتصال نمایش داده می‌شود.</p>
 </div>
 <header class="bar"><button id="goHome" class="round" aria-label="مرکز برنامه‌ها"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
 <button id="back" class="round" aria-label="بازگشت به پیام‌ها" hidden><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
-<div id="identity"><h1 id="heading" dir="auto">پیام‌ها</h1><small id="status" role="status"></small></div>
+<div id="identity"><div id="portrait" hidden></div><div class="titleText"><h1 id="heading" dir="auto">پیام‌ها</h1><small id="status" role="status"></small></div></div>
 <button id="new" class="round" aria-label="پیام جدید" hidden><svg viewBox="0 0 24 24"><path d="M13 4H5a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3v-8M9 15l1-4L20 1l3 3-10 10-4 1Z"/></svg></button>
 <button id="msgPrefs" class="round" aria-label="تنظیمات پیام‌ها" aria-haspopup="dialog"><svg><use href="#sliders"/></svg></button>
 </header>
@@ -156,7 +156,7 @@
 <button id="ping">آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="newPair">اسکن QR جدید</button><button id="disconnect">قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
 
-<h3>JX Connect · 0.10.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
+<h3>JX Connect · 0.10.1</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
 <button id="repair">تازه‌سازی فایل‌های برنامه</button></div>
 
 <button id="forget">فراموش کردن دستگاه</button></div></section>
