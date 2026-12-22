@@ -1,5 +1,9 @@
 # JX Connect
 
+[0.7 setup in Persian](docs/TELEGRAM-FA.md) · [Android and Windows downloads](https://github.com/Daronely/jx-connect/releases/tag/v0.7.0) · [Optional Worker](relay/worker.mjs)
+
+Lite hosts the inbox in a visible foreground service. Optional personal Telegram alerts share only generic events or user-assigned aliases. Outgoing Telegram replies require explicit confirmation.
+
 [Install the iPhone web app](https://jx3.ir/connect/) · [Android APK](https://github.com/Daronely/jx-connect/releases/latest) · [Setup in Persian](docs/SMS-FA.md)
 
 The [0.6.0 web interface](docs/SMS-FA.md) works with Android 0.5. It adds a conversation view, contact and keypad sheet, and local connection diagnostics. [Call and Telegram feasibility](docs/CALLS-FA.md) is research only.

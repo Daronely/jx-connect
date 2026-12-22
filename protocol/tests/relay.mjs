@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {timingSafeEqual,webcrypto} from 'node:crypto';
+import worker from '../../relay/worker.mjs';
+Object.defineProperty(globalThis,'crypto',{value:webcrypto,configurable:true});
+crypto.subtle.timingSafeEqual=timingSafeEqual;
+const env={BOT_TOKEN:'123456:'+ 'x'.repeat(35)};
+let calls=0;
+globalThis.fetch=async (url,options)=>{
+  calls++;
+  assert.equal(url,'https://api.telegram.org/bot'+env.BOT_TOKEN+'/getUpdates');
+  assert.equal(options.redirect,'error');
+  return Response.json({ok:true,result:[]});
+};
+async function run(path,token,body='{}') {
+  const request = new Request('https://worker.invalid/'+path,{method:'POST',
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body});
+  return (await worker.fetch(request,env)).status;
+}
+assert.equal(await run('getUpdates','wrong'),403);
+assert.equal(await run('getUpdates?url=x',env.BOT_TOKEN),404);
+assert.equal(await run('sendPhoto',env.BOT_TOKEN),404);
+assert.equal(await run('getUpdates',env.BOT_TOKEN,' '.repeat(8193)),413);
+assert.equal(await run('getUpdates',env.BOT_TOKEN),200);
+assert.equal(calls,1);
+console.log('Relay auth, size, method and destination checks passed with a mocked Telegram endpoint');

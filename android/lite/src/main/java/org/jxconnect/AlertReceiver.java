@@ -10,6 +10,12 @@ import javax.net.ssl.HttpsURLConnection;
 public final class AlertReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
         if (!Telephony.Sms.Intents.SMS_RECEIVED_ACTION.equals(intent.getAction())) return;
+        SharingService active = SharingService.current;
+        TelegramBridge bot = active == null ? null : active.bot;
+        if (bot != null) {
+            android.telephony.SmsMessage[] parts = Telephony.Sms.Intents.getMessagesFromIntent(intent);
+            if (parts.length > 0 && parts[0] != null) bot.sms(parts[0].getOriginatingAddress());
+        }
         String token = context.getSharedPreferences("alerts", Context.MODE_PRIVATE).getString("key", "");
         if (token.isEmpty()) return;
         PendingResult pending = goAsync();

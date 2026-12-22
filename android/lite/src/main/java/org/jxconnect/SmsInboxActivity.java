@@ -24,9 +24,9 @@ import java.util.Set;
 public final class SmsInboxActivity extends Activity {
     private InboxHost host;
     private LinearLayout panel;
-    private long opened;
+    private long requested;
     private boolean starting, dark, watching;
-    private final LocalDiscovery discovery = new LocalDiscovery();
+
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private TextView connection;
 
@@ -34,9 +34,10 @@ public final class SmsInboxActivity extends Activity {
     private android.content.SharedPreferences settings() { return getSharedPreferences("network", MODE_PRIVATE); }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void stopHost() {
-        watching = false;
-        discovery.stop();
-        if (host != null) host.stop();
+        watching = starting = false;
+        SharingService active = SharingService.current;
+        if (active != null) active.shutdown();
+        stopService(new Intent(this,SharingService.class));
         host = null;
     }
     private void disconnect(boolean forget) {
@@ -47,33 +48,22 @@ public final class SmsInboxActivity extends Activity {
         render(true);
     }
     private void tick() {
-        if (host != null) {
-            String code = host.pendingCode();
-            if (!java.util.Objects.equals(shownCode, code)) render(false);
-            connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
-            try {
-                if (System.currentTimeMillis() - opened > 20L * 86400000 || NetworkInterface.getByInetAddress(InetAddress.getByName(host.getIp())) == null) {
-                    stopHost();
-                    watching = true;
-                    status = "در انتظار بازگشت شبکه…";
-                    render(true);
-                }
-            } catch (Exception ignored) {}
-        } else if (watching && !starting) {
-            if (router != null) {
-                String candidate = null;
-                try {
-                    for (NetworkInterface network : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                        if (!network.getName().equals(settings().getString("iface",""))) continue;
-                        for (InetAddress a : Collections.list(network.getInetAddresses()))
-                            if (a instanceof Inet4Address && a.isSiteLocalAddress()) candidate = a.getHostAddress();
-                    }
-                } catch (Exception ignored) {}
-                if (candidate != null) router = candidate;
-            }
-            startHost();
+        SharingService service = SharingService.current;
+        InboxHost active = service == null ? null : service.host;
+        if (active != host || (starting && android.os.SystemClock.elapsedRealtime()-requested>4800)
+            || (watching && !starting && service == null)) {
+            host = active;
+            starting = false;
+            watching = service != null;
+            if (service != null) router = service.router;
+            status = watching ? "در انتظار شبکه؛ اشتراک در پس‌زمینه روشن است." : "اشتراک متوقف شد.";
+            render(host == null || !host.hasBrowser());
         }
-        handler.postDelayed(this::tick, watching && host == null ? 8000 : 2500);
+        if (host != null) {
+            if (!java.util.Objects.equals(shownCode,host.pendingCode())) render(false);
+            connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
+        }
+        handler.postDelayed(this::tick,900);
     }
 
     private String pendingKey;
@@ -177,10 +167,16 @@ public final class SmsInboxActivity extends Activity {
         dark = (getResources().getConfiguration().uiMode & 48) == 32;
         getWindow().getDecorView().setLayoutDirection(android.view.View.LAYOUT_DIRECTION_RTL);
         render(true);
-        if (settings().getBoolean("auto",false) && getSharedPreferences("trusted-v1",MODE_PRIVATE).contains("browser")
+        if (SharingService.current != null) {
+            watching = true;
+            status = "در انتظار شبکه…";
+            render(true);
+        }
+        if (SharingService.current == null && settings().getBoolean("auto",false) && getSharedPreferences("trusted-v1",MODE_PRIVATE).contains("browser")
                 && checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) {
             watching = true;
             router = settings().getBoolean("mode",false) ? settings().getString("router",null) : null;
+            startHost();
         }
         tick(); }
     private void label(String value, int size) {
@@ -210,7 +206,9 @@ public final class SmsInboxActivity extends Activity {
         label("JX Connect", 26);
         shownCode = null;
         if (watching && host == null && !starting) button("پایان انتظار", () -> disconnect(false));
-        if (!starting && host == null) alerts();
+        if (!starting && host == null && !watching) alerts();
+        if (!starting && host == null) button("تنظیمات تلگرام",this::telegram);
+        if (watching && host == null && !starting) { label(status,16); return; }
         if (host == null) {
             label(status, 17);
             if (!starting) {
@@ -299,6 +297,7 @@ public final class SmsInboxActivity extends Activity {
                 } else requestPermissions(new String[]{Manifest.permission.READ_CONTACTS},5);
               }).show();
         });
+        button("تنظیمات تلگرام",this::telegram);
         button("قطع دسترسی",()->disconnect(false));
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
@@ -311,6 +310,13 @@ public final class SmsInboxActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants) {
         super.onRequestPermissionsResult(code,permissions,grants);
+        if (code == 8) { launchSharing(); return; }
+        if (code == 9) {
+            SharingService service = SharingService.current;
+            if (service != null) service.restartBot();
+            telegram();
+            return;
+        }
         if (code == 5 || code == 4) {
             if (host == null) return;
             if (code == 5) { host.allowContacts(grants.length > 0 && grants[0] == 0); render(false); return; }
@@ -327,33 +333,21 @@ public final class SmsInboxActivity extends Activity {
         if(code==1 && grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED) startHost();
         else {status="اجازهٔ خواندن پیامک داده نشد."; render(true);}
     }
+    private void telegram() { TelegramSettings.show(this); }
     private void startHost() {
-        starting=true;status="در حال راه‌اندازی…";render(true);
-        new Thread(()->{
-            try {
-                ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
-                String ip=router;
-                if (ip == null) for(Network net:cm.getAllNetworks()){
-                    NetworkCapabilities caps=cm.getNetworkCapabilities(net);
-                    LinkProperties props=cm.getLinkProperties(net);
-                    if(caps==null || props==null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) || !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))continue;
-                    for(LinkAddress addr:props.getLinkAddresses())if(addr.getAddress() instanceof Inet4Address && addr.getAddress().isSiteLocalAddress()){ip=addr.getAddress().getHostAddress();break;}
-                    if(ip!=null)break;
-                }
-                if(ip==null)throw new IllegalStateException();
-                InboxHost active=new InboxHost(getApplicationContext(),ip);active.open();
-                runOnUiThread(()->{if(isDestroyed()||isFinishing()){active.stop();return;}starting=false;host=active;watching=true;opened=System.currentTimeMillis();
-                    android.content.SharedPreferences.Editor edit = settings().edit().putBoolean("mode",router != null);
-                    if (router != null) {
-                        edit.putString("router",router);
-                        try { edit.putString("iface",NetworkInterface.getByInetAddress(InetAddress.getByName(router)).getName()); }
-                        catch(Exception ignored) { edit.remove("iface"); }
-                    }
-                    edit.apply();
-                    discovery.start(getApplicationContext(),active);
-                    render(!active.hasBrowser());});
-            }catch(Exception failure){runOnUiThread(()->{if(isDestroyed())return;starting=false;status = router == null ? "اتصال به مودم را بررسی کن یا هات‌اسپات را انتخاب کن." : "روی این آدرس اتصال برقرار نشد. هات‌اسپات و عدد Router آیفون را بررسی کن.";render(true);});}
-        }).start();
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != 0
+            && !settings().contains("asked")) {
+            settings().edit().putBoolean("asked",true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},8);
+        } else launchSharing();
     }
-    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);discovery.destroy();if(host!=null)host.stop();super.onDestroy();}
+    private void launchSharing() {
+        starting = watching = true;
+        requested = android.os.SystemClock.elapsedRealtime();
+        status = "در حال شروع اشتراک در پس‌زمینه…";
+        try { startForegroundService(new Intent(this,SharingService.class).putExtra("router",router)); }
+        catch (RuntimeException e) { starting = watching = false; status = "شروع سرویس ممکن نشد. برنامه را باز نگه دار و دوباره امتحان کن."; }
+        render(true);
+    }
+    @Override public void onDestroy() { handler.removeCallbacksAndMessages(null); super.onDestroy(); }
 }

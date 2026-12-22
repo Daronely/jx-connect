@@ -1,0 +1,135 @@
+package org.jxconnect;
+
+import android.app.*;
+import android.content.*;
+import android.net.*;
+import android.os.*;
+import java.net.*;
+import java.util.Collections;
+import java.util.concurrent.*;
+
+/** The server belongs to one visible sharing session, never to the activity. */
+public final class SharingService extends Service {
+    static volatile SharingService current;
+    volatile InboxHost host;
+    volatile boolean stopped;
+    private PowerManager.WakeLock wake;
+    private final LocalDiscovery discovery = new LocalDiscovery();
+    private final ScheduledExecutorService network = Executors.newSingleThreadScheduledExecutor();
+    private long opened;
+    String router;
+    private String iface;
+    volatile TelegramBridge bot;
+
+    public IBinder onBind(Intent intent) { return null; }
+
+    @Override public int onStartCommand(Intent intent, int flags, int id) {
+        SharedPreferences prefs = getSharedPreferences("network",0);
+        if (intent == null && !prefs.contains("running")) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (intent != null && "stop".equals(intent.getAction())) {
+            getSharedPreferences("network",0).edit().remove("auto").apply();
+            shutdown();
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+        if (current == this) return START_STICKY;
+        router = intent == null ? prefs.getString("running","") : intent.getStringExtra("router");
+        if ("".equals(router)) router=null;
+        if (router != null && router.equals(prefs.getString("router",""))) iface = prefs.getString("iface",null);
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        manager.createNotificationChannel(new NotificationChannel("sharing","اشتراک محلی",NotificationManager.IMPORTANCE_LOW));
+        PendingIntent open = PendingIntent.getActivity(this,0,new Intent(this,SmsInboxActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP|Intent.FLAG_ACTIVITY_CLEAR_TOP),PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stop = PendingIntent.getService(this,1,new Intent(this,SharingService.class)
+            .setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
+        startForeground(71,new Notification.Builder(this,"sharing")
+            .setSmallIcon(android.R.drawable.stat_notify_chat).setContentTitle("JX Connect")
+            .setContentText("اشتراک محلی روشن است · برای تنظیمات لمس کن")
+            .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
+            .addAction(new Notification.Action.Builder(null,"توقف",stop).build()).build());
+        wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"jxconnect:sharing");
+        wake.acquire();
+        prefs.edit().putString("running",router==null?"":router).apply();
+        current = this;
+        restartBot();
+        network.scheduleWithFixedDelay(this::maintain,0,6,TimeUnit.SECONDS);
+        return START_STICKY;
+    }
+    void restartBot() {
+        if (bot != null) bot.close();
+        bot = null;
+        if (!stopped && getSharedPreferences("telegram",0).contains("config")) {
+            try { bot = new TelegramBridge(this); }
+            catch (Exception e) { getSharedPreferences("telegram",0).edit().putString("state","تنظیمات تلگرام را دوباره ثبت کن").apply(); }
+        }
+    }
+    private String address() throws Exception {
+        if (router != null) {
+            if (iface == null) return router;
+            NetworkInterface net = NetworkInterface.getByName(iface);
+            if (net != null) for (InetAddress a : Collections.list(net.getInetAddresses()))
+                if (a instanceof Inet4Address && a.isSiteLocalAddress()) return a.getHostAddress();
+            return null;
+        }
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        for (Network n : cm.getAllNetworks()) {
+            NetworkCapabilities c = cm.getNetworkCapabilities(n);
+            LinkProperties props = cm.getLinkProperties(n);
+            if (props == null || c == null || c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+                || !c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) continue;
+            for (LinkAddress l : props.getLinkAddresses()) {
+                InetAddress a = l.getAddress();
+                if (a instanceof Inet4Address && a.isSiteLocalAddress()) return a.getHostAddress();
+            }
+        }
+        return null;
+    }
+    private void maintain() {
+        try {
+            String ip = address();
+            if (stopped) return;
+            InboxHost old = host;
+            if (old != null && old.getIp().equals(ip) && SystemClock.elapsedRealtime()-opened < 20L*86400000) return;
+            synchronized (this) {
+                if (stopped) return;
+                if (old != null) { host = null; discovery.stop(); old.stop(); }
+            }
+            if (ip == null) return;
+            NetworkInterface nic = NetworkInterface.getByInetAddress(InetAddress.getByName(ip));
+            if (nic == null || !nic.isUp() || nic.isPointToPoint()) return;
+            InboxHost active = new InboxHost(getApplicationContext(),ip);
+            active.open();
+            synchronized (this) {
+                if (stopped) { active.stop(); return; }
+                SharedPreferences.Editor edit = getSharedPreferences("network",0).edit().putBoolean("mode",router!=null);
+                if (router != null) {
+                    iface = nic.getName();
+                    edit.putString("router",ip).putString("running",ip).putString("iface",iface);
+                }
+                edit.apply();
+                opened = SystemClock.elapsedRealtime();
+                host = active;
+                discovery.start(getApplicationContext(),active);
+            }
+        } catch (Exception unavailable) {
+            // Retry while the user keeps sharing enabled. No sensitive network logs.
+        }
+    }
+    synchronized void shutdown() {
+        if (stopped) return;
+        stopped = true;
+        getSharedPreferences("network",0).edit().remove("running").apply();
+        if (current == this) current = null;
+        if (bot != null) bot.close();
+        network.shutdownNow();
+        discovery.destroy();
+        if (host != null) host.stop();
+        host = null;
+        if (wake != null && wake.isHeld()) wake.release();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+    }
+    @Override public void onDestroy() { shutdown(); super.onDestroy(); }
+}

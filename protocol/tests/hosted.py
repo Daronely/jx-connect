@@ -38,6 +38,11 @@ def phone(url, options):
         data = {'key': 'b'*43}
     else:
         assert options['headers']['Authorization'] == 'Bearer ' + ('b' if resumes else 'a')*43
+        if path == 'reply':
+            assert options['body']['sender']=='+12025550123'
+            assert options['body']['id']=='contact'
+            assert options['body']['text']=='synthetic draft'
+            return {'data': {'status':'submitted'}}
         if path == 'pair':
             public = serialization.load_der_public_key(b64decode(options['body']['key']))
             data = {'status':'pending'}
@@ -102,6 +107,19 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert page.locator('article p').all_text_contents() == ['شروع گفتگو','پیام آزمایشی','<b>synthetic</b>']
     assert page.locator('article.sent').count() == 1
     assert page.locator('#draft').bounding_box()['y'] > page.locator('article').last.bounding_box()['y']
+    page.evaluate('''() => {
+        const node = document.getElementById("messages");
+        function touch(type,x,y) {
+          const event=new Event(type,{bubbles:true});
+          event.touches=event.changedTouches=[{clientX:x,clientY:y}];
+          node.dispatchEvent(event);
+        }
+        touch('touchstart',300,300); touch('touchend',260,90);
+        if (!document.getElementById('inbox').classList.contains('conversation')) throw Error('vertical swipe');
+        touch('touchstart',300,300); touch('touchend',70,310);
+    }''')
+    page.locator('.row').first.wait_for()
+    page.click('.row')
     page.click('#back')
     page.click('#gear')
     page.locator('#settings').wait_for()
@@ -119,6 +137,20 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.evaluate("document.getElementById('repair').click()")
     page.locator('#updateStatus',has_text='آماده').wait_for(state='attached')
     assert page.input_value('#draft') == 'synthetic draft'
+    page.once('dialog',lambda dialog: dialog.accept())
+    page.click('#send')
+    page.locator('#feedback',has_text='سپرده').wait_for()
+    assert page.input_value('#draft') == ''
+    page.locator('#feedback').wait_for(state='hidden')
+    page.click('#back')
+    page.click('#new')
+    page.click('#numbers')
+    page.click('#sound')
+    assert page.get_attribute('#sound','aria-pressed') == 'false'
+    page.set_viewport_size({'width':667,'height':375})
+    assert page.locator('#contacts').bounding_box()['height']>50
+    page.click('#closePicker')
+    page.set_viewport_size({'width':375,'height':667})
     revoked = True
     page.reload()
     page.wait_for_selector('#diagnostics')

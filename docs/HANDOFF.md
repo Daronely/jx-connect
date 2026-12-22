@@ -1,5 +1,9 @@
 # Project handoff
 
+## 0.7 supersedes the older lifecycle and Telegram notes
+
+SharingService owns LAN, discovery and the partial wake lock. Stop via the visible notification or disconnect. Test Android 16 via install.yml including a short screen-off probe. TelegramSettings encrypts configuration with Android Keystore. TelegramBridge uses direct or optional Worker long polling and an owner-bound private chat. Only generic events and opted-in aliases leave the phone. Do not send incoming bodies or phone numbers. ReplyApproval validates one-use prompts. See [setup](TELEGRAM-FA.md). Run node protocol/tests/relay.mjs and :lite:testDebugUnitTest in addition to the hosted UI and Android tests. Never log bot URLs or authorization headers. Hardware power management and end-to-end bot delivery require owner checks.
+
 The Android phone with the SIM hosts the SMS inbox. The receiver is an iPhone 7 running iOS 15.8.8 without a SIM. The user prioritized a simple way to view incoming SMS in Safari over a signed iOS app. No cloud backend is part of this flow.
 
 ## Hosted 0.6.0 with Android v0.5.0

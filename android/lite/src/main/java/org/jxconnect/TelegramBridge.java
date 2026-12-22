@@ -1,0 +1,212 @@
+package org.jxconnect;
+
+import android.Manifest;
+import android.content.SharedPreferences;
+import android.os.SystemClock;
+import android.telephony.*;
+import org.json.*;
+import java.io.*;
+import java.net.URL;
+import java.util.*;
+import java.util.concurrent.*;
+import javax.net.ssl.HttpsURLConnection;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** Private bot for a single owner. No SMS body, number or QR reaches the bot. */
+final class TelegramBridge {
+    private final SharingService service;
+    private final SharedPreferences prefs;
+    private final JSONObject config, names;
+    private final ScheduledExecutorService poll = Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledExecutorService events = Executors.newSingleThreadScheduledExecutor();
+    private final Map<Long,String> targets = new ConcurrentHashMap<>();
+    private final PhoneStateListener listener;
+    private volatile long owner, ring;
+    private volatile boolean closed;
+    private volatile HttpsURLConnection polling;
+    private long offset, lastSend = -10000;
+    private int count;
+    private final ReplyApproval approval = new ReplyApproval();
+
+    TelegramBridge(SharingService s) throws Exception {
+        service=s;
+        prefs=s.getSharedPreferences("telegram",0);
+        config=TelegramSettings.load(prefs);
+        names=TelegramSettings.aliases(config.getString("names"));
+        owner=prefs.getLong("owner",0);
+        offset=prefs.getLong("offset",0);
+        listener=new PhoneStateListener() {
+            @Override public void onCallStateChanged(int state,String ignored) {
+                if (closed) return;
+                if (state!=TelephonyManager.CALL_STATE_RINGING) { ring=0; return; }
+                if (owner==0 || ring!=0) return;
+                long id=SystemClock.elapsedRealtime();
+                ring=id;
+                events.execute(()->callAlert(id,0,0));
+            }
+        };
+        if (config.optBoolean("calls") && s.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)==0) {
+            try { s.getSystemService(TelephonyManager.class).listen(listener,PhoneStateListener.LISTEN_CALL_STATE); }
+            catch (RuntimeException unavailable) { state("هشدار تماس در دسترس نیست"); }
+        }
+        poll.execute(this::updates);
+    }
+    void close() {
+        closed=true;
+        try { service.getSystemService(TelephonyManager.class).listen(listener,PhoneStateListener.LISTEN_NONE); }
+        catch (RuntimeException ignored) {}
+        poll.shutdownNow(); events.shutdownNow();
+        if (polling!=null) polling.disconnect();
+        targets.clear();
+        approval.clear();
+    }
+    private void state(String value) {
+        if (!closed && !value.equals(prefs.getString("state",""))) prefs.edit().putString("state",value).apply();
+    }
+    private Object api(String method,JSONObject data) throws Exception {
+        if (closed) throw new IOException();
+        String relay=config.getString("relay"), token=config.getString("token");
+        String base=relay.isEmpty() ? "https://api.telegram.org/bot"+token : relay;
+        HttpsURLConnection c=(HttpsURLConnection)new URL(base+"/"+method).openConnection();
+        boolean reading=method.equals("getUpdates");
+        if (reading) polling=c;
+        try {
+            c.setInstanceFollowRedirects(false);
+            c.setUseCaches(false);
+            c.setConnectTimeout(6000); c.setReadTimeout(reading?32000:8000);
+            c.setRequestMethod("POST"); c.setDoOutput(true);
+            c.setRequestProperty("Content-Type","application/json");
+            if (!relay.isEmpty()) c.setRequestProperty("Authorization","Bearer "+token);
+            try (OutputStream out=c.getOutputStream()) { out.write(data.toString().getBytes(UTF_8)); }
+            if (c.getResponseCode()!=200) throw new IOException();
+            try (BufferedReader in=new BufferedReader(new InputStreamReader(c.getInputStream(),UTF_8))) {
+                StringBuilder body=new StringBuilder();
+                char[] buf=new char[4096]; int size;
+                while ((size=in.read(buf))!=-1) {
+                    body.append(buf,0,size);
+                    if (body.length()>524288) throw new IOException();
+                }
+                JSONObject result=new JSONObject(body.toString());
+                if (closed || !result.optBoolean("ok")) throw new IOException();
+                return result.get("result");
+            }
+        } finally { c.disconnect(); if (reading) polling=null; }
+    }
+    private long message(String text,JSONObject markup) throws Exception {
+        if (owner==0) throw new IOException();
+        JSONObject body=new JSONObject().put("chat_id",owner).put("text",text).put("protect_content",true);
+        if (markup!=null) body.put("reply_markup",markup);
+        return ((JSONObject)api("sendMessage",body)).getLong("message_id");
+    }
+    private void callAlert(long id,int round,long prior) {
+        if (closed || ring!=id || round>=5) return;
+        long latest=prior;
+        try {
+            latest=message("📞 تماس ورودی روی اندروید",null);
+            if (prior!=0) api("deleteMessage",new JSONObject().put("chat_id",owner).put("message_id",prior));
+        } catch (Exception failed) { state("هشدار تماس کامل نشد"); }
+        long next=latest;
+        if (!closed && ring==id) events.schedule(()->callAlert(id,round+1,next),7,TimeUnit.SECONDS);
+    }
+    void sms(String sender) {
+        if (closed || owner==0 || !config.optBoolean("sms")) return;
+        String n=TelegramSettings.normalize(sender==null?"":sender);
+        String approved=names.has(n)?n:"";
+        if (!events.isShutdown()) events.execute(()->alert(approved,0));
+    }
+    private void alert(String approved,int retry) {
+        if (closed) return;
+        try {
+            String name=names.optString(approved,"");
+            boolean reply=!name.isEmpty() && config.optBoolean("replies");
+            long id=message(name.isEmpty()?"✉️ پیامک جدید داری":"✉️ پیامک جدید از "+name+
+                (reply?"\nبرای پاسخ روی همین اعلان Reply بزن.":""),null);
+            if (reply) {
+                if (targets.size()>=200) targets.remove(Collections.min(targets.keySet()));
+                targets.put(id,approved);
+            }
+            state("هشدار پیامک به تلگرام رسید");
+        } catch (Exception failed) {
+            state("خطا در تحویل هشدار پیامک");
+            if (!closed && retry<4) events.schedule(()->alert(approved,retry+1),5L<<retry,TimeUnit.SECONDS);
+        }
+    }
+    private void updates() {
+        if (closed) return;
+        int delay=1;
+        try {
+            approval.expire(SystemClock.elapsedRealtime());
+            JSONArray updates=(JSONArray)api("getUpdates",new JSONObject().put("offset",offset).put("limit",10)
+                .put("timeout",20).put("allowed_updates",new JSONArray().put("message").put("callback_query")));
+            for (int i=0;i<updates.length() && !closed;i++) {
+                JSONObject u=updates.getJSONObject(i);
+                long id=u.getLong("update_id");
+                if (id<offset) continue;
+                if (!prefs.edit().putLong("offset",id+1).commit()) throw new IOException();
+                offset=id+1;
+                if (u.has("message")) incoming(u.getJSONObject("message"));
+                else if (u.has("callback_query")) confirm(u.getJSONObject("callback_query"));
+            }
+            if (config.optBoolean("sms") && service.checkSelfPermission(Manifest.permission.RECEIVE_SMS)!=0)
+                state("دسترسی دریافت پیامک داده نشده است");
+            else if (config.optBoolean("calls") && service.checkSelfPermission(Manifest.permission.READ_PHONE_STATE)!=0)
+                state("دسترسی وضعیت تماس داده نشده است");
+            else if (owner==0) state("منتظر دستور شروع در چت خصوصی");
+            else if (!prefs.contains("state") || prefs.getString("state","").startsWith("بررسی")) state("تلگرام متصل است");
+        } catch (Exception failed) { state("بررسی اینترنت، توکن، آدرس Worker و غیرفعال بودن webhook لازم است"); delay=8; }
+        if (!closed) poll.schedule(this::updates,delay,TimeUnit.SECONDS);
+    }
+    private void incoming(JSONObject m) throws Exception {
+        JSONObject chat=m.getJSONObject("chat");
+        long uid=m.getJSONObject("from").getLong("id");
+        if (uid<=0 || !chat.optString("type").equals("private") || chat.getLong("id")!=uid || closed) return;
+        String text=m.optString("text","").trim();
+        if (owner==0) {
+            if (!prefs.contains("pair") || System.currentTimeMillis()>=prefs.getLong("expires",0)
+                || !text.equals("/start "+prefs.getString("pair",""))) return;
+            if (!prefs.edit().putLong("owner",uid).remove("pair").remove("expires").commit()) return;
+            owner=uid;
+            state("تلگرام متصل است");
+            message("✅ این چت به JX Connect متصل شد.",null);
+            return;
+        }
+        if (uid!=owner || !config.optBoolean("replies") || text.isEmpty() || text.startsWith("/") || text.length()>420) return;
+        JSONObject previous=m.optJSONObject("reply_to_message");
+        if (previous==null) return;
+        String n=targets.get(previous.optLong("message_id"));
+        if (n==null || !names.has(n)) { message("برای این اعلان پاسخ مجاز نیست یا نشست پایان یافته است.",null); return; }
+        if (Math.abs(System.currentTimeMillis()/1000-m.optLong("date"))>300) return;
+        ReplyApproval.Draft d=new ReplyApproval.Draft(n,text,SystemClock.elapsedRealtime());
+        JSONArray buttons=new JSONArray().put(new JSONObject().put("text","ارسال پیامک").put("callback_data",d.nonce))
+            .put(new JSONObject().put("text","لغو").put("callback_data","cancel"+d.nonce));
+        d.prompt=message("ارسال به "+names.getString(n)+" از سیم‌کارت پیش‌فرض؟ هزینه دارد.\n"+text,
+            new JSONObject().put("inline_keyboard",new JSONArray().put(buttons)));
+        approval.offer(d);
+    }
+    private void confirm(JSONObject q) throws Exception {
+        JSONObject m=q.optJSONObject("message");
+        if (m==null || closed) return;
+        String data=q.optString("data");
+        long now=SystemClock.elapsedRealtime();
+        ReplyApproval.Draft d=approval.consume(owner,q.getJSONObject("from").getLong("id"),
+            m.getJSONObject("chat").getLong("id"),m.getLong("message_id"),data,now);
+        if (d==null) return;
+        String status="لغو شد";
+        if (data.equals(d.nonce)) {
+            if (closed || now-lastSend<5000 || count>=100 ||
+                service.checkSelfPermission(Manifest.permission.SEND_SMS)!=0) status="ارسال نشد. مجوز، زمان یا محدودیت ارسال را بررسی کن.";
+            else {
+                lastSend=now; count++;
+                try {
+                    SmsManager sms=SmsManager.getDefault();
+                    ArrayList<String> parts=sms.divideMessage(d.text);
+                    if (parts.size()==1) sms.sendTextMessage(d.number,null,d.text,null,null);
+                    else sms.sendMultipartTextMessage(d.number,null,parts,null,null);
+                    status="به اندروید سپرده شد. تحویل تأیید نشده است.";
+                } catch (RuntimeException failed) { status="نتیجه نامشخص است. ارسالی‌های اندروید را بررسی کن."; }
+            }
+        }
+        api("answerCallbackQuery",new JSONObject().put("callback_query_id",q.getString("id")).put("text",status));
+        message(status,null);
+    }
+}

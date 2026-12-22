@@ -87,6 +87,7 @@ def request(endpoint, path, method='GET', context=None, headers='', body=b''):
 adb('shell', 'wm size 1080x2400')
 adb('shell', 'wm density 320')
 adb('shell', 'pm grant org.jxconnect.inbox android.permission.READ_SMS')
+adb('shell', 'pm grant org.jxconnect.inbox android.permission.POST_NOTIFICATIONS')
 adb('shell', 'am start -W -n org.jxconnect.inbox/org.jxconnect.SmsInboxActivity')
 tap('مودم')
 bootstrap = urlsplit(qr())
@@ -149,3 +150,13 @@ assert fresh != endpoint.fragment
 assert b' 403 ' in post('/resume',proof)[:30]
 assert isinstance(payload(request(endpoint,'/inbox','GET',ctx,origin+'Authorization: Bearer '+fresh+'\r\n')),list)
 print('Ping, contact denial, persistent pairing, expired session and replay rejection passed')
+
+adb('shell','input keyevent KEYCODE_HOME')
+adb('shell','input keyevent KEYCODE_SLEEP')
+try:
+    time.sleep(12)
+    assert b'SharingService' in adb('shell','dumpsys activity services org.jxconnect.inbox')
+    assert isinstance(payload(request(endpoint,'/inbox','GET',ctx,origin+'Authorization: Bearer '+fresh+'\r\n')),list)
+    print('Authenticated local service responded while screen was off')
+finally:
+    adb('shell','input keyevent KEYCODE_WAKEUP')

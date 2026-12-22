@@ -107,6 +107,8 @@ function connect(raw) {
   refresh();
 }
 function reset(reason = '') {
+  conversation++;
+  clearTimeout(feedbackTimer);
   clearTimeout(timer);
   session = remembered = null;
   failures = 0;
@@ -146,7 +148,7 @@ function element(tag, value, cls) {
   if (cls) node.className = cls;
   return node;
 }
-let replyMode = null, composing = null, sending = false;
+let replyMode = null, composing = null, sending = false, feedbackTimer, conversation = 0;
 function recipient() {
   if (thread === null) return null;
   if (contact === thread && contactsAllowed) return {sender:thread,id:'contact'};
@@ -172,8 +174,11 @@ $('send').onclick = async () => {
   if (sending || !session || !session.key || !initialized || !row || replyMode !== 'enabled') return;
   if (!confirm('ارسال پیامک از سیم‌کارت اندروید به ' + row.sender + '؟ هزینهٔ پیامک اعمال می‌شود.')) return;
   const active = session;
+  const revision = conversation;
+  clearTimeout(feedbackTimer);
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)),b => b.toString(16).padStart(2,'0')).join('');
-  sending = $('send').disabled = $('draft').disabled = true;
+  sending = $('send').disabled = true;
+  $('draft').readOnly = true;
   $('feedback').textContent = 'در حال ارسال درخواست…';
   const abort = new AbortController();
   const timeout = setTimeout(() => abort.abort(),12000);
@@ -185,19 +190,24 @@ $('send').onclick = async () => {
     });
     if (!response.ok) throw Error();
     const result = await response.json();
-    if (session !== active || !same(thread,row.sender)) return;
+    if (conversation !== revision || !same(thread,row.sender)) return;
     if (result.status === 'submitted') {
       $('draft').value = '';
       resizeDraft();
-      $('feedback').textContent = 'درخواست به برنامهٔ پیامک اندروید سپرده شد. تحویل هنوز تأیید نشده.';
+      $('feedback').textContent = 'به اندروید سپرده شد · تحویل تأیید نشده';
+      feedbackTimer = setTimeout(()=>{ if (revision === conversation) $('feedback').textContent = ''; },3200);
+      jump = true;
+      $('messages').scrollTop = $('messages').scrollHeight;
+      refresh();
     } else {
       $('feedback').textContent = ({disabled:'اجازهٔ پاسخ را روی اندروید فعال کن.',limited:'چند ثانیه صبر کن.',duplicate:'درخواست تکراری بود.'})[result.status] || 'ارسال پذیرفته نشد. شماره و سیم‌کارت را بررسی کن.';
     }
   } catch {
-    if (session === active && same(thread,row.sender)) $('feedback').textContent = 'نتیجه نامشخص است. پیش از تلاش دوباره پیام‌های ارسالی اندروید را بررسی کن.';
+    if (conversation === revision && same(thread,row.sender)) $('feedback').textContent = 'نتیجه نامشخص است. پیش از تلاش دوباره پیام‌های ارسالی اندروید را بررسی کن.';
   } finally {
     clearTimeout(timeout);
-    sending = $('send').disabled = $('draft').disabled = false;
+    sending = $('send').disabled = false;
+    $('draft').readOnly = false;
   }
 };
 function ascii(value) {
@@ -226,6 +236,7 @@ function avatar(label) {
 let selectedName = '', returnScroll = 0, jump = false;
 function enter(number, name='', fromContacts=false) {
   if (thread === null) returnScroll = $('messages').scrollTop;
+  conversation++;
   thread = number;
   selectedName = name;
   contact = fromContacts ? number : null;
@@ -282,9 +293,14 @@ function render() {
 $('query').oninput = () => { render(); $('messages').scrollTop = 0; };
 $('back').onclick = () => {
   if (!canLeave()) return;
+  conversation++;
+  document.activeElement?.blur();
   thread = contact = null;
+  selectedName = '';
+  jump = false;
   render();
   $('messages').scrollTop = returnScroll;
+  settle();
 };
 function resizeDraft() {
   const list = $('messages');
@@ -295,7 +311,11 @@ function resizeDraft() {
   $('send').classList.toggle('ready',!!input.value.trim());
   if (pinned) list.scrollTop = list.scrollHeight;
 }
-$('draft').oninput = resizeDraft;
+$('draft').oninput = () => {
+  clearTimeout(feedbackTimer);
+  $('feedback').textContent = '';
+  resizeDraft();
+};
 async function refresh() {
   clearTimeout(timer);
   if (!session || document.hidden) return;
@@ -358,6 +378,7 @@ async function refresh() {
     $('status').textContent = trusted && remembered ? 'متصل · دستگاه ذخیره‌شده' : 'متصل به اندروید';
     $('status').classList.add('online');
     $('diagnostics').hidden = true;
+    if (jump) { jump = false; $('messages').scrollTop = $('messages').scrollHeight; }
   } catch (error) {
     if (current !== request || !session) return;
     if (remembered && responseStatus !== 503) session = {url:remembered.url};
@@ -406,6 +427,7 @@ window.addEventListener('hashchange',openPairingLink);
 let opener, dialing = false, lookupRequest;
 function sheet(id) {
   opener = document.activeElement;
+  document.activeElement?.blur();
   $('veil').hidden = false;
   $(id).hidden = false;
   document.querySelector('main').setAttribute('aria-hidden','true');
@@ -415,7 +437,8 @@ function dismiss() {
   if ($('veil').hidden) return;
   $('settings').hidden = $('veil').hidden = $('picker').hidden = true;
   document.querySelector('main').removeAttribute('aria-hidden');
-  if (opener) opener.focus();
+  if (opener && !opener.hidden) opener.focus({preventScroll:true});
+  settle();
 }
 function closePicker() {
   if (lookupRequest) lookupRequest.abort();
@@ -505,6 +528,7 @@ function listContacts() {
   box.scrollTop = 0;
 }
 function mode(pad) {
+  $('searchContact').blur();
   dialing = pad;
   $('dial').hidden = !pad;
   $('lookup').hidden = pad;
@@ -514,10 +538,45 @@ function mode(pad) {
 }
 $('numbers').onclick = ()=>mode(true);
 $('people').onclick = ()=>mode(false);
+let soundOn = true, audioContext;
+try { soundOn = localStorage.getItem('jx-tone') !== 'off'; } catch {}
+function updateSound() {
+  $('sound').setAttribute('aria-pressed',String(soundOn));
+  $('sound').textContent = soundOn ? 'صدای کلید روشن' : 'صدای کلید خاموش';
+}
+updateSound();
+$('sound').onclick = () => {
+  soundOn = !soundOn;
+  try { localStorage.setItem('jx-tone',soundOn?'on':'off'); } catch {}
+  updateSound();
+};
+function tone(key) {
+  if (!soundOn) return;
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!audioContext) audioContext = new Audio();
+    const ctx = audioContext;
+    if (ctx.state !== 'running') ctx.resume().catch(()=>{});
+    const i = '123456789+0'.indexOf(key);
+    const at = ctx.currentTime;
+    for (const frequency of [[697,770,852,941][Math.floor(i/3)],[1209,1336,1477][i%3]]) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0,at);
+      gain.gain.linearRampToValueAtTime(.043,at+.008);
+      gain.gain.exponentialRampToValueAtTime(.0001,at+.115);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(at); osc.stop(at+.12);
+    }
+  } catch {}
+}
 for (const digit of '123456789+0') {
   const key = element('button',digit);
   key.onclick = () => {
-    if ($('number').value.length < 16) $('number').value += digit;
+    const field = $('number');
+    if (field.value.length >= 16 || (digit==='+' && field.value)) return;
+    tone(digit);
+    field.value += digit;
     listContacts();
   };
   $('pad').append(key);
@@ -588,8 +647,7 @@ $('changeIp').onclick = () => {
   session = {url:parsed.url};
   refresh();
 };
-if (location.hash) openPairingLink();
-else restore(false);
+
 
 // Safari 15 changes its visual viewport while the software keyboard is open.
 function fitViewport() {
@@ -598,7 +656,7 @@ function fitViewport() {
   const view = window.visualViewport;
   const root = document.documentElement;
   root.style.setProperty('--height',(view ? view.height : innerHeight)+'px');
-  root.style.setProperty('--top',(view ? view.offsetTop : 0)+'px');
+  root.style.setProperty('--top',(view && innerHeight-view.height > 70 ? Math.max(0,view.offsetTop) : 0)+'px');
   if (pinned) list.scrollTop = list.scrollHeight;
 }
 fitViewport();
@@ -607,3 +665,38 @@ if (window.visualViewport) {
   visualViewport.addEventListener('scroll',fitViewport);
 }
 window.addEventListener('resize',fitViewport);
+let settleTimer;
+function settle() {
+  clearTimeout(settleTimer);
+  requestAnimationFrame(fitViewport);
+  settleTimer = setTimeout(()=>{
+    if (document.activeElement?.tagName !== 'TEXTAREA' && !$('inbox').hidden) window.scrollTo(0,0);
+    fitViewport();
+  },350);
+}
+document.addEventListener('focusout',settle);
+window.addEventListener('pageshow',settle);
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden) settle(); });
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+let swipe = null;
+const inbox = $('inbox');
+inbox.addEventListener('touchstart',e=>{
+  swipe = null;
+  if (thread === null || !$('veil').hidden || e.touches.length!==1 ||
+      e.target.closest('button,input,textarea') || window.getSelection()?.toString()) return;
+  const t = e.touches[0];
+  swipe = {x:t.clientX,y:t.clientY,time:Date.now()};
+},{passive:true});
+inbox.addEventListener('touchmove',e=>{
+  if (swipe && (e.touches.length!==1 || Math.abs(e.touches[0].clientY-swipe.y)>45)) swipe=null;
+},{passive:true});
+inbox.addEventListener('touchcancel',()=>{swipe=null;});
+inbox.addEventListener('touchend',e=>{
+  const start = swipe;
+  swipe = null;
+  if (!start || thread === null || Date.now()-start.time > 800 || !e.changedTouches.length) return;
+  const dx = start.x-e.changedTouches[0].clientX;
+  if (dx > Math.min(115,innerWidth*.24) && dx>2.5*Math.abs(start.y-e.changedTouches[0].clientY)) $('back').click();
+},{passive:true});
+if (location.hash) openPairingLink();
+else restore(false);

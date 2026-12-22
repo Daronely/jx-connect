@@ -12,8 +12,8 @@
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=0.6.0">
-<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.6.0"></script><script defer src="app.js?v=0.6.0"></script><script defer src="update.js?v=0.6.0"></script>
+<link rel="stylesheet" href="style.css?v=0.7.0">
+<script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.7.0"></script><script defer src="app.js?v=0.7.0"></script><script defer src="update.js?v=0.7.0"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -62,7 +62,7 @@
 <section id="composer" hidden>
 <p id="guide"></p>
 <div id="controls" hidden>
-<textarea id="draft" rows="1" maxlength="420" dir="auto" placeholder="پیامک" aria-label="متن پیام"></textarea>
+<textarea id="draft" autocomplete="off" rows="1" maxlength="420" dir="auto" placeholder="پیامک" aria-label="متن پیام"></textarea>
 <button id="send" aria-label="ارسال پیامک"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
 </div>
 <small role="status" id="feedback"></small>
@@ -84,7 +84,7 @@
 <div class="sheetHead"><h2 id="pickTitle">پیام جدید</h2><button id="closePicker">لغو</button></div>
 <div class="segments"><button id="people" aria-pressed="true">مخاطبین</button><button id="numbers" aria-pressed="false">شماره‌گیر</button></div>
 <label id="lookup"><svg><use href="#search"/></svg><input id="searchContact" type="search" placeholder="نام یا شماره" autocomplete="off" aria-label="جستجوی مخاطب"></label>
-<div id="dial" hidden><div class="digits"><input type="tel" id="number" placeholder="شماره موبایل" dir="ltr" autocomplete="off" maxlength="22" aria-label="شماره موبایل"><button id="erase" aria-label="پاک کردن رقم">⌫</button></div><div id="pad" dir="ltr"></div></div>
+<div id="dial" hidden><button id="sound" aria-label="صدای شماره‌گیر" aria-pressed="true">صدای کلید روشن</button><div class="digits"><input type="tel" readonly id="number" placeholder="شماره موبایل" dir="ltr" autocomplete="off" maxlength="22" aria-label="شماره موبایل"><button id="erase" aria-label="پاک کردن رقم">⌫</button></div><div id="pad" dir="ltr"></div></div>
 <div id="contacts"></div>
 </section>
 <section id="settings" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
@@ -95,7 +95,7 @@
 <button id="check">اتصال دوباره</button>
 <button id="ping">آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="disconnect">قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
-<h3>JX Connect · 0.6.0</h3>
+<h3>JX Connect · 0.7.0</h3>
 <div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
 <button id="repair">تازه‌سازی فایل‌های برنامه</button></div>
 <button id="forget">فراموش کردن دستگاه</button></div></section>

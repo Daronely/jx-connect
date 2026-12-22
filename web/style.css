@@ -146,3 +146,35 @@ h3{font-size:14px;font-weight:500;color:var(--muted);margin:16px 12px 5px}
 .conversation #messages>.day{flex:none}
 #draft:focus{box-shadow:none}
 #controls:focus-within{border-color:var(--blue)}
+
+/* Keep the keyboard, scrolling list and contact sheet in separate scroll regions. */
+html,body{height:100%;margin:0;overscroll-behavior-y:none}
+#messages,#contacts,.scroll{touch-action:pan-y;overflow-anchor:none}
+#inbox{background:linear-gradient(165deg,var(--frost),transparent 40%),var(--surface)}
+#inbox header,#composer{background:var(--glass);box-shadow:inset 0 1px 0 var(--glow);-webkit-backdrop-filter:blur(22px) saturate(170%);backdrop-filter:blur(22px) saturate(170%)}
+#composer{flex:none}
+#filter,#controls{box-shadow:inset 0 1px 2px var(--line),0 1px 0 var(--glow)}
+#veil #picker{background:radial-gradient(ellipse at 6% 25%,var(--sky),transparent 56%),radial-gradient(ellipse at 92% 70%,var(--mint),transparent 62%),var(--panel)}
+#picker .segments,#picker #contacts,#lookup,#veil #settings .group{background:var(--glass);box-shadow:inset 0 1px 1px var(--glow),0 6px 24px #172f610a;-webkit-backdrop-filter:blur(22px) saturate(155%);backdrop-filter:blur(22px) saturate(155%)}
+#veil #picker .sheetHead,#picker .segments,#picker #lookup{flex-shrink:0}
+#veil #picker #dial{flex:none;position:relative;max-height:none;overflow:visible;padding:0}
+#dial .digits input{font-size:24px;min-height:44px;letter-spacing:1px}
+#dial .digits input::placeholder{font-size:17px;letter-spacing:0}
+#sound{display:block;font-size:12px;min-height:29px;margin:0 auto}
+#pad{width:min(79%,290px);justify-items:center;gap:7px 12px}
+#pad button{width:clamp(44px,calc(var(--height) * .087),66px);height:clamp(44px,calc(var(--height) * .087),66px);border-radius:50%;font-weight:400;font-size:26px;line-height:1;background:linear-gradient(150deg,var(--glass),var(--frost)),var(--glass);box-shadow:inset 0 1px 1px var(--glow),inset 0 -1px 2px var(--line),0 4px 11px #27438713;transition:transform .1s,background .13s}
+#pad button:active{transform:scale(.88);background:var(--sky)}
+#pad #erase{box-shadow:none;background:none}
+#picker #contacts{margin-top:12px}
+@media(max-height:540px){
+ #pad{grid-template-columns:repeat(6,1fr);gap:4px;width:min(98%,405px)}
+ #pad button{height:40px;width:40px;min-height:40px;font-size:20px}
+ #sound{min-height:22px}
+ #dial .digits input{min-height:32px;font-size:19px}
+ #veil #picker{height:100%;border-radius:16px 16px 0 0}
+ #picker .sheetHead{min-height:37px}
+ #picker #contacts{margin-top:4px;margin-bottom:4px}
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+ #inbox header,#composer,#veil #picker,#picker #contacts,#veil #settings .group{background:var(--surface)}
+}
