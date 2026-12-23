@@ -207,6 +207,8 @@ public final class SmsInboxActivity extends Activity {
             if(host!=null) fresh=false;
         }
         if (host != null) {
+            LocalTools local=LocalTools.active();
+            if(local!=null&&displayedScreen!=MirrorService.running(local.session))render(false);
             if (host.connected() != wasConnected) { wasConnected=host.connected(); render(false); }
             if (botLine!=null && service!=null) botLine.setText("تلگرام   ·   "+(service.bot==null?"غیرفعال":service.bot.check));
             if (!java.util.Objects.equals(shownCode,host.pendingCode())) render(false);
@@ -380,6 +382,7 @@ public final class SmsInboxActivity extends Activity {
         connection.setTextColor(dark ? 0xff79e6c6 : 0xff00765d);
         connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
         panel.addView(connection);
+        if(LocalTools.active()!=null)shareShortcuts();
         shownCode = host.pendingCode();
         if (shownCode != null) {
             String code = shownCode;
@@ -430,6 +433,14 @@ public final class SmsInboxActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==35){
+            LocalTools tools=LocalTools.active();
+            if(tools!=null&&tools.session.equals(pendingSession)&&result==RESULT_OK&&data!=null&&data.getData()!=null&&android.provider.DocumentsContract.isTreeUri(data.getData())){
+                tools.tree.set(data.getData());
+                pendingSession=null;render(false);
+            }
+            return;
+        }
         if(request==33||request==34){
             LocalTools tools=LocalTools.active();
             if(result!=RESULT_OK||data==null||tools==null||!tools.session.equals(pendingSession))return;
@@ -471,6 +482,7 @@ public final class SmsInboxActivity extends Activity {
             telegram();
             return;
         }
+        if(code==36){render(false);return;}
         if(code==31||code==32){
             settings().edit().putBoolean(code==31?"dial":"flash",grants.length>0&&grants[0]==0).apply();
             render(false);return;
@@ -498,6 +510,7 @@ public final class SmsInboxActivity extends Activity {
         else {status="اجازهٔ خواندن پیامک داده نشد."; render(true);}
     }
     private String pendingSession;
+    private boolean displayedScreen;
     private void toolsPanel(){
         label("تماس و ابزارهای آیفون",19);
         boolean dial=settings().getBoolean("dial",false)&&checkSelfPermission(Manifest.permission.CALL_PHONE)==0;
@@ -520,15 +533,27 @@ public final class SmsInboxActivity extends Activity {
         button((controls?"✓ ":"○ ")+"درخواست تنظیمات وای‌فای و بلوتوث",()->{
             settings().edit().putBoolean("controls",!controls).apply();render(false);
         });
+        if(dial && checkSelfPermission(Manifest.permission.READ_PHONE_STATE)!=0)
+            button("اجازهٔ نمایش خط‌های تماس در آیفون",()->requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},36));
+        shareShortcuts();
+    }
+    private void shareShortcuts(){
         LocalTools tools=LocalTools.active();
         if(tools==null){label("برای اشتراک صفحه، فایل و متن ابتدا آیفون ذخیره‌شده را وصل کن.",14);return;}
         boolean screen=MirrorService.running(tools.session);
+        displayedScreen=screen;
         button(screen?"توقف اشتراک صفحه":"نمایش صفحهٔ اندروید روی آیفون",()->{
             if(screen){MirrorService.finish(tools.session);render(false);return;}
             pendingSession=tools.session;
             startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(),34);
         });
         label("دیدن صفحه با مجوز هر بار اندروید است. پس از یک دقیقه بدون درخواست یا هنگام قفل متوقف می‌شود.",14);
+        button(tools.tree.stamp().isEmpty()?"اشتراک پوشه با آیفون":"تغییر پوشهٔ مشترک",()->{
+            pendingSession=tools.session;
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PREFIX_URI_PERMISSION),35);
+        });
+        if(!tools.tree.stamp().isEmpty())button("توقف اشتراک پوشه",()->{tools.tree.set(null);render(false);});
         button("انتخاب فایل برای آیفون · "+tools.count(),()->{
             pendingSession=tools.session;
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")

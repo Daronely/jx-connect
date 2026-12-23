@@ -167,6 +167,9 @@ assert b' 403 ' in request(endpoint,'/shared-file?id=unknown','GET',ctx,auth)[:3
 extra='Authorization: Bearer '+fresh+'\r\n'
 tools=payload(post('/tools',{'op':'list'},extra))
 assert tools['status']=='ok' and not any(tools[k] for k in ('files','notes','screen','controls','dial','flash'))
+assert tools['tree']==''
+assert payload(post('/tools',{'op':'lines'},extra))['lines']==[]
+assert payload(post('/tools',{'op':'browse','tree':'unknown'},extra))['status']=='expired'
 for op in ('prepare','dial','write','frame','wifi','bluetooth','torch'):
     assert payload(post('/tools',{'op':op},extra))['status']=='off'
 print('Companion controls default off and unknown file rejected')

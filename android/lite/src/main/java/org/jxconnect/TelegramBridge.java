@@ -100,6 +100,11 @@ final class TelegramBridge {
         if (markup!=null) body.put("reply_markup",markup);
         return ((JSONObject)api("sendMessage",body)).getLong("message_id");
     }
+    private void loginAlert() throws Exception {
+        JSONObject button=new JSONObject().put("text","📬  باز کردن صندوق محلی").put("url","https://jx3.ir/connect/");
+        JSONObject keyboard=new JSONObject().put("inline_keyboard",new JSONArray().put(new JSONArray().put(button)));
+        message("🔐  پیام احراز هویت رسید\n\nبرای مشاهده و کپی، صندوق را روی آیفون متصل باز کن.",keyboard);
+    }
     private void callAlert(long id,int round,long prior) {
         if(closed)return;
         if(ring!=id || round>=5){
@@ -143,7 +148,8 @@ final class TelegramBridge {
             try{
                 if(closed)return;
                 String text=SafePreview.preview(body);
-                String heading="اعلان جدید · "+SafePreview.preview(item.optString("app"))+"\n";
+                if(config.optBoolean("loginAlert")&&SafePreview.login(body)){loginAlert();return;}
+                String heading="🔔  اعلان جدید  ·  "+SafePreview.preview(item.optString("app"))+"\n\n";
                 for(int at=0;at<text.length();){
                     int end=Math.min(text.length(),at+3400);
                     if(end<text.length()&&Character.isHighSurrogate(text.charAt(end-1)))end--;
@@ -160,6 +166,11 @@ final class TelegramBridge {
     }
     void sms(String sender,String body) {
         if (closed || owner==0 || !config.optBoolean("sms")) return;
+        if(config.optBoolean("loginAlert")&&SafePreview.login(body)){
+            try{events.execute(()->{try{if(!closed)loginAlert();}catch(Exception e){state("هشدار ورود ارسال نشد");}});}
+            catch(RejectedExecutionException ignored){}
+            return;
+        }
         String n=TelegramSettings.normalize(sender==null?"":sender);
         String approved=n.matches("09[0-9]{9}|[+][1-9][0-9]{9,14}")?n:"";
         String content=config.optBoolean("full")?SafePreview.preview(body):"ارسال متن در تنظیمات تلگرام خاموش است";
@@ -197,7 +208,7 @@ final class TelegramBridge {
                 check="دریافت برقرار · بررسی ارسال…";
                 events.execute(()->{
                     try {
-                        message("اتصال JX Connect برقرار است.\nمتن پیامک "+(config.optBoolean("sms")&&config.optBoolean("full")?"روشن":"خاموش")+"\nمتن اعلان "+(config.optBoolean("notices")?"روشن":"خاموش"),null);
+                        message("✅  JX Connect متصل شد.\nمتن پیامک "+(config.optBoolean("sms")&&config.optBoolean("full")?"روشن":"خاموش")+"\nمتن اعلان "+(config.optBoolean("notices")?"روشن":"خاموش"),null);
                         check="✓ دریافت و ارسال تأیید شد";
                     } catch(Exception e) { check="دریافت برقرار · ارسال تأیید نشد"; }
                 });
@@ -243,7 +254,7 @@ final class TelegramBridge {
         if (!app && (n==null || label(n).isEmpty())) { message("برای این اعلان پاسخ مجاز نیست یا نشست پایان یافته است.",null); return; }
         if (Math.abs(System.currentTimeMillis()/1000-m.optLong("date"))>300) return;
         ReplyApproval.Draft d=new ReplyApproval.Draft(n,text,SystemClock.elapsedRealtime());
-        JSONArray buttons=new JSONArray().put(new JSONObject().put("text",app?"ارسال پاسخ":"ارسال پیامک").put("callback_data",d.nonce))
+        JSONArray buttons=new JSONArray().put(new JSONObject().put("text",app?"↩ ارسال پاسخ":"💬 ارسال پیامک").put("callback_data",d.nonce))
             .put(new JSONObject().put("text","لغو").put("callback_data","cancel"+d.nonce));
         String target=app?"اعلان":label(n);
         if(target.isEmpty())target="فرستندهٔ ناشناس همین اعلان";

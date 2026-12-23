@@ -22,6 +22,11 @@
     }finally{clearTimeout(timer);}
   }
   window.closePhonePanel=()=>{
+    if(noteChanged&&!saving)saveText();
+    clearTimeout(saveTimer);saving=false;waitingScreen=0;
+    folderKey='';folderNames=[];folderRequest++;
+    $('folderRows').replaceChildren();$('voiceLine').replaceChildren();
+    $('filesPanel').hidden=$('notesPanel').hidden=$('directory').hidden=$('requestScreen').hidden=$('voiceLine').hidden=$('noteSend').hidden=true;
     generation++;
     stopPreview();
     noteChanged=false;filesKey='';pendingTool=0;toolId++;
@@ -40,7 +45,9 @@
     window.closePhonePanel();
     active=name;
     $('hub').hidden=true;panel.hidden=false;panel.scrollTop=0;
-    $('panelTitle').textContent=name==='device'?tr('گوشی اندروید'):tr('اعلان‌ها');
+    $('filesPanel').hidden=name!=='files';
+    $('notesPanel').hidden=name!=='notes';
+    $('panelTitle').textContent=tr({device:'گوشی اندروید',notices:'اعلان‌ها',files:'فایل‌ها',notes:'کلیپ‌بورد'}[name]);
     status.textContent=tr('در حال دریافت…');
     window.syncPhone();
   }
@@ -93,7 +100,7 @@
   $('device').onclick=()=>open('device');
   $('noticeApp').onclick=()=>open('notices');
   $('panelBack').onclick=home;
-  $('panelSync').onclick=()=>window.syncPhone();
+  $('panelSync').onclick=()=>active==='files'&&folderKey?browse('',folderOffset):window.syncPhone();
   function pair(label,value){
     const node=element('div','','metric');
     node.append(element('span',label),element('b',value));
@@ -212,6 +219,7 @@
       $(tab.dataset.page).hidden=!on;
     }
     $('callsPage').scrollTop=0;
+    if(id==='dialPane')loadLines();
     if(id==='peoplePane'){
       showPeople();
       if(contactsAllowed&&!contacts.length)loadContacts().then(showPeople);
@@ -263,10 +271,13 @@
     if(!/^[+]?[0-9]{8,15}$/.test(n)){info.textContent=tr('شمارهٔ عادی ۸ تا ۱۵ رقمی وارد کن.');return;}
     $('dialSubmit').disabled=true;info.textContent='';
     try{
-      const data=await tool('prepare',{number:n});
+      const line=$('voiceLine').value, lineName=$('voiceLine').selectedOptions[0]?.textContent||'';
+      const data=await tool('prepare',{number:n,line});
+      if(data.status==='unavailable'){info.textContent=tr('خط انتخابی در دسترس نیست.');await loadLines();return;}
       if(!data.ticket){info.textContent=tr('اجازهٔ تماس از آیفون را در اندروید فعال کن.');return;}
-      if($('dialPane').hidden||ascii(number.value)!==n||!confirm(tr('تماس هزینه‌دار از اندروید با این شماره؟')+'\n'+n))return;
+      if($('dialPane').hidden||ascii(number.value)!==n||$('voiceLine').value!==line||!confirm(tr('تماس هزینه‌دار از اندروید با این شماره؟')+'\n'+n+'\n'+lineName))return;
       const d=await tool('dial',{ticket:data.ticket});
+      if(d.status==='unavailable'){info.textContent=tr('خط انتخابی در دسترس نیست.');return;}
       info.textContent=d.status==='submitted'?tr('درخواست به اندروید سپرده شد.'):d.status==='wait'?tr('کمی صبر کن و دوباره تلاش کن.'):tr('اندروید درخواست را نپذیرفت.');
     }catch{if(generation===epoch)info.textContent=tr('نتیجه نامشخص است. وضعیت گوشی را بررسی کن.');}
     finally{$('dialSubmit').disabled=false;}
@@ -317,6 +328,87 @@
     }catch{if(epoch===generation)button.textContent=tr('دریافت ناموفق بود. دوباره تلاش کن.');}
     finally{clearTimeout(timeout);button.disabled=false;}
   }
+  let folderKey='',folderNames=[],folderOffset=0,folderRequest=0;
+  let saveTimer,saving=false,waitingScreen=0;
+  async function browse(dir='',offset=0,label=''){
+    if(!folderKey||active!=='files')return;
+    const revision=++folderRequest,epoch=generation;
+    $('folderRows').replaceChildren();status.textContent=tr('در حال دریافت…');
+    try{
+      const d=await tool('browse',{tree:folderKey,dir,offset});
+      if(revision!==folderRequest)return;
+      if(d.status!=='ok')throw Error();
+      folderOffset=d.offset;
+      if(dir==='root')folderNames=[];
+      else if(dir==='up')folderNames.pop();
+      else if(dir)folderNames.push(label);
+      $('folderPath').textContent=folderNames.join(' / ')||tr('پوشهٔ مشترک');
+      $('folderUp').hidden=!d.depth;
+      $('prevFolder').hidden=!d.offset;$('nextFolder').hidden=!d.more;
+      $('folderRows').replaceChildren(...d.rows.map(f=>{
+        const row=element('button','','fileRow');
+        const icon=element('span',f.folder?'›':'↓');
+        const name=element('b',f.name||tr('ناشناس'));name.dir='auto';
+        row.append(icon,name);
+        if(f.folder)row.onclick=()=>browse(f.id,0,f.name);
+        else{
+          row.append(element('small',f.size<0?'—':digits(Math.ceil(f.size/1024))+' KB'));
+          row.disabled=!f.available;
+          row.onclick=()=>downloadFile(f,row);
+        }
+        return row;
+      }));
+      status.textContent=d.rows.length?'':tr('پوشه خالی است.');
+      panel.scrollTop=0;
+    }catch{if(epoch===generation&&revision===folderRequest){folderKey='';status.textContent=tr('دریافت پوشه انجام نشد.');}}
+  }
+  $('folderUp').onclick=()=>browse('up');
+  $('prevFolder').onclick=()=>browse('',Math.max(0,folderOffset-80));
+  $('nextFolder').onclick=()=>browse('',folderOffset+80);
+  $('filesApp').onclick=()=>open('files');
+  $('notesApp').onclick=()=>open('notes');
+  async function saveText(){
+    clearTimeout(saveTimer);
+    if(!noteChanged||saving||active!=='notes'||$('noteArea').hidden)return;
+    const epoch=generation,text=$('noteText').value;
+    saving=true;
+    $('noteState').textContent=tr('در حال ارسال…');
+    try{
+      const data=await tool('write',{text});
+      if(data.status!=='ok')throw Error();
+      if(text===$('noteText').value){
+        noteChanged=false;
+        $('noteState').textContent=tr('روی اندروید ذخیره شد');
+        $('noteSend').hidden=true;
+      }
+    }catch{
+      if(epoch===generation){
+        $('noteState').textContent=tr('متن ارسال نشد.');
+        $('noteSend').hidden=false;
+      }
+    }finally{
+      if(epoch===generation){
+        saving=false;
+        if(noteChanged&&text!==$('noteText').value)saveTimer=setTimeout(saveText,300);
+      }
+    }
+  }
+  async function loadLines(){
+    const el=$('voiceLine');
+    try{
+      const d=await tool('lines');
+      if($('callsPage').hidden)return;
+      const old=el.value;
+      el.replaceChildren(new Option(tr('خط پیش‌فرض اندروید'),''));
+      for(const line of d.lines||[])el.add(new Option(line.label,line.id));
+      if([...el.options].some(o=>o.value===old))el.value=old;
+      el.hidden=el.options.length<2;
+    }catch{el.hidden=true;el.replaceChildren();}
+  }
+  $('requestScreen').onclick=async()=>{
+    waitingScreen=Date.now()+45000;
+    await tools('screen',{},'screenState');
+  };
   function displayTools(d){
     $('remoteGrid').hidden=false;
     $('torchOn').disabled=$('torchOff').disabled=!d.flash;
@@ -325,7 +417,21 @@
     else if($('toolsInfo').textContent===tr('ابزارها را در تنظیمات اندروید فعال کن.'))$('toolsInfo').textContent='';
     if(!d.screen)stopPreview();
     $('screenState').textContent=tr(d.screen?'اشتراک صفحه روشن است.':'اشتراک صفحه را در تنظیمات اندروید شروع کن.');
+    $('requestScreen').hidden=!!d.screen;
     $('viewScreen').hidden=$('stopScreen').hidden=!d.screen;
+    if(waitingScreen>Date.now()){
+      if(d.screen&&active==='device'){waitingScreen=0;if(!watching)$('viewScreen').click();}
+      else $('screenState').textContent=tr('اعلان اندروید را لمس و نمایش صفحه را تأیید کن.');
+    }
+    if(active==='files'){
+      $('directory').hidden=!d.tree;
+      if(folderKey!==(d.tree||'')){
+        folderKey=d.tree||'';folderRequest++;
+        $('folderRows').replaceChildren();
+        if(folderKey)browse('root');
+      }
+      $('individual').hidden=$('sharedFiles').hidden=!d.files?.length;
+    }
     const key=JSON.stringify(d.files||[]);
     if(key!==filesKey){
       filesKey=key;
@@ -335,7 +441,7 @@
       }));
     }
     $('noteArea').hidden=!d.notes;
-    if(!d.notes){noteChanged=false;$('noteText').value='';$('noteState').textContent=tr('متن مشترک را در تنظیمات اندروید فعال کن.');}
+    if(!d.notes){clearTimeout(saveTimer);noteChanged=false;$('noteText').value='';$('noteState').textContent=tr('متن مشترک را در تنظیمات اندروید فعال کن.');}
     else if(!noteChanged&&document.activeElement!==$('noteText')){
       $('noteText').value=d.text||'';
       if($('noteState').textContent===tr('متن مشترک را در تنظیمات اندروید فعال کن.'))$('noteState').textContent='';
@@ -348,15 +454,21 @@
     try{
       const d=await tool(op,extra);
       if(sequence!==toolId)return;
-      if(d.status==='prompt'){$(target).textContent=tr('اعلان تنظیمات را روی اندروید لمس کن.');return;}
+      if(d.status==='prompt'){$(target).textContent=tr(op==='screen'?'اعلان اندروید را لمس و نمایش صفحه را تأیید کن.':'اعلان تنظیمات را روی اندروید لمس کن.');return;}
+      if(op==='screen')waitingScreen=0;
+      if(d.status==='wait'){$(target).textContent=tr('کمی صبر کن و دوباره تلاش کن.');return;}
+      if(d.status==='blocked'){$(target).textContent=tr('اعلان‌های JX Connect را در اندروید فعال کن.');return;}
       if(d.status!=='ok')throw Error();
       if(op==='write')noteChanged=false;
+      if(active==='notes'||active==='files')status.textContent='';
       displayTools(d);
       if(op!=='list')$(target).textContent=tr('درخواست ثبت شد');
     }catch{
       if(epoch!==generation)return;
       if(op==='list')$('remoteGrid').hidden=true;
-      $(target).textContent=tr('اتصال و مجوز ابزارها در اندروید ۰٫۱۵ را بررسی کن.');
+      if(op==='screen')waitingScreen=0;
+      const where=op==='list'&&active!=='device'?status:$(target);
+      where.textContent=tr('اتصال و دسترسی‌های JX Connect ۰٫۱۶ را بررسی کن.');
     }finally{if(sequence===pendingTool)pendingTool=0;}
   }
   $('torchOn').onclick=()=>tools('torch',{on:true});
@@ -364,9 +476,15 @@
   $('wifiPanel').onclick=()=>tools('wifi');
   $('btPanel').onclick=()=>tools('bluetooth');
   $('stopScreen').onclick=()=>{stopPreview();tools('stopScreen',{},'screenState');};
-  $('noteText').oninput=()=>{noteChanged=true;$('noteState').textContent='';};
-  $('noteSend').onclick=()=>tools('write',{text:$('noteText').value},'noteState');
+  $('noteText').oninput=e=>{
+    noteChanged=true;$('noteState').textContent='';
+    clearTimeout(saveTimer);
+    if(!e.isComposing)saveTimer=setTimeout(saveText,550);
+  };
+  $('noteText').oncompositionend=()=>{clearTimeout(saveTimer);saveTimer=setTimeout(saveText,550);};
+  $('noteSend').onclick=saveText;
   $('noteRead').onclick=async()=>{
+    if(saving)return;
     if(noteChanged&&!confirm(tr('متن فعلی جایگزین شود؟')))return;
     noteChanged=false;await tools('list',{},'noteState');
   };
@@ -394,7 +512,7 @@
           r.type===3?'M4 5l8 9 8-9M4 12V5h7':'M5 12h14';
         arrow.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
         arrow.setAttribute('aria-hidden','true');
-        item.append(arrow,element('b',r.name||r.number||tr('ناشناس')),element('small',time(r.date)),
+        item.append(arrow,element('b',(r.number&&labelFor(r.number))||r.name||r.number||tr('ناشناس')),element('small',time(r.date)),
           element('span',[kinds[r.type]||tr('تماس'),duration].filter(Boolean).join(' · ')));
         if(r.type===3)item.classList.add('missed');
         if(r.number && /^[+]?[0-9]{8,15}$/.test(ascii(r.number))){
@@ -452,7 +570,8 @@
     const epoch=generation;
     loading=true;
     try{
-      if(active==='notices')notices(await api('/notices'));
+      if(active==='notes'||active==='files')await tools('list');
+      else if(active==='notices')notices(await api('/notices'));
       else {
         showDevice(await api('/device'));
         tools('list');
@@ -465,7 +584,7 @@
     finally{if(epoch===generation)loading=false;}
   };
   let start;
-  panel.addEventListener('touchstart',e=>{start=e.touches.length!==1 || e.target.closest('input,button,#levels')?null:e.touches[0];},{passive:true});
+  panel.addEventListener('touchstart',e=>{start=e.touches.length!==1 || e.target.closest('input,button,textarea,select,#levels')?null:e.touches[0];},{passive:true});
   panel.addEventListener('touchcancel',()=>{start=null;});
   panel.addEventListener('touchend',e=>{
     const t=e.changedTouches[0];

@@ -10,8 +10,8 @@ android {
         applicationId = "org.jxconnect.inbox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.15"
+        versionCode = 16
+        versionName = "0.16"
     }
     sourceSets["main"].assets.srcDir("../app/src/main/assets")
     compileOptions {

@@ -14,6 +14,10 @@ public class SafePreviewTest {
         assertFalse(SafePreview.preview("OTP 123456").contains("123456"));
     }
     @Test public void restrictSensitiveContent(){
+        assertTrue(SafePreview.login("رمز یکبار مصرف"));
+        assertTrue(SafePreview.login("Verification code"));
+        assertFalse(SafePreview.login("کدام روز؟"));
+        assertEquals("کدام روز؟",SafePreview.preview("کدام روز؟"));
         assertTrue(SafePreview.sensitive("رمز یکبار مصرف"));
         assertTrue(SafePreview.sensitive("Login confirmation"));
         assertTrue(SafePreview.sensitive("۴ ۵ ۶ ۷"));

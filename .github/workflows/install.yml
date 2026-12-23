@@ -13,10 +13,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch and verify the published APK
         run: |
-          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.12.0/JX-SMS-Inbox-0.12.apk -o inbox.apk
-          echo "0e410ef687774c1d8ed5c1ca53d8307511cfb0e3b33c6d7984e6d9fa2affbf72  inbox.apk" | sha256sum --check
-          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.15.0/JX-SMS-Inbox-0.15.apk -o update.apk
-          echo "d4867d517741a1a8a73d5cb9dc18f66bf4bdfbe1264eaf55ae947200162d5bd8  update.apk" | sha256sum --check
+          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.15.0/JX-SMS-Inbox-0.15.apk -o inbox.apk
+          echo "d4867d517741a1a8a73d5cb9dc18f66bf4bdfbe1264eaf55ae947200162d5bd8  inbox.apk" | sha256sum --check
+          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.16.0/JX-SMS-Inbox-0.16.apk -o update.apk
+          echo "210a2183192ef30a8bcb2ed28a321fc9dbbeb7c14f0cf13304bc766f24eba2a5  update.apk" | sha256sum --check
       - run: python3 -m pip install zxing-cpp Pillow cryptography
       - name: Enable emulator acceleration
         run: sudo chmod 666 /dev/kvm

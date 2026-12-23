@@ -45,7 +45,14 @@ def phone(url, options):
             req=options['body']
             op=req['op']
             tools_seen.append(op)
+            if op=='lines':
+                return {'data':dict(status='ok',lines=[dict(id='line2',label='SIM 2')])}
+            if op=='browse':
+                assert req['tree']=='folder'
+                root=req.get('dir') in ('root','up')
+                return {'data':dict(status='ok',depth=0 if root else 1,offset=0,more=False,rows=[dict(id='docs',folder=True,name='Docs')] if root else [dict(id='abc',name='example.txt',size=2,folder=False,available=True)])}
             if op=='prepare':
+                assert req['line']=='line2'
                 assert req['number']=='+12025550123'
                 return {'data':dict(status='ok',ticket='fake-ticket')}
             if op=='dial':
@@ -54,7 +61,7 @@ def phone(url, options):
             if op=='frame':
                 return {'data':dict(status='ok',jpeg='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')}
             if op=='write':assert req['text']=='sample'
-            return {'data':dict(status='ok',screen=True,notes=True,text=req.get('text','test'),controls=True,flash=True,files=[dict(id='abc',name='example.txt',size=2)])}
+            return {'data':dict(status='ok',screen=True,tree="folder",notes=True,text=req.get('text','test'),controls=True,flash=True,files=[dict(id='abc',name='example.txt',size=2)])}
         if path=='shared-file':
             assert parse_qs(urlsplit(url).query)['id']==['abc']
             return {'data':{}}
@@ -196,13 +203,21 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#torchOn')
     page.locator('#toolsInfo',has_text='ثبت شد').wait_for()
     assert 'torch' in tools_seen
-    page.fill('#noteText','sample')
-    page.click('#noteSend')
-    page.locator('#noteState',has_text='ثبت شد').wait_for()
     page.click('#viewScreen')
     page.wait_for_selector('#castFrame')
     page.click('#viewScreen')
     assert not page.is_visible('#castFrame')
+    page.click('#panelBack')
+    page.click('#notesApp')
+    page.fill('#noteText','sample')
+    page.locator('#noteState',has_text='ذخیره شد').wait_for()
+    assert tools_seen.count('write')==1
+    page.click('#panelBack')
+    page.click('#filesApp')
+    page.click('#folderRows .fileRow')
+    page.locator('#folderRows',has_text='example.txt').wait_for()
+    page.click('#folderUp')
+    page.locator('#folderRows',has_text='Docs').wait_for()
     if os.getenv('JX_BROWSER')!='webkit':
         page.once('dialog',lambda dialog:dialog.accept())
         with page.expect_download() as downloading:
@@ -230,7 +245,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#callApp')
     page.wait_for_selector('#callHistory .missed')
     expect(page.locator('.callItem.outgoing')).to_contain_text('۷ دقیقه ۴۴ ثانیه')
+    expect(page.locator('#callHistory .missed')).to_contain_text('Fixture')
     page.click('#callHistory .missed')
+    page.select_option('#voiceLine','line2')
     assert page.input_value('#dialNumber')=='+12025550123'
     call_button=page.locator('#dialSubmit').bounding_box()
     assert call_button['y']+call_button['height']<=667
@@ -243,6 +260,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('[data-page=peoplePane]')
     page.fill('#callSearch','Fixture')
     page.click('#callPeople .personLine')
+    page.select_option('#voiceLine','line2')
     page.once('dialog',lambda dialog:dialog.accept())
     page.click('#dialSubmit')
     page.locator('#dialResult',has_text='سپرده').wait_for()
@@ -356,6 +374,16 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.fill('#query','آزمایشی')
     page.click('.row')
     assert not page.is_visible('#msgPrefs')
+    page.evaluate('''() => {
+      const original=rows;
+      rows=[{sender:thread,body:'رمز یکبار مصرف ۱۲۳۴۵۶',date:100,id:'fixture-code',sent:false}];
+      render();
+      if(document.querySelectorAll('.localCopy').length!==1)throw Error('Missing local copy');
+      rows[0].body='سفارش ۱۲۳۴۵۶';
+      render();
+      if(document.querySelector('.localCopy'))throw Error('Unrelated number');
+      rows=original;render();
+    }''')
     page.click('#identity')
     page.fill('#nickname','نام تازه')
     expect(page.locator('#profileName')).to_have_text('نام تازه')

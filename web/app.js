@@ -434,6 +434,19 @@ function render() {
       const item = document.createElement('article');
       if (row.sent) item.className = 'sent';
       item.append(element('p',row.body),time);
+      if(!row.sent && /رمز|ورود|یک.?بار|تأیید|تایید|احراز|کد امنیتی|otp|verification|passcode|login|sign.?in|security code/i.test(row.body)){
+        const codes=ascii(row.body).match(/\d+/g)||[];
+        if(codes.length===1 && /^\d{4,8}$/.test(codes[0])){
+          const copy=element('button',tr('کپی کد'),'localCopy');
+          copy.onpointerdown=copy.onkeydown=e=>e.stopPropagation();
+          copy.onclick=async e=>{
+            e.stopPropagation();
+            try{await navigator.clipboard.writeText(codes[0]);copy.textContent=tr('کپی شد.');}
+            catch{copy.textContent=tr('اجازهٔ کپی در مرورگر را بررسی کن.');}
+          };
+          item.append(copy);
+        }
+      }
       bindActions(item,row);
       list.append(item);
       continue;

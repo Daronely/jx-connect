@@ -65,16 +65,36 @@ final class PhoneActions implements InboxHost.CompanionActions {
         service.getSystemService(android.app.ActivityManager.class).getMemoryInfo(ram);
         return out.put("free",disk.getAvailableBytes()).put("total",disk.getTotalBytes()).put("ram",ram.totalMem).put("available",ram.availMem);
     }
+    private String contact(String number){
+        InboxHost host=service.host;
+        if(number==null||number.isEmpty()||host==null||!host.contactsEnabled())return null;
+        android.net.Uri uri=android.net.Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI,android.net.Uri.encode(number));
+        try(Cursor c=service.getContentResolver().query(uri,new String[]{"display_name","number"},null,null,null)){
+            while(c!=null&&c.moveToNext()){
+                String candidate=c.getString(1),name=c.getString(0);
+                if(name!=null&&!name.trim().isEmpty()&&candidate!=null&&TelegramSettings.normalize(candidate).equals(TelegramSettings.normalize(number)))return name;
+            }
+        }catch(RuntimeException ignored){}
+        return null;
+    }
     private JSONObject history() throws JSONException{
         JSONObject out=new JSONObject();
         if(!prefs.getBoolean("history",false)||service.checkSelfPermission(android.Manifest.permission.READ_CALL_LOG)!=0)return out.put("status","off");
+        Map<String,String> resolved=new HashMap<>();
         JSONArray rows=new JSONArray();
         try(Cursor c=service.getContentResolver().query(Calls.CONTENT_URI,
             new String[]{Calls.DATE,Calls.TYPE,Calls.DURATION,Calls.NUMBER,Calls.CACHED_NAME,Calls.NUMBER_PRESENTATION},null,null,Calls.DATE+" DESC")){
             if(c==null)return out.put("status","failed");
             while(rows.length()<50 && c.moveToNext()){
                 JSONObject row=new JSONObject().put("date",c.getLong(0)).put("type",c.getInt(1)).put("duration",c.getLong(2));
-                if(c.getInt(5)==Calls.PRESENTATION_ALLOWED)row.put("number",c.getString(3)).put("name",c.getString(4));
+                if(c.getInt(5)==Calls.PRESENTATION_ALLOWED){
+                    String number=c.getString(3),name=c.getString(4);
+                    if(name==null||name.trim().isEmpty()){
+                        if(!resolved.containsKey(number))resolved.put(number,contact(number));
+                        name=resolved.get(number);
+                    }
+                    row.put("number",number).put("name",name);
+                }
                 rows.put(row);
             }
         }

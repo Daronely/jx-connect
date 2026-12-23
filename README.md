@@ -1,8 +1,8 @@
 # JX Connect
 
-[0.15 setup in Persian](docs/SMS-FA.md) · [Android and Windows downloads](https://github.com/Daronely/jx-connect/releases/tag/v0.15.0) · [Optional Worker](relay/worker.mjs)
+[0.16 setup in Persian](docs/SMS-FA.md) · [Android and Windows downloads](https://github.com/Daronely/jx-connect/releases/tag/v0.16.0) · [Optional Worker](relay/worker.mjs)
 
-Lite 0.15 adds confirmed Android calls, screen preview, selected-file download, text exchange and quick controls. Cellular audio stays on Android.
+Lite 0.16 adds SIM selection, a folder browser, shared text autosave and local verification-code copying. It retains confirmed Android calls, screen preview, selected-file download, text exchange and quick controls. Cellular audio stays on Android.
 
 Lite hosts the inbox in a visible foreground service. The paired phone panel offers device status, optional audio controls, recent calls and active notifications. Separate opt-ins can forward SMS and notification text via Cloudflare and Telegram. Bot chats lack end-to-end encryption and filtering can miss sensitive content. See [privacy and setup](docs/TELEGRAM-FA.md). Outgoing Telegram replies require explicit confirmation.
 

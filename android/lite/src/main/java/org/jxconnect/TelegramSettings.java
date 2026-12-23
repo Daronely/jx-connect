@@ -108,6 +108,7 @@ final class TelegramSettings {
         names.setText(old.optString("names"));
         CheckBox sms = option(list,"هشدار پیامک",old.optBoolean("sms",true));
         CheckBox full=option(list,"ارسال متن پیامک به ربات شخصی",old.optBoolean("full"));
+        CheckBox loginAlert=option(list,"🔐 هشدار ورود با دکمهٔ باز کردن صندوق محلی (بدون ارسال کد)",old.optBoolean("loginAlert"));
         CheckBox notices=option(list,"ارسال متن اعلان‌های مجاز به تلگرام و امکان پاسخ مستقیم",old.optBoolean("notices"));
         full.setOnCheckedChangeListener((b,on)->{if(on)sms.setChecked(true);});
         sms.setOnCheckedChangeListener((b,on)->{if(!on)full.setChecked(false);});
@@ -136,7 +137,7 @@ final class TelegramSettings {
                 if (replies.isChecked() && (!sms.isChecked() || !lookup.isChecked())) {names.setError("هشدار پیامک و نام مخاطبین گوشی را فعال کن");return;}
                 if (!url.equals(old.optString("relay")) && token.getText().length()==0) {token.setError("برای تغییر مسیر، توکن را دوباره وارد کن");return;}
                 JSONObject cfg = new JSONObject().put("token",t).put("relay",url).put("names",book)
-                    .put("full",full.isChecked()).put("notices",notices.isChecked()).put("lookup",lookup.isChecked()).put("sms",sms.isChecked()).put("calls",calls.isChecked()).put("replies",replies.isChecked());
+                    .put("loginAlert",loginAlert.isChecked()).put("full",full.isChecked()).put("notices",notices.isChecked()).put("lookup",lookup.isChecked()).put("sms",sms.isChecked()).put("calls",calls.isChecked()).put("replies",replies.isChecked());
                 SharedPreferences.Editor edit = prefs.edit();
                 if (!t.equals(old.optString("token")) || !url.equals(old.optString("relay")) || !prefs.contains("owner")) {
                     edit.clear().putString("pair",UUID.randomUUID().toString().replace("-",""))

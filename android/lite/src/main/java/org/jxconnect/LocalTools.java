@@ -17,12 +17,14 @@ final class LocalTools {
     final String session=UUID.randomUUID().toString();
     private final Map<String,Uri> files=new LinkedHashMap<>();
     private JSONArray listing=new JSONArray();
+    final SharedTree tree=new SharedTree();
+    final CallLines lines;
     String note="";
     private String torchId, ticket, phone;
     private long expires,lastCall=-30000,lastPrompt=-3000;
     private int calls;
     private boolean closed;
-    LocalTools(SharingService s){service=s;prefs=s.getSharedPreferences("network",0);}
+    LocalTools(SharingService s){service=s;lines=new CallLines(s);prefs=s.getSharedPreferences("network",0);}
     static LocalTools active(){
         SharingService s=SharingService.current;
         InboxHost h=s==null?null:s.host;
@@ -53,6 +55,7 @@ final class LocalTools {
     java.io.InputStream file(String id){
         Uri uri;
         synchronized(this){uri=files.get(id);}
+        if(uri==null)uri=tree.file(id);
         if(uri==null||this!=active())return null;
         try{
             java.io.InputStream stream=service.getContentResolver().openInputStream(uri);
@@ -60,7 +63,7 @@ final class LocalTools {
             return new java.io.FilterInputStream(stream){
                 private long remaining=64L*1024*1024;
                 @Override public int read(byte[] b,int off,int len)throws java.io.IOException{
-                    synchronized(LocalTools.this){if(closed||!files.containsKey(id)||remaining==0)return -1;}
+                    synchronized(LocalTools.this){if(closed||(!files.containsKey(id)&&tree.file(id)==null)||remaining==0)return -1;}
                     int n=super.read(b,off,(int)Math.min(remaining,len));
                     if(n>0)remaining-=n;
                     return n;
@@ -83,16 +86,18 @@ final class LocalTools {
         }
         throw new IllegalStateException();
     }
-    private JSONObject settings(boolean wifi)throws Exception{
+    private JSONObject settings(String op)throws Exception{
         long now=SystemClock.elapsedRealtime();
         if(now-lastPrompt<3000)return result("wait");
         NotificationManager m=service.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel("controls","درخواست آیفون",NotificationManager.IMPORTANCE_HIGH));
         if(!m.areNotificationsEnabled()||m.getNotificationChannel("controls").getImportance()==0)return result("blocked");
-        Intent intent=new Intent(wifi?Settings.ACTION_WIFI_SETTINGS:Settings.ACTION_BLUETOOTH_SETTINGS);
-        PendingIntent open=PendingIntent.getActivity(service,75,intent,PendingIntent.FLAG_IMMUTABLE);
+        boolean wifi=op.equals("wifi"),screen=op.equals("screen");
+        Intent intent=screen?new Intent(service,ScreenConsent.class).putExtra("session",session):
+            new Intent(wifi?Settings.ACTION_WIFI_SETTINGS:Settings.ACTION_BLUETOOTH_SETTINGS);
+        PendingIntent open=PendingIntent.getActivity(service,75,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         m.notify(75,new Notification.Builder(service,"controls").setContentTitle("JX Connect")
-            .setContentText(wifi?"برای تنظیم وای‌فای لمس کن":"برای تنظیم بلوتوث لمس کن")
+            .setContentText(screen?"برای تأیید اشتراک صفحه لمس کن":wifi?"برای تنظیم وای‌فای لمس کن":"برای تنظیم بلوتوث لمس کن")
             .setSmallIcon(android.R.drawable.ic_menu_preferences).setAutoCancel(true)
             .setTimeoutAfter(45000).setContentIntent(open).build());
         lastPrompt=now;return result("prompt");
@@ -105,11 +110,15 @@ final class LocalTools {
         boolean flash=permitted("flash",android.Manifest.permission.CAMERA);
         boolean controls=prefs.getBoolean("controls",false);
         switch(op){
+            case "browse":return tree.browse(service.getContentResolver(),d);
+            case "screen":return settings(op);
+            case "lines":return result("ok").put("lines",dial?lines.list():new JSONArray()).put("dial",dial);
             case "prepare":
                 phone=null;ticket=null;
                 if(!dial)return result("off");
                 String number=d.getString("number");
                 if(!number.matches("[+]?[0-9]{8,15}"))return result("invalid");
+                if(!lines.select(d.optString("line")))return result("unavailable");
                 phone=number;ticket=UUID.randomUUID().toString();expires=now+45000;
                 return result("ok").put("ticket",ticket);
             case "dial":
@@ -118,11 +127,13 @@ final class LocalTools {
                 if(now-lastCall<15000||calls>=30)return result("wait");
                 TelecomManager tm=service.getSystemService(TelecomManager.class);
                 if(tm==null||android.telephony.PhoneNumberUtils.isEmergencyNumber(phone))return result("blocked");
+                Bundle extras=lines.consume();
+                if(extras==null)return result("unavailable");
                 calls++;lastCall=now;
-                tm.placeCall(Uri.fromParts("tel",phone,null),new Bundle());
+                tm.placeCall(Uri.fromParts("tel",phone,null),extras);
                 return result("submitted");
             case "wifi":case "bluetooth":
-                return controls?settings(op.equals("wifi")):result("off");
+                return controls?settings(op):result("off");
             case "torch":
                 if(!flash)return result("off");
                 torch(d.getBoolean("on"));break;
@@ -137,11 +148,11 @@ final class LocalTools {
         }
         boolean notes=prefs.getBoolean("notes",false);
         return result("ok").put("dial",dial).put("controls",controls).put("flash",flash)
-            .put("notes",notes).put("text",notes?note:"").put("files",listing)
+            .put("notes",notes).put("text",notes?note:"").put("files",listing).put("tree",tree.stamp())
             .put("screen",MirrorService.running(session));
     }
     synchronized void close(){
-        closed=true;files.clear();note="";ticket=null;phone=null;
+        closed=true;tree.set(null);files.clear();note="";ticket=null;phone=null;
         MirrorService.finish(session);
         service.getSystemService(NotificationManager.class).cancel(75);
         try{torch(false);}catch(Exception ignored){}

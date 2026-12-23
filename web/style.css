@@ -743,3 +743,24 @@ article.sent{border-radius:22px 22px 7px 22px;box-shadow:inset 0 1px 2px #fff9,i
 #callsPage .dialActions{margin:8px auto}
 #dialResult:not(:empty){border-radius:16px;background:var(--surface);padding:10px;margin:6px}
 #callsPage #plusKey,#callsPage #eraseKey{color:var(--blue);background:var(--frost)}
+
+#hub #filesApp .appIcon{background:linear-gradient(145deg,#66ddff,#1777eb 70%,#2650bf);--accent:#087ffa55}
+#hub #notesApp .appIcon{background:linear-gradient(145deg,#ffdc69,#ffad2c 58%,#f4811f);--accent:#ee961f55}
+.transfer .glass{padding:14px;border-radius:22px;margin:14px 0;overflow-wrap:anywhere}
+.transfer p,.transfer small{font-size:14px;line-height:1.85}
+.transfer .pages{display:flex;gap:7px;margin:12px 0 0}
+.transfer button,article .localCopy{border-radius:18px;min-height:44px;color:var(--blue);background:var(--frost);font-size:15px;padding:7px 12px}
+.transfer .pages button{flex:1}
+.transfer #folderRows{padding:0 14px;overflow:hidden}
+.transfer #folderRows:empty{display:none}
+.transfer .fileRow{display:grid;align-items:center;grid-template-columns:30px 1fr auto;gap:10px;text-align:start;width:100%;background:none;min-height:54px;padding:8px 0;border-radius:0;color:var(--ink)}
+.transfer .fileRow+.fileRow{border-top:1px solid var(--line)}
+.transfer .fileRow span{display:grid;place-items:center;background:var(--frost);color:var(--blue);border-radius:10px;font:600 22px/32px system-ui}
+.transfer .fileRow b{font-weight:500;overflow-wrap:anywhere}
+.transfer .fileRow small{color:var(--muted);direction:ltr;font-size:12px}
+.transfer .fileRow:disabled{opacity:.55}
+#folderPath{overflow-wrap:anywhere;margin:8px 3px}
+#noteText{resize:vertical;min-height:140px;margin:10px 0;line-height:1.85}
+#voiceLine{display:block;width:100%;background:var(--frost);color:var(--ink);padding:7px 12px;border-radius:18px;border:1px solid var(--glow);font:inherit;margin-bottom:6px;min-height:42px}
+#voiceLine option{background:var(--surface)}
+article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px}

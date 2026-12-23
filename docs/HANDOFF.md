@@ -1,5 +1,13 @@
 # Project handoff
 
+## Lite 0.16 (16) and hosted 0.16.0
+
+Built on 4fe1d0a. CallLines maps random per-session IDs to call-capable SIM PhoneAccountHandles. A dial ticket binds the requested number and line. Revalidate before placeCall and reject a vanished line. Android can still prompt. Call history uses the web contact directory, aliases and permitted PhoneLookup when a cached name is absent. Test dual SIM and OEM behavior on a real device.
+
+LocalTools adds lines, browse and screen operations. SharedTree uses a session-scoped Android picker tree, opaque child IDs, 80-item pages and the existing download size limit. ScreenConsent is a non-exported activity launched from a user-tapped notification. Android MediaProjection approval is still mandatory. No ADB server, accessibility control or clipboard background access. The PWA sends only edits to its shared field. Preserve rightward swipe and vertical scrolling.
+
+Telegram previews use separate opt-ins. The optional login notice is generic with a fixed public URL. Keep code copying in the local conversation. Worker unchanged. Do not log real payloads. Test status when notifications are denied and in Telegram's isolated browser. Hardware behavior requires user testing.
+
 ## Lite 0.15 (15) and hosted 0.15.0
 
 Based on b02302b. Preserve the 0.14 bilingual UI. SMS mirroring and notice mirroring are separate owner opt-ins. Never infer consent from the generic alert switch. Unknown SMS is preview-only, irrespective of legacy unknown or manual alias settings. TelegramBridge rechecks Android contacts before submission. No Worker API changes from 0.12. See docs/TELEGRAM-FA.md.
