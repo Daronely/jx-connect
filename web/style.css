@@ -136,7 +136,7 @@ button svg,button svg *{pointer-events:none}
 }
 .dark #device{background:radial-gradient(ellipse at 16% 80%,#0bafffb8,transparent 55%),radial-gradient(ellipse at 90% 0,#6554de85,transparent 65%),linear-gradient(110deg,#144cd0a3,#142563bb)}
 .deviceArt{position:absolute;inset:0 auto 0 0;width:38%;pointer-events:none}
-.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.17.1) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
+.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.17.2) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
 .orb,.orb:after{position:absolute;border-radius:50%;transform:rotate(-28deg);border:1px solid #dcffff78;border-top-color:#fff2}
 .orb{left:-25%;width:150%;top:19%;height:66%;background:linear-gradient(25deg,#9affff44,transparent 48%);box-shadow:0 0 12px #54edff4a}
 .orb:after{content:"";inset:-15% -8%;transform:rotate(2deg);opacity:.55}
@@ -625,11 +625,24 @@ article.sent{border-radius:22px 22px 7px 22px;box-shadow:inset 0 1px 2px #fff9,i
 #profileFields p{margin:3px 0 5px}
 #actions #copyItem{display:flex;align-items:center;justify-content:center;gap:8px}
 #copyItem svg{width:19px;height:19px}
+/* Only the message history and a long draft scroll during text entry. */
+html.editingMessage,html.editingMessage body{overflow:hidden;overscroll-behavior:none}
+#draft{font-size:16px;min-width:0;overflow-y:auto;overscroll-behavior:contain}
+.shortChat.conversation #identity{flex-direction:row;gap:6px}
+.shortChat.conversation #portrait .avatar{width:32px;height:32px;font-size:14px}
+.shortChat.conversation .titleText{max-width:calc(100% - 44px);margin-top:0}
+#inbox.shortChat.conversation header{padding-block:4px}
+.shortChat.conversation #composer{margin-bottom:4px;padding:4px}
+.shortChat.conversation #draft{max-height:clamp(35px,calc(var(--height) - 235px),81px)}
+.shortChat.conversation #simWrap{margin-bottom:3px}
+.shortChat.conversation #sim{min-height:30px;margin-block:0}
+.tinyChat.conversation #composer{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
+.tinyChat.conversation #controls{flex:1;min-width:0}
+.tinyChat.conversation #simWrap{max-width:36%;margin:0;padding:0 6px}
+.tinyChat.conversation #sim{min-width:0;margin:0;padding:0}
+.tinyChat.conversation #simWrap svg:last-child{display:none}
+.tinyChat.conversation #feedback:not(:empty){width:100%;margin-top:0}
 @media(max-height:528px){
- .conversation #identity{flex-direction:row;gap:6px}
- .conversation #portrait .avatar{width:32px;height:32px;font-size:14px}
- .conversation .titleText{max-width:calc(100% - 44px);margin-top:0}
- #inbox.conversation header{padding-block:4px}
  #profileAvatar .avatar{width:45px;height:45px;font-size:18px}
  #profileFields{gap:2px;padding-top:3px}
  #profileName{font-size:17px}

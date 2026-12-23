@@ -1,5 +1,9 @@
 # Project handoff
 
+## Hosted 0.17.2 with Lite 0.16
+
+Chat follows visual viewport resizing and panning together. Keep the compact composer, reading position and draft when the keyboard opens. Hosted tests simulate iOS viewport offsets and keyboard heights. Verify the native keyboard on an iPhone separately.
+
 ## Hosted 0.17.1 with Lite 0.16 (16)
 
 Based on 6ef4a27. This is a hosted UI patch. No Android install, signing, pairing or protocol changes. Keep the six specification icons physically left of their labels in both locales. Sound modes use a checkmark and color. Mode and volume feedback must reflect the Android response. The transparent native ranges support keyboard and accessibility. The surrounding track handles a horizontal drag and allows vertical panning. A failed write restores the last confirmed reading until the next poll. Leaving the panel invalidates outstanding audio work and clears errors.

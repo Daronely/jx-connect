@@ -542,6 +542,51 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert page.locator('article p').all_text_contents() == ['شروع گفتگو','پیام آزمایشی','<b>synthetic</b>']
     assert page.locator('article.sent').count() == 1
     assert page.locator('#draft').bounding_box()['y'] > page.locator('article').last.bounding_box()['y']
+    # Simulate iOS keyboard resize and pan independently of the layout viewport.
+    page.evaluate("""async () => {
+      const draft=$('draft'), list=$('messages'), view=visualViewport;
+      const frame=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      const original=rows;
+      rows=Array.from({length:36},(_,i)=>({...original[1],id:String(i)}));
+      render();
+      list.scrollTop=list.scrollHeight;
+      draft.focus();
+      await frame();
+      async function keyboard(height,offset) {
+        Object.defineProperties(view,{height:{configurable:true,value:height},
+          offsetTop:{configurable:true,value:offset}});
+        view.dispatchEvent(new Event('resize'));
+        view.dispatchEvent(new Event('scroll'));
+        await frame();
+        const header=$('inbox').querySelector('header').getBoundingClientRect();
+        const bottom=$('composer').getBoundingClientRect().bottom;
+        if(Math.abs(header.top-offset)>1 || bottom>offset+height+1 ||
+           bottom<offset+height-12 || list.clientHeight<30)
+          throw Error('keyboard bounds '+[height,offset,header.top,bottom,list.clientHeight]);
+      }
+      await keyboard(620,34);
+      await keyboard(362,165);
+      draft.value='پیام آزمایشی\\n'.repeat(7);
+      draft.dispatchEvent(new Event('input'));
+      await keyboard(317,211);
+      if(list.scrollHeight-list.scrollTop-list.clientHeight>2)throw Error('lost latest message');
+      list.scrollTop=100;
+      await keyboard(295,192);
+      if(Math.abs(list.scrollTop-100)>2)throw Error('jumped away from reading position');
+      await keyboard(185,110);
+      if(!draft.value.includes('آزمایشی'))throw Error('lost draft');
+      draft.value='';
+      draft.dispatchEvent(new Event('input'));
+      draft.blur();
+      delete view.height;
+      delete view.offsetTop;
+      view.dispatchEvent(new Event('resize'));
+      await frame();
+      if(document.documentElement.classList.contains('editingMessage') ||
+         $('inbox').classList.contains('shortChat'))throw Error('keyboard layout did not reset');
+      rows=original;
+      render();
+    }""")
     page.evaluate('''() => {
         const node = document.getElementById("messages");
         function touch(type,x,y) {

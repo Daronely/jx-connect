@@ -770,7 +770,7 @@ function listContacts() {
     pick.onclick = () => {
       closePicker();
       enter(number,original,shared);
-      if (!$('controls').hidden) $('draft').focus();
+      if (!$('controls').hidden) $('draft').focus({preventScroll:true});
     };
     box.append(pick);
   }
@@ -952,32 +952,53 @@ $('changeIp').onclick = () => {
 };
 
 
-// Safari 15 changes its visual viewport while the software keyboard is open.
+// iOS can pan the visual viewport without resizing the layout viewport.
+// Apply its height and offset together, including intermediate keyboard frames.
+let viewportFrame=0, settleTimer;
 function fitViewport() {
-  const list = $('messages');
-  const pinned = thread !== null && list.scrollHeight-list.scrollTop-list.clientHeight < 12;
-  const view = window.visualViewport;
-  if(view && view.height<120)return;
-  const root = document.documentElement;
-  root.style.setProperty('--height',(view ? view.height : innerHeight)+'px');
-  root.style.setProperty('--top',(view && innerHeight-view.height > 70 ? Math.max(0,view.offsetTop) : 0)+'px');
-  if (pinned && document.activeElement === $('draft')) list.scrollTop = list.scrollHeight;
+  const view=window.visualViewport;
+  const height=view ? view.height : innerHeight;
+  if(height<100)return;
+  const root=document.documentElement;
+  const chat=thread!==null && !$('inbox').hidden;
+  const typing=chat && document.activeElement===$('draft');
+  const top=view ? Math.max(0,view.offsetTop) : 0;
+  const list=$('messages');
+  const pinned=chat && list.scrollHeight-list.scrollTop-list.clientHeight<12;
+  const previous=list.scrollTop;
+  root.classList.toggle('editingMessage',typing);
+  root.style.setProperty('--height',height+'px');
+  root.style.setProperty('--top',top+'px');
+  // Height media queries still see the full screen on iOS.
+  $('inbox').classList.toggle('shortChat',height<530);
+  $('inbox').classList.toggle('tinyChat',height<265);
+  if(chat)list.scrollTop=pinned ? list.scrollHeight : previous;
 }
-fitViewport();
-if (window.visualViewport) {
-  visualViewport.addEventListener('resize',fitViewport);
-  visualViewport.addEventListener('scroll',fitViewport);
+function scheduleViewport(){
+  if(viewportFrame)return;
+  viewportFrame=requestAnimationFrame(()=>{
+    viewportFrame=0;
+    fitViewport();
+  });
 }
-window.addEventListener('resize',fitViewport);
-let settleTimer;
 function settle() {
   clearTimeout(settleTimer);
-  requestAnimationFrame(fitViewport);
-  settleTimer = setTimeout(()=>{
-    if (document.activeElement?.tagName !== 'TEXTAREA' && !$('inbox').hidden) window.scrollTo(0,0);
-    fitViewport();
-  },350);
+  scheduleViewport();
+  // Safari sometimes reports its final offset after the last resize event.
+  settleTimer=setTimeout(()=>{
+    if(!$('inbox').hidden && (window.scrollY || window.scrollX) &&
+       (document.activeElement===$('draft') || !document.activeElement?.matches('input,textarea,select')))window.scrollTo(0,0);
+    scheduleViewport();
+  },400);
 }
+fitViewport();
+if(window.visualViewport){
+  visualViewport.addEventListener('resize',scheduleViewport);
+  visualViewport.addEventListener('scroll',scheduleViewport);
+}
+window.addEventListener('resize',scheduleViewport);
+window.addEventListener('orientationchange',settle);
+$('draft').addEventListener('focus',settle);
 document.addEventListener('focusout',settle);
 window.addEventListener('pageshow',settle);
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) settle(); });
