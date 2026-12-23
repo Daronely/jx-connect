@@ -69,10 +69,22 @@ def phone(url, options):
             return {'data':dict(status='ok',model='Mock Galaxy S25 Ultra 5G',android='16',battery=75,temperature=31,cores=8,free=1,total=2,ram=3,available=1)}
         if path=='audio':
             command=options.get('body') or {}
-            if command.get('command')=='volume':
-                audio_commands.append(command)
-                volumes[command['stream']]=command['value']
-            return {'data':dict(status='ok',mode=2,volumes=[dict(max=10,value=n) for n in volumes],playing=command.get('command')=='find')}
+            if not audio_state['enabled']:
+                return {'data':dict(status='off')}
+            if command and audio_state['fail']:
+                return {'status':503}
+            blocked=bool(command and audio_state['blocked'])
+            if not blocked:
+                op=command.get('command')
+                if op=='volume':
+                    audio_commands.append(command)
+                    volumes[command['stream']]=command['value']
+                elif op=='mode':
+                    audio_state['mode']=command['value']
+                elif op in ('find','stop'):
+                    audio_state['playing']=op=='find'
+            return {'data':dict(status='blocked' if blocked else 'ok',mode=audio_state['mode'],
+                                volumes=[dict(max=10,value=n) for n in volumes],playing=audio_state['playing'])}
         if path=='notices':
             return {'data':dict(status='ok',rows=[dict(id='x',app='Example',date=1234,title='Test',body='<b>plain</b>',clear=True,reply=True,read=False)])}
         if path=='notice-action':
@@ -114,6 +126,7 @@ def phone(url, options):
 
 
 audio_commands, volumes = [], [5,5,5]
+audio_state=dict(mode=2,playing=False,enabled=True,blocked=False,fail=False)
 approved = False
 thumbs, call_status = [], 'ringing'
 public, resumes, move, revoked = None, 0, False, False
@@ -164,6 +177,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
             const style=getComputedStyle(title);
             return box.top>=$('live').getBoundingClientRect().bottom-1 &&
                 box.bottom<=$('refreshPhone').getBoundingClientRect().top+1 &&
+                $('inbox').scrollWidth<=$('inbox').clientWidth+1 &&
                 title.scrollWidth<=title.clientWidth+1 &&
                 (innerWidth!==375 || (parseFloat(style.fontSize)<21 && box.height<parseFloat(style.lineHeight)+1));
         }''')
@@ -200,8 +214,41 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.wait_for_selector('#locate')
     assert page.locator('#power').get_attribute('value')=='75'
     assert page.get_attribute('#batteryFill','width')=='64.5'
-    assert page.locator('#ringer button svg').count()==3
+    assert page.locator('#ringer button svg:first-child').count()==3
     assert 'گزارش نمی‌شود' in page.inner_text('#stats')
+    # The SVG is physically left of the text in both directions.
+    def check_device_layout():
+        assert page.evaluate("""() => {
+            const labels = document.querySelectorAll('#stats .metric span,.streamLabel');
+            return labels.length===9 && [...labels].every(node=>{
+                const icon=node.querySelector('svg').getBoundingClientRect();
+                const name=node.querySelector('bdi').getBoundingClientRect();
+                return icon.width>0 && icon.right<name.left && name.right<=innerWidth;
+            }) && $('accessPanel').scrollWidth<=$('accessPanel').clientWidth+1;
+        }""")
+    check_device_layout()
+    modes=page.locator('#ringer button')
+    def selected_mode(index):
+        expect(modes.nth(index)).to_have_attribute('aria-pressed','true')
+        expect(page.locator('#ringer [aria-pressed=true]')).to_have_count(1)
+        expect(modes.nth(index)).to_be_enabled()
+    selected_mode(2)
+    for mode in [1,0,2]:
+        modes.nth(mode).click()
+        selected_mode(mode)
+        assert audio_state['mode']==mode
+    audio_state['blocked']=True
+    modes.first.click()
+    expect(page.locator('#soundInfo')).to_contain_text('تأیید نشد')
+    selected_mode(2)
+    audio_state['blocked']=False
+    audio_state['enabled']=False
+    page.click('#panelSync')
+    expect(page.locator('#mix')).to_be_hidden()
+    audio_state['enabled']=True
+    page.click('#panelSync')
+    expect(page.locator('#mix')).to_be_visible()
+    expect(page.locator('#soundInfo')).to_contain_text('۱۵')
     # Drag across each stream. A poll during the gesture must not roll back
     # the thumb, post a command early, or trigger the swipe-back handler.
     for stream in range(3):
@@ -219,8 +266,69 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         expect(slider).to_be_enabled()
         assert audio_commands[stream]==dict(command='volume',stream=stream,value=10)
         assert page.is_visible('#locate')
+    # A cancelled drag and a failed write must preserve the last confirmed level.
+    first=page.locator('.volumeTrack').first
+    slider=first.locator('input')
+    if os.getenv('JX_BROWSER')!='webkit':
+        first.scroll_into_view_if_needed()
+        box=first.bounding_box()
+        for phase,fraction in [('Start',.85),('Move',.32),('Cancel',None)]:
+            points=[] if fraction is None else [dict(x=box['x']+fraction*box['width'],y=box['y']+24)]
+            cdp.send('Input.dispatchTouchEvent',dict(type='touch'+phase,touchPoints=points))
+        expect(slider).to_have_value('10')
+        assert len(audio_commands)==3
+        page.set_viewport_size(dict(width=375,height=515))
+        first.evaluate("el=>el.scrollIntoView({block:'center'})")
+        pan_on_button('#accessPanel','#levels .volumeRow:first-child .volumeTrack',-120)
+        assert len(audio_commands)==3
+        expect(slider).to_have_value('10')
+        page.set_viewport_size(dict(width=375,height=667))
+    slider.focus()
+    for value in [9,8]:
+        page.keyboard.press('ArrowLeft')
+        expect(slider).to_have_value(str(value))
+        expect(slider).to_be_enabled()
+        expect(slider).to_be_focused()
+        assert volumes[0]==value
+    page.keyboard.press('End')
+    expect(slider).to_be_enabled()
+    expect(slider).to_have_value('10')
+    audio_state['fail']=True
+    first.click()
+    expect(page.locator('#soundInfo')).to_contain_text('نامشخص')
+    expect(slider).to_have_value('10')
+    assert first.evaluate('el=>el.style.getPropertyValue("--ratio")')=='1'
+    audio_state['fail']=False
     page.click('#locate')
     page.locator('#locate',has_text='قطع').wait_for()
+    assert audio_state['playing']
+    page.click('#locate')
+    expect(page.locator('#locate')).to_contain_text('پخش')
+    assert not audio_state['playing']
+    # Keep a write pending during navigation and return it after reopening.
+    # It must neither lock the new controls nor overwrite the current mode.
+    page.evaluate("""() => {
+        const original=window.fetch;
+        window.fetch=(url,options)=>{
+            if (String(url).endsWith('/audio') && options?.method==='POST') {
+                window.fetch=original;
+                return new Promise(resolve=>window.releaseAudio=()=>resolve(new Response(JSON.stringify({
+                    status:'ok',mode:0,playing:true,volumes:[{max:10,value:1}]
+                }))));
+            }
+            return original(url,options);
+        };
+    }""")
+    modes.first.click()
+    expect(modes.first).to_be_disabled()
+    page.click('#panelBack')
+    page.click('#device')
+    page.wait_for_selector('#locate')
+    selected_mode(2)
+    page.evaluate('window.releaseAudio()')
+    expect(slider).to_have_value('10')
+    selected_mode(2)
+    expect(page.locator('#locate')).to_contain_text('پخش')
     def swipe_panel(start,end):
         page.locator('#accessPanel').evaluate('''(el,[start,end])=>{
             for(const [type,x] of [['touchstart',start],['touchend',end]]){
@@ -485,6 +593,15 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('[data-lang=en]')
     assert page.locator('html').get_attribute('dir')=='ltr'
     assert 'Language' in page.inner_text('#settings')
+    page.click('[data-mode=dark]')
+    page.click('#done')
+    page.click('#device')
+    page.wait_for_selector('#locate')
+    check_device_layout()
+    assert page.get_attribute('#levels input','aria-label')=='Media'
+    assert modes.nth(2).evaluate("el=>getComputedStyle(el).backgroundImage.includes('gradient')")
+    page.click('#panelBack')
+    page.click('#preferences')
     page.click('[data-lang=fa]')
     assert page.locator('html').get_attribute('dir')=='rtl'
     page.click('[data-mode=dark]')

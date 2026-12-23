@@ -39,8 +39,8 @@
     for(const id of ['toolsInfo','noteState','sharedFiles','dialResult','callPeople'])$(id).replaceChildren();
     $('noteArea').hidden=$('remoteGrid').hidden=$('viewScreen').hidden=$('stopScreen').hidden=true;
     selectCallPage('recentsPane');
-    cancelVolumeDrag();
-    active=null;loading=false;changing=false;lastRows='';
+    resetAudio();
+    active=null;loading=false;lastRows='';
     if(!panel.hidden)$('hub').hidden=false;
     panel.hidden=true;
     for(const id of ['alertsList','callHistory','stats','historyState','model','panelStatus'])$(id).replaceChildren();
@@ -114,7 +114,12 @@
   function pair(label,value,icon){
     const node=element('div','','metric');
     const text=element('span',label);
-    if(icon)text.prepend(glyph(icon));
+    if(icon){
+      // The icon stays on the physical left, even when the label is RTL.
+      text.dir='ltr';
+      text.replaceChildren(glyph(icon),element('bdi',label));
+      node.dir='ltr';
+    }
     node.append(text,element('b',value));
     return node;
   }
@@ -142,12 +147,22 @@
       pair(tr('هسته‌های پردازنده'),digits(d.cores),'chip'),
       pair(tr('دمای باتری'),d.temperature==null?tr('نامشخص'):digits(d.temperature)+' °C','heat'),
       pair(tr('دمای پردازنده'),d.cpu==null?tr('گزارش نمی‌شود'):digits(d.cpu)+' °C','heat'),
-      pair(tr('وضعیت حرارتی'),heat[d.heat]||tr('نامشخص'),'waves'));
+      pair(tr('وضعیت حرارتی'),heat[d.heat]||tr('نامشخص'),'thermal'));
     status.textContent=tr('به‌روز شده در ')+new Date().toLocaleTimeString(locale);
   }
   // Keep the native range for keyboard and VoiceOver. The larger hit area
   // owns pointer drags, even when the finger leaves the track on iOS.
   let drag=null, audioRevision=0;
+  function resetAudio(){
+    audioRevision++;
+    cancelVolumeDrag();
+    setAudioBusy(false);
+    $('soundInfo').textContent='';
+    delete $('soundInfo').dataset.error;
+  }
+  // Losing the app mid-gesture must not commit an unfinished change.
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelVolumeDrag();});
+  window.addEventListener('pagehide',cancelVolumeDrag);
   function cancelVolumeDrag(){
     if(!drag)return;
     const {input,track,initial}=drag;
@@ -157,16 +172,23 @@
     input.oninput();
   }
   const sliders=[tr('رسانه'),tr('زنگ'),tr('اعلان‌ها')].map((name,stream)=>{
-    const label=element('label',name), input=document.createElement('input'), amount=element('span','');
+    const label=element('label','','volumeRow'), input=document.createElement('input'), amount=element('span','','levelValue');
+    label.dir=document.documentElement.dir;
+    const track=element('span','','volumeTrack');
+    track.dir='ltr';
     input.type='range';input.min=0;input.setAttribute('aria-label',name);
     input.oninput=()=>{
       amount.textContent=digits(+input.value);
-      input.style.setProperty('--level',100*input.value/Math.max(1,input.max)+'%');
+      track.style.setProperty('--ratio',input.value/Math.max(1,input.max));
+    };
+    input.onkeydown=e=>{
+      if(changing && /^(Arrow|Home|End|Page)/.test(e.key))e.preventDefault();
     };
     input.onchange=()=>change({command:'volume',stream,value:+input.value});
-    const track=element('span','','volumeTrack');
     input.dir='ltr';
-    track.append(input);
+    const fill=element('span','','levelFill');
+    fill.setAttribute('aria-hidden','true');
+    track.append(fill,input);
     function move(e){
       if(drag?.track!==track || drag.id!==e.pointerId)return;
       const {left,width}=drag.rect;
@@ -175,7 +197,7 @@
       input.oninput();
     }
     track.onpointerdown=e=>{
-      if(!e.isPrimary || e.button!==0 || drag || input.disabled)return;
+      if(!e.isPrimary || e.button!==0 || drag || changing || input.disabled)return;
       e.preventDefault();
       track.setPointerCapture(e.pointerId);
       drag={input,track,initial:input.value,id:e.pointerId,rect:track.getBoundingClientRect()};
@@ -195,42 +217,80 @@
       if(drag?.track===track && drag.id===e.pointerId)cancelVolumeDrag();
     };
     const caption=element('span',name,'streamLabel');
-    caption.prepend(glyph(['music','speaker','soundOn'][stream]));
+    caption.dir='ltr';
+    caption.replaceChildren(glyph(['music','ringIcon','bellIcon'][stream]),element('bdi',name));
     label.replaceChildren(caption,track,amount);$('levels').append(label);
     return input;
   });
   const modes=Array.from($('ringer').children);
-  modes.forEach((button,value)=>button.onclick=()=>change({command:'mode',value}));
+  modes.forEach((button,value)=>{
+    const tick=glyph('tick');
+    tick.classList.add('modeCheck');
+    button.append(tick);
+    button.onclick=()=>change({command:'mode',value});
+  });
   $('locate').onclick=()=>change({command:playing?'stop':'find'});
+  function setAudioBusy(busy){
+    changing=busy;
+    $('mix').setAttribute('aria-busy',String(busy));
+    for(const control of [...modes,...sliders,$('locate')]){
+      // Disabling the focused range drops keyboard and VoiceOver focus.
+      const focusedRange=busy && control.matches('input:focus');
+      control.disabled=busy && !focusedRange;
+      if(focusedRange)control.setAttribute('aria-disabled','true');
+      else control.removeAttribute('aria-disabled');
+    }
+  }
   function showAudio(d,feedback){
+    const info=$('soundInfo');
     $('mix').hidden=!d.volumes;
-    if(!d.volumes){cancelVolumeDrag();$('soundInfo').textContent=tr('کنترل صدا را در تنظیمات اندروید روشن کن.');return;}
-    if(feedback || !$('soundInfo').dataset.error){
-      $('soundInfo').textContent=d.status==='ok'?tr('زنگ پیدا کردن گوشی پس از ۱۵ ثانیه قطع می‌شود.'):tr('تغییر تأیید نشد. محدودیت صدا و «مزاحم نشوید» را بررسی کن.');
-      $('soundInfo').dataset.error=d.status==='ok'?'':'1';
+    if(!d.volumes){
+      cancelVolumeDrag();
+      delete info.dataset.error;
+      info.textContent=tr('کنترل صدا را در تنظیمات اندروید روشن کن.');
+      return;
+    }
+    if(feedback || !info.dataset.error){
+      const text=d.status==='ok'?tr('زنگ پیدا کردن گوشی پس از ۱۵ ثانیه قطع می‌شود.'):
+        d.status==='wait'?tr('کمی صبر کن و دوباره تلاش کن.'):
+        tr('تغییر تأیید نشد. محدودیت صدا و «مزاحم نشوید» را بررسی کن.');
+      if(info.textContent!==text)info.textContent=text;
+      info.dataset.error=d.status==='ok'?'':'1';
     }
     playing=d.playing;
-    $('locate').replaceChildren(glyph(playing?'mute':'soundOn'),playing?tr('قطع زنگ'):tr('پخش زنگ روی اندروید'));
+    const locate=$('locate'), title=playing?tr('قطع زنگ'):tr('پخش زنگ روی اندروید');
+    if(locate.textContent!==title || !locate.firstElementChild){
+      locate.replaceChildren(glyph(playing?'stopIcon':'soundOn'),title);
+      locate.classList.toggle('playing',playing);
+    }
     modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===d.mode)));
     d.volumes.forEach(({max,value},i)=>{
       const input=sliders[i];
+      if(!input)return;
       const name=tr(['رسانه','زنگ','اعلان‌ها'][i]);
-      input.closest('label').querySelector('.streamLabel').lastChild.data=name;
+      const label=input.closest('label');
+      label.dir=document.documentElement.dir;
+      label.querySelector('.streamLabel bdi').textContent=name;
       input.setAttribute('aria-label',name);
       if(drag?.input===input || (!feedback && input.matches(':active')))return;
       input.max=max;input.value=value;input.oninput();
+      input.dataset.confirmed=input.value;
     });
   }
   async function change(body){
-    if(changing)return;
-    const epoch=generation;
-    changing=true;
+    if(changing || active!=='device')return;
     const revision=++audioRevision;
-    const buttons=[...modes,...sliders,$('locate')];
-    buttons.forEach(b=>b.disabled=true);
-    try{showAudio(await api('/audio',body),true);}
-    catch{if(epoch===generation)$('soundInfo').textContent=tr('نتیجه نامشخص است. وضعیت گوشی را بررسی کن.');}
-    finally{if(revision===audioRevision){changing=false;buttons.forEach(b=>b.disabled=false);}}
+    setAudioBusy(true);
+    try{
+      const result=await api('/audio',body);
+      if(revision===audioRevision)showAudio(result,true);
+    }catch{
+      if(revision!==audioRevision)return;
+      // An unconfirmed volume must not look like a successful change.
+      const input=sliders[body.stream];
+      if(input){input.value=input.dataset.confirmed;input.oninput();}
+      $('soundInfo').textContent=tr('نتیجه نامشخص است. وضعیت گوشی را بررسی کن.');
+    }finally{if(revision===audioRevision)setAudioBusy(false);}
   }
   // Calls never retry. A short-lived ticket binds the number to one confirmation.
   const callTabs=[...$('callTabs').children], number=$('dialNumber');

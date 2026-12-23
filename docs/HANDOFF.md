@@ -1,5 +1,11 @@
 # Project handoff
 
+## Hosted 0.17.1 with Lite 0.16 (16)
+
+Based on 6ef4a27. This is a hosted UI patch. No Android install, signing, pairing or protocol changes. Keep the six specification icons physically left of their labels in both locales. Sound modes use a checkmark and color. Mode and volume feedback must reflect the Android response. The transparent native ranges support keyboard and accessibility. The surrounding track handles a horizontal drag and allows vertical panning. A failed write restores the last confirmed reading until the next poll. Leaving the panel invalidates outstanding audio work and clears errors.
+
+Keep the wide layout wallpaper fixed to the viewport to avoid RTL horizontal overflow. The hosted Chromium and WebKit suite includes mode changes, denied permissions, failed and stale requests, range keyboard focus and small screen layout. Verify real device volume policies, haptics, VoiceOver and Safari 15 touch behavior on hardware.
+
 ## Hosted 0.17.0 with Lite 0.16 (16)
 
 Web changes on top of 200eef1. Keep Lite 0.16 and the existing pairing, permissions, limits, call tickets and confirmation flow. The SVG download button is shared by folder entries and individual files. The success mark means a complete response was handed to the browser. iOS controls the final save. The gallery samples the decoded image locally for a soft backdrop while it is open.
