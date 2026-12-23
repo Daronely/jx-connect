@@ -11,6 +11,7 @@ document.addEventListener('touchstart',event=>{
 const video = document.querySelector('video');
 const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const show = id => {
+  document.documentElement.classList.toggle('inboxOpen',id==='inbox');
   $('gear').hidden = id === 'inbox';
   for (const screen of ['install','pair','inbox']) $(screen).hidden = screen !== id;
 };
@@ -550,7 +551,9 @@ async function refresh() {
         const [id,slot]=token.split(':');
         selector.add(new Option(tr('سیم‌کارت ')+slot,id));
       }
-      selector.hidden=$('simWrap').hidden=selector.length<2;
+      $('simWrap').hidden=selector.length<2;
+      $('simName').textContent=selector.selectedOptions[0].textContent;
+      if(!$('simPanel').hidden)hideSheet();
     }
     const available=r.headers.get('X-JX-Gallery');
     if(available!==$('library').dataset.permission && available){
@@ -664,7 +667,75 @@ function closeMenu(){
     {duration:155,easing:'ease-in',fill:'forwards'});
   closing.onfinish=hideSheet;
 }
+// The native iOS select opens before the keyboard finishes retracting.
+// Use a bottom sheet only after the pre-focus viewport has returned.
+let draftViewport, simRequest=0;
+function visibleHeight(){return window.visualViewport?.height || innerHeight;}
+$('draft').addEventListener('focus',()=>{
+  simRequest++;
+  draftViewport={width:innerWidth,height:visibleHeight(),chat:conversation};
+});
+// WebKit can suppress the click when pointerdown is cancelled. Handle a
+// stationary touch before Safari transfers focus from the composer.
+let simTouch;
+$('simWrap').addEventListener('touchstart',e=>{
+  simTouch=e.touches.length===1 ? e.touches[0] : null;
+},{passive:true});
+$('simWrap').addEventListener('touchmove',e=>{
+  if(simTouch && (e.touches.length!==1 || Math.hypot(e.touches[0].clientX-simTouch.clientX,
+     e.touches[0].clientY-simTouch.clientY)>9))simTouch=null;
+},{passive:true});
+$('simWrap').addEventListener('touchend',e=>{
+  if(!simTouch || !e.cancelable)return;
+  simTouch=null;
+  e.preventDefault();
+  $('simWrap').click();
+},{passive:false});
+$('simWrap').onclick=()=>{
+  const revision=conversation, request=++simRequest;
+  const wasTyping=document.activeElement===$('draft') || document.documentElement.classList.contains('editingMessage');
+  const start=performance.now();
+  let stable=start, lastHeight=visibleHeight(), lastTop=window.visualViewport?.offsetTop || 0;
+  $('draft').blur();
+  function afterKeyboard(now){
+    if(request!==simRequest || revision!==conversation || thread===null || document.hidden ||
+       !$('veil').hidden || $('simWrap').hidden || document.activeElement===$('draft'))return;
+    const height=visibleHeight(), top=window.visualViewport?.offsetTop || 0;
+    const target=draftViewport?.chat===conversation && draftViewport.width===innerWidth ? draftViewport.height : 0;
+    if(height!==lastHeight || top!==lastTop){
+      stable=now;lastHeight=height;lastTop=top;
+    }
+    // Never open over a still-raised keyboard. Abandon a stale tap on timeout.
+    if(now-start>2500)return;
+    if(top>2 || height+3<target || now-stable<100 || (wasTyping && now-start<350)){
+      requestAnimationFrame(afterKeyboard);
+      return;
+    }
+    fitViewport();
+    draftViewport=null;
+    const sim=$('sim');
+    $('simChoices').replaceChildren(...Array.from(sim.options,option=>{
+      const button=document.createElement('button');
+      button.append(glyph('line'),element('span',option.textContent));
+      button.setAttribute('aria-pressed',String(option.selected));
+      if(option.selected)button.append(glyph('tick'));
+      button.onclick=()=>{
+        if(option.parentElement===sim){
+          sim.value=option.value;
+          $('simName').textContent=option.textContent;
+        }
+        closeMenu();
+      };
+      return button;
+    }));
+    $('simWrap').focus({preventScroll:true});
+    sheet('simPanel');
+  }
+  requestAnimationFrame(afterKeyboard);
+};
+$('cancelSim').onclick=closeMenu;
 function sheet(id) {
+  simRequest++;
   opener = document.activeElement;
   document.activeElement?.blur();
   $('veil').hidden = false;
@@ -673,7 +744,7 @@ function sheet(id) {
   document.querySelector('main').setAttribute('aria-hidden','true');
   const scroller = $(id).querySelector('.scroll');
   if (scroller) scroller.scrollTop = 0;
-  $(({picker:'closePicker',settings:'done',messageSettings:'msgDone',actions:'closeAction'})[id]).focus({preventScroll:true});
+  $(({picker:'closePicker',settings:'done',messageSettings:'msgDone',actions:'closeAction',simPanel:'cancelSim'})[id]).focus({preventScroll:true});
 }
 function dismiss() {
   if ($('veil').hidden) return;
@@ -684,7 +755,7 @@ function dismiss() {
   }
   chosen=null;
   $('nickname').value=$('profileNumber').textContent=$('profileName').textContent=$('profileAvatar').textContent='';
-  $('actions').hidden=$('messageSettings').hidden = $('settings').hidden = $('veil').hidden = $('picker').hidden = true;
+  $('simPanel').hidden=$('actions').hidden=$('messageSettings').hidden = $('settings').hidden = $('veil').hidden = $('picker').hidden = true;
   document.querySelector('main').classList.remove('sheetOpen');
   document.querySelector('main').removeAttribute('aria-hidden');
   if (opener && !opener.hidden) opener.focus({preventScroll:true});
@@ -808,6 +879,40 @@ $('sound').onclick = () => {
 };
 $('dialSound').onclick=()=>{$('sound').click();if(soundOn)tone('5');};
 $('toneEnabled').onchange = () => $('sound').click();
+// Capture the pointer on the wrapper so Safari's native thumb and the
+// scrolling settings sheet never compete for the same horizontal drag.
+for(const track of document.querySelectorAll('.glassTrack')){
+  const input=track.querySelector('input');
+  let drag;
+  function move(e){
+    if(drag?.id!==e.pointerId)return;
+    const fraction=Math.max(0,Math.min(1,(e.clientX-drag.left-14.5)/(drag.width-29)));
+    const value=Math.round(+input.min+fraction*(input.max-input.min));
+    if(+input.value===value)return;
+    input.value=value;
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  track.onpointerdown=e=>{
+    if(!e.isPrimary || e.button!==0 || input.disabled)return;
+    e.preventDefault();
+    const {left,width}=track.getBoundingClientRect();
+    drag={id:e.pointerId,left,width,initial:input.value};
+    track.setPointerCapture(e.pointerId);
+    track.classList.add('dragging');
+    move(e);
+  };
+  track.onpointermove=move;
+  track.onpointerup=track.onpointercancel=track.onlostpointercapture=e=>{
+    if(drag?.id!==e.pointerId)return;
+    if(e.type==='pointerup')move(e);
+    else{
+      input.value=drag.initial;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    }
+    track.classList.remove('dragging');
+    drag=null;
+  };
+}
 function fillRange(input){
   input.style.setProperty('--value',100*(input.value-input.min)/(input.max-input.min)+'%');
 }
@@ -962,17 +1067,20 @@ function fitViewport() {
   const root=document.documentElement;
   const chat=thread!==null && !$('inbox').hidden;
   const typing=chat && document.activeElement===$('draft');
-  const top=view ? Math.max(0,view.offsetTop) : 0;
-  const list=$('messages');
-  const pinned=chat && list.scrollHeight-list.scrollTop-list.clientHeight<12;
-  const previous=list.scrollTop;
+  // Rubber-banding also emits visualViewport.scroll. Never treat it as
+  // keyboard movement or write scrollTop during a native swipe.
+  const room=Math.max(0,Math.max(innerHeight,root.clientHeight)-height);
+  const top=view ? Math.min(room,Math.max(0,view.offsetTop)) : 0;
   root.classList.toggle('editingMessage',typing);
+  if(root.style.getPropertyValue('--top')!==top+'px')root.style.setProperty('--top',top+'px');
+  if(root.style.getPropertyValue('--height')===height+'px')return;
+  const list=$('messages');
+  const pinned=typing && list.scrollHeight-list.scrollTop-list.clientHeight<2;
   root.style.setProperty('--height',height+'px');
-  root.style.setProperty('--top',top+'px');
   // Height media queries still see the full screen on iOS.
   $('inbox').classList.toggle('shortChat',height<530);
   $('inbox').classList.toggle('tinyChat',height<265);
-  if(chat)list.scrollTop=pinned ? list.scrollHeight : previous;
+  if(pinned)list.scrollTop=list.scrollHeight;
 }
 function scheduleViewport(){
   if(viewportFrame)return;
@@ -986,8 +1094,6 @@ function settle() {
   scheduleViewport();
   // Safari sometimes reports its final offset after the last resize event.
   settleTimer=setTimeout(()=>{
-    if(!$('inbox').hidden && (window.scrollY || window.scrollX) &&
-       (document.activeElement===$('draft') || !document.activeElement?.matches('input,textarea,select')))window.scrollTo(0,0);
     scheduleViewport();
   },400);
 }
@@ -1005,6 +1111,32 @@ document.addEventListener('visibilitychange',()=>{ if (!document.hidden) settle(
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 let swipe = null;
 const inbox = $('inbox');
+// Safari 15 predates overscroll-behavior. Block only outward edge drags,
+// without replacing native scrolling, inertia, horizontal gestures or zoom.
+if(!CSS.supports('overscroll-behavior-y','none')){
+  let edge;
+  document.addEventListener('touchstart',e=>{
+    edge=null;
+    if(e.touches.length!==1 || (inbox.hidden && $('veil').hidden) ||
+       e.target.closest('.zoomable,video,input[type=range],.glassTrack,.volumeTrack'))return;
+    const t=e.touches[0];
+    const containers=[];
+    for(let n=e.target;n && n!==document.body;n=n.parentElement){
+      if(n.matches('textarea,#hub,#messages,#callsPage,#accessPanel,#tiles,.scroll,#contacts,#diagnostics') &&
+         n.scrollHeight>n.clientHeight+1)containers.push(n);
+    }
+    edge={x:t.clientX,y:t.clientY,containers};
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(!edge || !e.cancelable || e.touches.length!==1)return;
+    const t=e.touches[0], dy=t.clientY-edge.y;
+    if(Math.abs(dy)<=Math.abs(t.clientX-edge.x))return;
+    if(!edge.containers.some(n=>dy>0 ? n.scrollTop>0 : n.scrollTop+n.clientHeight<n.scrollHeight-1))
+      e.preventDefault();
+    edge.y=t.clientY;
+    edge.x=t.clientX;
+  },{passive:false});
+}
 inbox.addEventListener('touchstart',e=>{
   swipe = null;
   if ($('inbox').classList.contains('home') && $('callsPage').hidden || !$('veil').hidden || e.touches.length!==1 ||

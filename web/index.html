@@ -11,9 +11,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png?v=0.17.2">
-<link rel="stylesheet" href="style.css?v=0.17.2">
-<script defer src="language.js?v=0.17.2"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.17.2"></script><script defer src="gallery.js?v=0.17.2"></script><script defer src="app.js?v=0.17.2"></script><script defer src="phone.js?v=0.17.2"></script><script defer src="update.js?v=0.17.2"></script>
+<link rel="apple-touch-icon" href="icon.png?v=0.17.3">
+<link rel="stylesheet" href="style.css?v=0.17.3">
+<script defer src="language.js?v=0.17.3"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.17.3"></script><script defer src="gallery.js?v=0.17.3"></script><script defer src="app.js?v=0.17.3"></script><script defer src="phone.js?v=0.17.3"></script><script defer src="update.js?v=0.17.3"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -83,7 +83,7 @@
 </svg>
 <main>
 <section id="install" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.17.2" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.17.3" alt=""></div>
 <h1>نصب JX Connect</h1>
 <p>پیام‌ها، گالری و هشدار تماس اندروید را روی آیفون ببین.</p>
 <div class="glass steps">
@@ -93,7 +93,7 @@
 <button id="continue" class="primary"><svg aria-hidden="true"><use href="#chevron"/></svg>ادامه در مرورگر</button>
 </section>
 <section id="pair" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.17.2" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.17.3" alt=""></div>
 <h1>اتصال به اندروید</h1>
 <p>هر دو گوشی را به یک وای‌فای وصل کن.</p>
 <details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
@@ -238,7 +238,7 @@
 
 <div id="messages"></div>
 <section id="composer" hidden>
-<label id="simWrap" hidden><svg viewBox="0 0 24 24"><path d="M5 8 11 2h7a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z"/><rect x="9" y="10" width="7" height="8" rx="1"/><path d="M12.5 10v8M9 14h7"/></svg><select id="sim" aria-label="سیم‌کارت ارسال" hidden><option value="-1">انتخاب اندروید</option></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></label><p id="guide"></p>
+<button id="simWrap" aria-haspopup="dialog" aria-controls="simPanel" hidden><svg viewBox="0 0 24 24"><path d="M5 8 11 2h7a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z"/><rect x="9" y="10" width="7" height="8" rx="1"/><path d="M12.5 10v8M9 14h7"/></svg><span id="simName"></span><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><select id="sim" aria-label="سیم‌کارت ارسال" hidden><option value="-1">انتخاب اندروید</option></select><p id="guide"></p>
 <div id="controls" hidden>
 <textarea id="draft" autocomplete="off" rows="1" maxlength="420" dir="auto" placeholder="پیامک" aria-label="متن پیام"></textarea>
 <button id="send" aria-label="ارسال پیامک"><svg viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg></button>
@@ -265,6 +265,10 @@
 <div id="galleryHint" role="status" hidden></div>
 <div id="tiles"><div id="grid"></div></div><div id="preview" hidden></div></section>
 <div id="veil" hidden>
+<section id="simPanel" role="dialog" aria-modal="true" aria-labelledby="simTitle" hidden>
+<div class="sheetHead"><h2 id="simTitle">سیم‌کارت ارسال</h2><button id="cancelSim">لغو</button></div>
+<div class="scroll" id="simChoices"></div>
+</section>
 <section id="actions" role="dialog" aria-modal="true" aria-labelledby="actionTitle" hidden>
 <div class="sheetHead"><h2 id="actionTitle"></h2><button id="closeAction">بستن</button></div>
 <div class="scroll"><div id="profileFields">
@@ -304,8 +308,8 @@
 <p id="wallStatus" role="status"></p><h3>ظاهر شیشه‌ای</h3>
 <div id="glassSample" aria-hidden="true"><div class="glass"><svg class="appIcon"><use href="#bubble"/></svg><b>پیش‌نمایش</b><svg><use href="#sliders"/></svg></div></div>
 <div class="group" id="appearance">
-<label>شفافیت<output for="alpha" id="alphaValue"></output><input type="range" dir="ltr" id="alpha" min="5" max="75" value="60"></label>
-<label>تاری<output for="blur" id="blurValue"></output><input type="range" dir="ltr" id="blur" min="0" max="45" value="16"></label>
+<label>شفافیت<output for="alpha" id="alphaValue"></output><span class="glassTrack" dir="ltr"><input type="range" dir="ltr" id="alpha" min="5" max="75" value="60"></span></label>
+<label>تاری<output for="blur" id="blurValue"></output><span class="glassTrack" dir="ltr"><input type="range" dir="ltr" id="blur" min="0" max="45" value="16"></span></label>
 <label>رنگ زمینه<input type="color" id="tint" value="#719bff"></label>
 <label>محو کردن پشت شیشه<input id="frosted" type="checkbox" checked></label>
 <label>درخشش لبه‌های شیشه<input id="reflections" type="checkbox" checked></label>
@@ -321,7 +325,7 @@
 <button id="ping"><svg aria-hidden="true"><use href="#waves"/></svg>آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="newPair"><svg aria-hidden="true"><use href="#qr"/></svg>اسکن QR جدید</button><button id="disconnect"><svg aria-hidden="true"><use href="#unlinkIcon"/></svg>قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
 
-<h3>JX Connect · 0.17.2</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
+<h3>JX Connect · 0.17.3</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
 <button id="repair"><svg aria-hidden="true"><use href="#resetIcon"/></svg>تازه‌سازی فایل‌های برنامه</button></div>
 
 <button id="forget"><svg aria-hidden="true"><use href="#trashIcon"/></svg>فراموش کردن دستگاه</button></div></section>

@@ -1,5 +1,9 @@
 # Project handoff
 
+## Hosted 0.17.3 with Lite 0.16
+
+Keep root scrolling locked in the inbox and scroll within native panels. Ignore bounce offsets, never rewrite the message position for a viewport scroll, and guard outward edge drags on older Safari. Check tall bubbles, both boundaries, glass sliders and the SIM sheet after keyboard dismissal on a real iPhone.
+
 ## Hosted 0.17.2 with Lite 0.16
 
 Chat follows visual viewport resizing and panning together. Keep the compact composer, reading position and draft when the keyboard opens. Hosted tests simulate iOS viewport offsets and keyboard heights. Verify the native keyboard on an iPhone separately.

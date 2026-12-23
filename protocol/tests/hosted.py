@@ -542,6 +542,44 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert page.locator('article p').all_text_contents() == ['شروع گفتگو','پیام آزمایشی','<b>synthetic</b>']
     assert page.locator('article.sent').count() == 1
     assert page.locator('#draft').bounding_box()['y'] > page.locator('article').last.bounding_box()['y']
+    # A tall bubble must scroll naturally, even after pulling past both ends.
+    page.evaluate("""() => {
+        window.savedRows=rows;
+        rows=[{...rows[1],body:'پیام بلند '.repeat(750)}];
+        render();
+        $('messages').scrollTop=0;
+    }""")
+    if os.getenv('JX_BROWSER')!='webkit':
+        def pan_message(delta):
+            box=page.locator('#messages').bounding_box()
+            y=box['y']+box['height']/2-delta/2
+            for i in range(13):
+                cdp.send('Input.dispatchTouchEvent',dict(type='touchStart' if not i else 'touchMove',
+                    touchPoints=[dict(x=125,y=y+delta*i/12)]))
+            page.wait_for_timeout(100)
+            cdp.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+            page.wait_for_timeout(200)
+        pan_message(150)
+        pan_message(-150)
+        assert page.evaluate("$('messages').scrollTop>50 && !window.scrollY")
+        page.evaluate("$('messages').scrollTop=$('messages').scrollHeight")
+        pan_message(-150)
+        pan_message(150)
+        assert page.evaluate("""() => {
+            const m=$('messages');
+            return m.scrollHeight-m.scrollTop-m.clientHeight>50 && !window.scrollY;
+        }""")
+    page.evaluate("""() => {
+        const list=$('messages');
+        list.scrollTop=list.scrollHeight-list.clientHeight-7;
+        const before=list.scrollTop;
+        Object.defineProperty(visualViewport,'offsetTop',{value:80,configurable:true});
+        fitViewport();
+        delete visualViewport.offsetTop;
+        if(list.scrollTop!==before || $('inbox').getBoundingClientRect().top!==0)
+          throw Error('viewport bounce moved the chat');
+        rows=window.savedRows;delete window.savedRows;render();
+    }""")
     # Simulate iOS keyboard resize and pan independently of the layout viewport.
     page.evaluate("""async () => {
       const draft=$('draft'), list=$('messages'), view=visualViewport;
@@ -657,6 +695,28 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('[data-mode=light]')
     preview = page.locator('#glassSample .glass')
     old = preview.evaluate('(el)=>getComputedStyle(el).backgroundColor')
+    for key in ['alpha','blur']:
+        slider=page.locator('#'+key)
+        slider.scroll_into_view_if_needed()
+        box=slider.bounding_box()
+        y=box['y']+box['height']/2
+        for direction in [1,-1]:
+            x=box['x']+8
+            end=box['x']+box['width']-8
+            if direction<0:x,end=end,x
+            if os.getenv('JX_BROWSER')=='webkit':
+                page.mouse.move(x,y)
+                page.mouse.down()
+                page.mouse.move(end,y,steps=8)
+                page.mouse.up()
+            else:
+                for i in range(9):
+                    cdp.send('Input.dispatchTouchEvent',dict(type='touchStart' if not i else 'touchMove',
+                        touchPoints=[dict(x=x+(end-x)*i/8,y=y)]))
+                cdp.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+            expect(slider).to_have_value(slider.get_attribute('max' if direction>0 else 'min'))
+            assert page.evaluate('key=>JSON.parse(localStorage.getItem("glass-"+key))',key)==slider.input_value()
+    page.fill('#blur','16')
     page.fill('#alpha','56')
     assert old != preview.evaluate('(el)=>getComputedStyle(el).backgroundColor')
     for key,cls in [('motion','moving'),('transitions','flow'),('signals','animated'),
@@ -676,8 +736,40 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#smsApp')
     page.click('#new')
     page.get_by_text('Fixture',exact=True).click()
-    page.select_option('#sim','102')
     page.fill('#draft','synthetic draft')
+    def keyboard_size(height,offset):
+        page.evaluate("""([h,y])=>{
+            Object.defineProperties(visualViewport,{height:{value:h,configurable:true},
+                offsetTop:{value:y,configurable:true}});
+            visualViewport.dispatchEvent(new Event('resize'));
+            visualViewport.dispatchEvent(new Event('scroll'));
+        }""",[height,offset])
+        page.wait_for_timeout(120)
+    keyboard_size(330,125)
+    page.tap('#simWrap')
+    page.wait_for_timeout(480)
+    assert not page.is_visible('#simPanel')
+    assert page.evaluate("document.activeElement!==$('draft')")
+    keyboard_size(510,0)
+    assert not page.is_visible('#simPanel')
+    page.evaluate("""()=>{
+        delete visualViewport.height;
+        delete visualViewport.offsetTop;
+        visualViewport.dispatchEvent(new Event('resize'));
+    }""")
+    page.wait_for_selector('#simPanel',timeout=3000)
+    page.wait_for_timeout(450)
+    box=page.locator('#simPanel').bounding_box()
+    assert box['y']+box['height']>=645
+    page.locator('#simChoices button').nth(2).tap()
+    page.wait_for_selector('#simPanel',state='hidden')
+    assert page.input_value('#sim')=='102'
+    assert page.input_value('#draft')=='synthetic draft'
+    page.tap('#simWrap')
+    page.click('#cancelSim')
+    page.wait_for_selector('#simPanel',state='hidden')
+    assert page.input_value('#sim')=='102'
+
     page.once('dialog',lambda dialog: dialog.dismiss())
     page.click('#send')
     assert page.input_value('#draft') == 'synthetic draft'

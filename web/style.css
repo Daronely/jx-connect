@@ -18,6 +18,9 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overscroll-behavior-y:none}
+html.inboxOpen,html.inboxOpen body{overflow:hidden;overscroll-behavior:none}
+html.inboxOpen body{position:fixed;inset:0}
+html.inboxOpen main{padding:0}
 body:before,#inbox:before,#library:before,#glassSample:before{
  content:"";position:absolute;inset:0;background:var(--wall);pointer-events:none;z-index:-1
 }
@@ -112,8 +115,8 @@ details p{text-align:right;font-size:15px}
 #preferences,#gear{color:var(--ink)}
 /* Native vertical scrolling, including touches starting on a control. */
 #hub,#accessPanel,#callsPage{
- overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;overflow-anchor:none;
- -webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none
+ overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:none;overflow-anchor:none;
+ touch-action:pan-y;scrollbar-width:none
 }
 #hub::-webkit-scrollbar,#accessPanel::-webkit-scrollbar,#callsPage::-webkit-scrollbar{display:none}
 :is(#hub,#accessPanel,#callsPage) :is(button,[role=button]){
@@ -136,7 +139,7 @@ button svg,button svg *{pointer-events:none}
 }
 .dark #device{background:radial-gradient(ellipse at 16% 80%,#0bafffb8,transparent 55%),radial-gradient(ellipse at 90% 0,#6554de85,transparent 65%),linear-gradient(110deg,#144cd0a3,#142563bb)}
 .deviceArt{position:absolute;inset:0 auto 0 0;width:38%;pointer-events:none}
-.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.17.2) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
+.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.17.3) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
 .orb,.orb:after{position:absolute;border-radius:50%;transform:rotate(-28deg);border:1px solid #dcffff78;border-top-color:#fff2}
 .orb{left:-25%;width:150%;top:19%;height:66%;background:linear-gradient(25deg,#9affff44,transparent 48%);box-shadow:0 0 12px #54edff4a}
 .orb:after{content:"";inset:-15% -8%;transform:rotate(2deg);opacity:.55}
@@ -245,7 +248,7 @@ html,body{touch-action:pan-x pan-y}
 #filter,#lookup{padding:0 14px;gap:8px;color:var(--muted);border-radius:25px;margin:6px 16px 10px;flex:none}
 label svg{width:20px;height:20px}
 label input{color:var(--ink);font-size:16px}
-#messages,.scroll,#contacts,#tiles{overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;overflow-anchor:none;flex:1 1 0;min-height:0;-webkit-overflow-scrolling:touch}
+#messages,.scroll,#contacts,#tiles{overflow-x:hidden;overflow-y:auto;overscroll-behavior:none;touch-action:pan-y;overflow-anchor:none;flex:1 1 0;min-height:0;-webkit-overflow-scrolling:touch}
 #messages{padding:2px 16px calc(10px + var(--bottom))}
 .row{min-height:68px}
 .row,#contacts button{display:flex;width:100%;text-align:right;gap:12px;align-items:center;color:inherit;font-weight:400}
@@ -294,14 +297,14 @@ article{position:relative;box-shadow:var(--shadow),0 4px 14px #1c357011}
 article.sent{box-shadow:inset 0 1px 2px #fff9,0 5px 12px #164ad32e}
 article time{line-height:1.4;margin-top:3px;font-size:11px}
 #controls{background:var(--frost);border-color:var(--glow);box-shadow:inset 0 1px 4px #102e6210}
-#sim{background:transparent;padding:0 8px;min-height:34px;margin:0 6px 4px}
+#simName{background:transparent;padding:0 8px;min-height:34px;margin:0 6px 4px}
 #guide:not(:empty){padding:6px}
 @media(max-height:500px){
  #composer{margin-bottom:3px;padding:4px}
- #sim{min-height:28px;margin-bottom:0}
+ #simName{min-height:28px;margin-bottom:0}
 }
 #controls:focus-within{border-color:var(--blue)}
-#sim{border:none;border-radius:12px;color:var(--blue);font:inherit;font-size:16px}
+#simName{border:none;border-radius:12px;color:var(--blue);font:inherit;font-size:16px}
 
 /* Glass panels */
 
@@ -444,11 +447,11 @@ article:active{opacity:.82}
 #simWrap{display:flex;width:fit-content;gap:6px;position:relative;background:var(--frost);border-radius:18px;color:var(--blue);padding:0 10px;margin:0 6px 6px}
 #simWrap svg{pointer-events:none;width:17px;height:17px}
 #simWrap svg:last-child{stroke-width:2.6}
-#sim{-webkit-appearance:none;appearance:none;margin:0;padding:0 2px;min-height:36px;font-weight:600}
+#simName{-webkit-appearance:none;appearance:none;margin:0;padding:0 2px;min-height:36px;font-weight:600}
 
 /* Companion pages */
 #inbox:not(.home) #accessPanel{display:none}
-#accessPanel{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:16px 18px calc(22px + var(--bottom))}
+#accessPanel{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:none;touch-action:pan-y;padding:16px 18px calc(22px + var(--bottom))}
 #accessPanel .bar{padding:0;gap:12px}
 #panelTitle{font-size:24px;flex:1}
 #panelStatus,#soundInfo{font-size:14px;line-height:1.9;margin:12px 4px}
@@ -564,7 +567,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:29px;heigh
 @media(max-width:350px){
  #veil .sheetHead button{padding-inline:10px;font-size:13px}
  #veil .sheetHead h2{font-size:15px}
- #settings input[type=range]{width:43%}
+ #settings .glassTrack{width:43%}
  #veil .group{padding-inline:12px}
  #veil .group label{font-size:13px}
 }
@@ -604,7 +607,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:29px;heigh
 [lang=en] .conversation .titleText:after{transform:rotate(225deg)}
 .conversation #status.online{display:none}
 .conversation #status:not(.online){position:absolute;top:100%;background:var(--surface);border-radius:15px;padding-inline:8px;max-width:100%}
-.conversation #messages{padding-inline:13px;padding-block:8px 14px;-webkit-mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 8px),transparent);mask-image:linear-gradient(transparent,#000 10px,#000 calc(100% - 8px),transparent)}
+.conversation #messages{padding-inline:13px;padding-block:8px 14px}
 article:not(.sent),.day{background-color:rgba(var(--ice),max(.63,var(--opacity)))}
 article{line-height:1.62;padding:9px 15px 6px;border-radius:22px 22px 22px 7px}
 article.sent{border-radius:22px 22px 7px 22px;box-shadow:inset 0 1px 2px #fff9,inset 0 -1px 2px #ffffff47,0 5px 12px #164ad32e}
@@ -612,7 +615,7 @@ article.sent{border-radius:22px 22px 7px 22px;box-shadow:inset 0 1px 2px #fff9,i
 #composer{padding:8px;border-radius:29px}
 #controls{border-radius:24px}
 #simWrap{margin:0 4px 6px;background:var(--frost);box-shadow:inset 0 1px 1px var(--glow)}
-#sim{font-size:16px;min-height:34px;max-width:58vw}
+#simName{font-size:16px;min-height:34px;max-width:58vw}
 #actions .scroll{padding-bottom:16px}
 #profileFields{display:flex;flex-direction:column;align-items:center;gap:7px;padding-top:12px}
 #profileAvatar{border-radius:50%;padding:5px;box-shadow:var(--shadow);background:var(--frost)}
@@ -627,7 +630,7 @@ article.sent{border-radius:22px 22px 7px 22px;box-shadow:inset 0 1px 2px #fff9,i
 #copyItem svg{width:19px;height:19px}
 /* Only the message history and a long draft scroll during text entry. */
 html.editingMessage,html.editingMessage body{overflow:hidden;overscroll-behavior:none}
-#draft{font-size:16px;min-width:0;overflow-y:auto;overscroll-behavior:contain}
+#draft{font-size:16px;min-width:0;overflow-y:auto;overscroll-behavior:none}
 .shortChat.conversation #identity{flex-direction:row;gap:6px}
 .shortChat.conversation #portrait .avatar{width:32px;height:32px;font-size:14px}
 .shortChat.conversation .titleText{max-width:calc(100% - 44px);margin-top:0}
@@ -635,11 +638,11 @@ html.editingMessage,html.editingMessage body{overflow:hidden;overscroll-behavior
 .shortChat.conversation #composer{margin-bottom:4px;padding:4px}
 .shortChat.conversation #draft{max-height:clamp(35px,calc(var(--height) - 235px),81px)}
 .shortChat.conversation #simWrap{margin-bottom:3px}
-.shortChat.conversation #sim{min-height:30px;margin-block:0}
+.shortChat.conversation #simName{min-height:30px;margin-block:0}
 .tinyChat.conversation #composer{display:flex;flex-wrap:wrap;align-items:center;gap:3px}
 .tinyChat.conversation #controls{flex:1;min-width:0}
 .tinyChat.conversation #simWrap{max-width:36%;margin:0;padding:0 6px}
-.tinyChat.conversation #sim{min-width:0;margin:0;padding:0}
+.tinyChat.conversation #simName{min-width:0;margin:0;padding:0}
 .tinyChat.conversation #simWrap svg:last-child{display:none}
 .tinyChat.conversation #feedback:not(:empty){width:100%;margin-top:0}
 @media(max-height:528px){
@@ -712,7 +715,7 @@ html.editingMessage,html.editingMessage body{overflow:hidden;overscroll-behavior
  .animated .ready .signal{animation:floatSignal 3.8s ease-in-out infinite}
  .sheetOpen .signal,.sheetOpen .signal path{animation-play-state:paused!important}
  .flow #veil section,.flow #preview,.flow #notice,.flow #ring,.flow .conversation #composer{animation:rise .36s cubic-bezier(.18,.95,.32,1.06)}
- .flow #install,.flow #pair,.flow #accessPanel,.flow #callsPage,.flow #library .bar,.flow #inbox:not(.home) header,.flow #inbox:not(.home) #messages,.flow #filter{animation:arrive .31s cubic-bezier(.2,.85,.36,1)}
+ .flow #install,.flow #pair,.flow #accessPanel,.flow #callsPage,.flow #library .bar,.flow #inbox:not(.home) header,.flow #filter{animation:arrive .31s cubic-bezier(.2,.85,.36,1)}
  .flow .conversation #portrait{animation:select .38s cubic-bezier(.19,1.42,.4,1)}
  .flow .home #hub .deviceCard,.flow .home #hub.ready .apps{animation:rise .33s cubic-bezier(.16,.88,.36,1.06)}
  .flow .home #hub.ready .apps{animation-delay:40ms;animation-fill-mode:backwards}
@@ -1078,3 +1081,16 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
  .frosted #library .photoLight{display:none}
  #callTabs,#veil section,.dark #veil section{background:var(--surface)}
 }
+
+/* Preserve a native range for assistive input, with a larger drag surface. */
+.glassTrack{width:50%;height:46px;display:grid;align-items:center;touch-action:pan-y;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#settings .glassTrack input{width:100%;margin:0;pointer-events:none}
+#settings .glassTrack.dragging input::-webkit-slider-thumb{transform:scale(1.12)}
+#simWrap{align-items:center;min-height:38px;max-width:100%}
+#simName{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:34px}
+#simPanel{align-self:flex-end;max-width:420px}
+#simChoices{flex:0 1 auto;padding:10px 14px 15px}
+#simChoices button{display:flex;width:100%;min-height:50px;align-items:center;gap:12px;padding:8px 14px;border-radius:20px;color:var(--ink)}
+#simChoices button[aria-pressed=true]{background:var(--action);color:white;box-shadow:var(--shadow)}
+#simChoices svg{width:21px;height:21px}
+#simChoices svg+span+svg{margin-inline-start:auto}
