@@ -109,10 +109,15 @@ final class TelegramSettings {
         CheckBox sms = option(list,"هشدار پیامک",old.optBoolean("sms",true));
         CheckBox full=option(list,"ارسال متن پیامک به ربات شخصی",old.optBoolean("full"));
         CheckBox notices=option(list,"ارسال متن اعلان‌های مجاز به تلگرام و امکان پاسخ مستقیم",old.optBoolean("notices"));
+        full.setOnCheckedChangeListener((b,on)->{if(on)sms.setChecked(true);});
+        sms.setOnCheckedChangeListener((b,on)->{if(!on)full.setChecked(false);});
+        TextView detail=new TextView(a);
+        detail.setText("اگر ارسال متن خاموش باشد فقط هشدار می‌گیری. پیامک ناشناس فقط نمایش داده می‌شود. برای اعلان‌ها دسترسی سیستم و برنامه‌ها را هم انتخاب کن.");
+        list.addView(detail);
         CheckBox calls = option(list,"هشدار تکراری تماس",old.optBoolean("calls"));
         CheckBox lookup = option(list,"نمایش نام مخاطبین گوشی در تلگرام و امکان پاسخ",old.optBoolean("lookup"));
-        CheckBox unknown = option(list,"اجازهٔ پاسخ با تأیید به موبایل ناشناس",old.optBoolean("unknown"));
-        CheckBox replies = option(list,"پاسخ با تأیید در تلگرام و هزینهٔ پیامک",old.optBoolean("replies"));
+        CheckBox replies = option(list,"پاسخ فقط به مخاطب ذخیره‌شده با تأیید و هزینهٔ پیامک",old.optBoolean("replies"));
+        replies.setOnCheckedChangeListener((b,on)->{if(on){sms.setChecked(true);lookup.setChecked(true);}});
         AlertDialog dialog = new AlertDialog.Builder(a).setTitle("تلگرام شخصی").setView(scroller)
             .setNegativeButton("بستن",null).setPositiveButton("ذخیره",null)
             .setNeutralButton("حذف", (d,w)->new AlertDialog.Builder(a).setMessage("اتصال تلگرام و نام‌ها حذف شود؟")
@@ -127,11 +132,11 @@ final class TelegramSettings {
                 if (!t.matches("[0-9]{5,15}:[A-Za-z0-9_-]{30,80}")) {token.setError("توکن نامعتبر");return;}
                 if (!url.isEmpty() && !url.matches("https://[a-z0-9-]+[.][a-z0-9-]+[.]workers[.]dev")) {relay.setError("آدرس Worker نامعتبر");return;}
                 String book = names.getText().toString().trim();
-                JSONObject map = aliases(book);
-                if (replies.isChecked() && (!sms.isChecked() || (map.length()==0 && !lookup.isChecked() && !unknown.isChecked()))) {names.setError("هشدار پیامک و مخاطبین یا پاسخ ناشناس را فعال کن");return;}
+                aliases(book);
+                if (replies.isChecked() && (!sms.isChecked() || !lookup.isChecked())) {names.setError("هشدار پیامک و نام مخاطبین گوشی را فعال کن");return;}
                 if (!url.equals(old.optString("relay")) && token.getText().length()==0) {token.setError("برای تغییر مسیر، توکن را دوباره وارد کن");return;}
                 JSONObject cfg = new JSONObject().put("token",t).put("relay",url).put("names",book)
-                    .put("full",full.isChecked()).put("notices",notices.isChecked()).put("lookup",lookup.isChecked()).put("unknown",unknown.isChecked()).put("sms",sms.isChecked()).put("calls",calls.isChecked()).put("replies",replies.isChecked());
+                    .put("full",full.isChecked()).put("notices",notices.isChecked()).put("lookup",lookup.isChecked()).put("sms",sms.isChecked()).put("calls",calls.isChecked()).put("replies",replies.isChecked());
                 SharedPreferences.Editor edit = prefs.edit();
                 if (!t.equals(old.optString("token")) || !url.equals(old.optString("relay")) || !prefs.contains("owner")) {
                     edit.clear().putString("pair",UUID.randomUUID().toString().replace("-",""))

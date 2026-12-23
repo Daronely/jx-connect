@@ -42,6 +42,7 @@ public final class SmsInboxActivity extends Activity {
     }
     private void disconnect(boolean forget) {
         settings().edit().remove("auto").apply();
+        if(forget)settings().edit().remove("dial").remove("flash").remove("notes").remove("controls").apply();
         if (forget && host != null) host.revoke();
         if(forget || host==null || !host.hasBrowser())java.util.Arrays.fill(grantsNext,false);
         stopHost();
@@ -155,6 +156,7 @@ public final class SmsInboxActivity extends Activity {
         });
         if(!all)button("انتخاب برنامه‌های اعلان · "+settings().getStringSet("apps",java.util.Collections.emptySet()).size(),this::chooseApps);
         label("برای دیدن اعلان‌ها، مجوز سیستم و همهٔ برنامه‌ها یا فهرست انتخابی را فعال کن. پاسخ و حذف روی اندروید اعمال می‌شود.",14);
+        toolsPanel();
         label("پیامک و تماس",19);
         button("ارسال با "+settings().getString("simLabel","پیش‌فرض اندروید"),this::chooseSim);
         boolean local=settings().getBoolean("callsLocal",false);
@@ -428,6 +430,32 @@ public final class SmsInboxActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==33||request==34){
+            LocalTools tools=LocalTools.active();
+            if(result!=RESULT_OK||data==null||tools==null||!tools.session.equals(pendingSession))return;
+            pendingSession=null;
+            if(request==34){
+                startForegroundService(new Intent(this,MirrorService.class).putExtra("consent",data).putExtra("session",tools.session));
+                handler.postDelayed(()->render(false),900);
+            }else{
+                java.util.List<Uri> uris=new java.util.ArrayList<>();
+                if(data.getData()!=null)uris.add(data.getData());
+                android.content.ClipData clips=data.getClipData();
+                if(clips!=null)for(int i=0;i<Math.min(30,clips.getItemCount());i++){
+                    Uri u=clips.getItemAt(i).getUri();if(u!=null)uris.add(u);
+                }
+                new Thread(()->{
+                    tools.select(uris);
+                    runOnUiThread(()->{
+                        if(isFinishing()||isDestroyed())return;
+                        Toast.makeText(this,tools.count()+" فایل · حداکثر ۳۰ فایل، هرکدام تا ۶۴ مگابایت",Toast.LENGTH_LONG).show();
+                        render(false);
+                    });
+                }).start();
+            }
+            return;
+        }
+
         if(request != 2 || result != RESULT_OK || data == null || data.getData() == null || host == null) return;
         try(OutputStream stream = getContentResolver().openOutputStream(data.getData())) {
             if(stream == null) throw new java.io.IOException();
@@ -442,6 +470,10 @@ public final class SmsInboxActivity extends Activity {
             if (service != null) service.restartBot();
             telegram();
             return;
+        }
+        if(code==31||code==32){
+            settings().edit().putBoolean(code==31?"dial":"flash",grants.length>0&&grants[0]==0).apply();
+            render(false);return;
         }
         if(code==25){
             boolean allowed=checkSelfPermission(Manifest.permission.READ_CALL_LOG)==0;
@@ -464,6 +496,63 @@ public final class SmsInboxActivity extends Activity {
         }
         if(code==1 && grants.length>0 && grants[0]==PackageManager.PERMISSION_GRANTED) startHost();
         else {status="اجازهٔ خواندن پیامک داده نشد."; render(true);}
+    }
+    private String pendingSession;
+    private void toolsPanel(){
+        label("تماس و ابزارهای آیفون",19);
+        boolean dial=settings().getBoolean("dial",false)&&checkSelfPermission(Manifest.permission.CALL_PHONE)==0;
+        button((dial?"✓ ":"○ ")+"تماس از آیفون با سیم‌کارت اندروید",()->{
+            if(dial){settings().edit().putBoolean("dial",false).apply();render(false);return;}
+            new android.app.AlertDialog.Builder(this).setTitle("اجازهٔ تماس هزینه‌دار")
+                .setMessage("آیفون تأییدشده می‌تواند با تأیید روی آیفون، از این گوشی تماس بگیرد. صدای تماس روی اندروید می‌ماند.")
+                .setPositiveButton("اجازه می‌دهم",(d,w)->requestPermissions(new String[]{Manifest.permission.CALL_PHONE},31))
+                .setNegativeButton("لغو",null).show();
+        });
+        boolean flash=settings().getBoolean("flash",false)&&checkSelfPermission(Manifest.permission.CAMERA)==0;
+        button((flash?"✓ ":"○ ")+"چراغ‌قوه از آیفون",()->{
+            if(flash){
+                LocalTools t=LocalTools.active();
+                try{if(t!=null)t.handle(new org.json.JSONObject().put("op","torch").put("on",false));}catch(Exception ignored){}
+                settings().edit().putBoolean("flash",false).apply();render(false);
+            }else requestPermissions(new String[]{Manifest.permission.CAMERA},32);
+        });
+        boolean controls=settings().getBoolean("controls",false);
+        button((controls?"✓ ":"○ ")+"درخواست تنظیمات وای‌فای و بلوتوث",()->{
+            settings().edit().putBoolean("controls",!controls).apply();render(false);
+        });
+        LocalTools tools=LocalTools.active();
+        if(tools==null){label("برای اشتراک صفحه، فایل و متن ابتدا آیفون ذخیره‌شده را وصل کن.",14);return;}
+        boolean screen=MirrorService.running(tools.session);
+        button(screen?"توقف اشتراک صفحه":"نمایش صفحهٔ اندروید روی آیفون",()->{
+            if(screen){MirrorService.finish(tools.session);render(false);return;}
+            pendingSession=tools.session;
+            startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(),34);
+        });
+        label("دیدن صفحه با مجوز هر بار اندروید است. پس از یک دقیقه بدون درخواست یا هنگام قفل متوقف می‌شود.",14);
+        button("انتخاب فایل برای آیفون · "+tools.count(),()->{
+            pendingSession=tools.session;
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*")
+                .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true),33);
+        });
+        if(tools.count()>0)button("لغو اشتراک فایل‌ها",()->{tools.select(Collections.emptyList());render(false);});
+        boolean notes=settings().getBoolean("notes",false);
+        button((notes?"✓ ":"○ ")+"متن و لینک مشترک",()->{
+            settings().edit().putBoolean("notes",!notes).apply();
+            synchronized(tools){tools.note="";}
+            render(false);
+        });
+        if(notes)button("مشاهده، چسباندن یا کپی متن",()->{
+            EditText field=new EditText(this);
+            field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(900)});
+            synchronized(tools){field.setText(tools.note);}
+            android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(this).setTitle("متن مشترک · این نشست").setView(field)
+                .setPositiveButton("اشتراک",(d,w)->{synchronized(tools){if(LocalTools.active()==tools)tools.note=field.getText().toString();}})
+                .setNeutralButton("کپی",(d,w)->getSystemService(android.content.ClipboardManager.class)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("JX",field.getText().toString())))
+                .setNegativeButton("لغو",null).create();
+            dialog.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+            dialog.show();
+        });
     }
     private void telegram() { TelegramSettings.show(this); }
     private void startHost() {

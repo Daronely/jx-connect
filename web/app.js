@@ -864,6 +864,7 @@ async function loadContacts() {
     }
     render();
     if (!$('picker').hidden) listContacts();
+    window.syncCallContacts?.();
   } catch {
     if (!$('picker').hidden && lookupRequest === controller)
       $('contacts').prepend(element('p',tr('خواندن مخاطبین ممکن نشد.'),'hint'));

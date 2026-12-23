@@ -10,13 +10,14 @@ import java.util.*;
 
 final class PhoneActions implements InboxHost.CompanionActions {
     private final SharingService service;
+    final LocalTools tools;
     private final SharedPreferences prefs;
     private final Handler timer=new Handler(Looper.getMainLooper());
     private Ringtone tone;
     private boolean closed;
     private long lastRing=-10000;
     PhoneActions(SharingService s){
-        service=s;
+        service=s;tools=new LocalTools(s);
         prefs=s.getSharedPreferences("network",0);
     }
     private synchronized void quiet(){
@@ -24,11 +25,13 @@ final class PhoneActions implements InboxHost.CompanionActions {
         tone=null;
         timer.removeCallbacksAndMessages(null);
     }
-    public synchronized void close(){closed=true;quiet();}
+    public synchronized void close(){closed=true;quiet();tools.close();}
+    public java.io.InputStream file(String id){return tools.file(id);}
     public synchronized JSONObject handle(String route,JSONObject data){
         try {
             if(closed||service.stopped)return new JSONObject().put("status","off");
             switch(route){
+                case "/tools":return tools.handle(data);
                 case "/device":return device();
                 case "/history":return history();
                 case "/audio":return audio(data);

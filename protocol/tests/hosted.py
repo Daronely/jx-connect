@@ -19,6 +19,8 @@ class Static(SimpleHTTPRequestHandler):
         pass
 
 
+tools_seen=[]
+
 def phone(url, options):
     global public, resumes
     headers = {}
@@ -39,6 +41,23 @@ def phone(url, options):
         data = {'key': 'b'*43}
     else:
         assert options['headers']['Authorization'] == 'Bearer ' + ('b' if resumes else 'a')*43
+        if path=='tools':
+            req=options['body']
+            op=req['op']
+            tools_seen.append(op)
+            if op=='prepare':
+                assert req['number']=='+12025550123'
+                return {'data':dict(status='ok',ticket='fake-ticket')}
+            if op=='dial':
+                assert req['ticket']=='fake-ticket'
+                return {'data':dict(status='submitted')}
+            if op=='frame':
+                return {'data':dict(status='ok',jpeg='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')}
+            if op=='write':assert req['text']=='sample'
+            return {'data':dict(status='ok',screen=True,notes=True,text=req.get('text','test'),controls=True,flash=True,files=[dict(id='abc',name='example.txt',size=2)])}
+        if path=='shared-file':
+            assert parse_qs(urlsplit(url).query)['id']==['abc']
+            return {'data':{}}
         if path=='device':
             return {'data':dict(status='ok',model='Mock Galaxy S25 Ultra 5G',android='16',battery=75,temperature=31,cores=8,free=1,total=2,ram=3,available=1)}
         if path=='audio':
@@ -53,7 +72,7 @@ def phone(url, options):
             assert options['body']==dict(id='x',action='clear',text='')
             return {'data':dict(status='submitted')}
         if path=='history':
-            return {'data':dict(status='ok',rows=[dict(type=3,date=1234,duration=0,name='Caller'),dict(type=2,date=2345,duration=464,name='Outbound'),dict(type=1,date=3456,duration=9,name='Inbound')])}
+            return {'data':dict(status='ok',rows=[dict(type=3,date=1234,duration=0,name='Caller',number='+12025550123'),dict(type=2,date=2345,duration=464,name='Outbound'),dict(type=1,date=3456,duration=9,name='Inbound')])}
         if path == 'call':
             return {'data':{'status':call_status}}
         if path == 'gallery':
@@ -103,7 +122,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--no-sandbox'])
     context = browser.new_context(viewport={'width':375,'height':667},has_touch=True)
     page = context.new_page()
-    page.set_default_timeout(12000)
+    page.set_default_timeout(45000 if os.getenv('JX_BROWSER')=='webkit' else 20000)
     errors = []
     page.on('pageerror',lambda error: errors.append(str(error)))
     page.expose_function('mockPhone',phone)
@@ -174,6 +193,23 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                 el.dispatchEvent(event);
             }
         }''',[start,end])
+    page.click('#torchOn')
+    page.locator('#toolsInfo',has_text='ثبت شد').wait_for()
+    assert 'torch' in tools_seen
+    page.fill('#noteText','sample')
+    page.click('#noteSend')
+    page.locator('#noteState',has_text='ثبت شد').wait_for()
+    page.click('#viewScreen')
+    page.wait_for_selector('#castFrame')
+    page.click('#viewScreen')
+    assert not page.is_visible('#castFrame')
+    if os.getenv('JX_BROWSER')!='webkit':
+        page.once('dialog',lambda dialog:dialog.accept())
+        with page.expect_download() as downloading:
+            page.click('#sharedFiles button')
+        assert downloading.value.suggested_filename=='example.txt'
+        assert downloading.value.path().read_bytes()==b'{}'
+    page.locator('#panelBack').scroll_into_view_if_needed()
     swipe_panel(220,60)
     assert page.is_visible('#panelBack')
     swipe_panel(60,220)
@@ -184,7 +220,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert not page.locator('.alertItem p b').count()
     page.once('dialog',lambda dialog:dialog.accept())
     page.get_by_text('پاک کردن',exact=True).click()
-    page.get_by_text('درخواست ثبت شد').wait_for()
+    page.locator('#alertsList').get_by_text('درخواست ثبت شد').wait_for()
     page.click('#panelBack')
     page.click('#smsApp')
     page.wait_for_selector('.row')
@@ -194,6 +230,24 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#callApp')
     page.wait_for_selector('#callHistory .missed')
     expect(page.locator('.callItem.outgoing')).to_contain_text('۷ دقیقه ۴۴ ثانیه')
+    page.click('#callHistory .missed')
+    assert page.input_value('#dialNumber')=='+12025550123'
+    call_button=page.locator('#dialSubmit').bounding_box()
+    assert call_button['y']+call_button['height']<=667
+    page.click('#eraseKey')
+    page.click('#dialGrid button:nth-child(3)')
+    page.once('dialog',lambda dialog:dialog.dismiss())
+    page.click('#dialSubmit')
+    page.wait_for_selector('#dialSubmit:enabled')
+    assert 'dial' not in tools_seen
+    page.click('[data-page=peoplePane]')
+    page.fill('#callSearch','Fixture')
+    page.click('#callPeople .personLine')
+    page.once('dialog',lambda dialog:dialog.accept())
+    page.click('#dialSubmit')
+    page.locator('#dialResult',has_text='سپرده').wait_for()
+    assert tools_seen.count('dial')==1
+    page.click('[data-page=recentsPane]')
     page.check('#listen')
     page.wait_for_selector('#ring')
     page.evaluate('pollCalls()')

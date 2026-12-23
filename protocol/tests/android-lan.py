@@ -162,6 +162,14 @@ for route in ['/device','/audio','/notices','/history']:
     assert b' 403 ' in request(endpoint,route,'GET',ctx,origin)[:30]
     result=payload(request(endpoint,route,'GET',ctx,auth))
     assert result['status']==('ok' if route=='/device' else 'off')
+assert b' 403 ' in post('/tools',{'op':'list'})[:30]
+assert b' 403 ' in request(endpoint,'/shared-file?id=unknown','GET',ctx,auth)[:30]
+extra='Authorization: Bearer '+fresh+'\r\n'
+tools=payload(post('/tools',{'op':'list'},extra))
+assert tools['status']=='ok' and not any(tools[k] for k in ('files','notes','screen','controls','dial','flash'))
+for op in ('prepare','dial','write','frame','wifi','bluetooth','torch'):
+    assert payload(post('/tools',{'op':op},extra))['status']=='off'
+print('Companion controls default off and unknown file rejected')
 assert payload(post('/audio',{'command':'find'},'Authorization: Bearer '+fresh+'\r\n'))['status']=='off'
 assert b' 403 ' in request(endpoint,'/media?id=unknown','GET',ctx,auth)[:30]
 print('Ping, contact denial, persistent pairing, expired session and replay rejection passed')

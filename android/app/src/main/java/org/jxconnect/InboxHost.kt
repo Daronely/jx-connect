@@ -24,11 +24,13 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     fun hasBrowser() = pairing.remembered()
     fun pendingCode() = pairing.code()
     interface CompanionActions {
+        fun file(id:String):java.io.InputStream?
         fun handle(route:String, data:JSONObject):JSONObject
         fun close()
     }
     @Volatile var actions:CompanionActions?=null
     @Volatile private var verified=false
+    fun approvedSession() = verified && !stopped
     fun approve(code:String):Boolean {
         if(!pairing.approve(code))return false
         verified=true
@@ -269,7 +271,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     override fun serve(request: IHTTPSession): Response {
         val route = request.uri
         val webClient = request.headers["origin"] == "https://jx3.ir" &&
-            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call", "/history", "/device", "/audio", "/notices", "/notice-action")
+            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call", "/history", "/device", "/audio", "/notices", "/notice-action", "/tools", "/shared-file")
         val authorized = MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray())
         val authority = request.headers["host"].orEmpty()
         val knownHost = authority == "$ip:$listeningPort" || authority == "$localName:$listeningPort"
@@ -282,9 +284,13 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
                 if (pairing.verify(body(request), authority)) resumeVerified() else denied()
             route == "/" && request.method == Method.GET -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page)
             !authorized -> denied()
+            webClient && knownHost && approvedSession() && request.method==Method.GET && route=="/shared-file" ->
+                actions?.file(request.parameters["id"]?.firstOrNull().orEmpty())?.let {
+                    newChunkedResponse(Response.Status.OK,"application/octet-stream",it)
+                } ?: denied()
             webClient && knownHost && verified && !stopped && actions!=null &&
                 ((request.method==Method.GET && route in setOf("/history","/device","/audio","/notices")) ||
-                (request.method==Method.POST && route in setOf("/audio","/notice-action"))) ->
+                (request.method==Method.POST && route in setOf("/audio","/notice-action","/tools"))) ->
                 json(actions!!.handle(route,if(request.method==Method.POST) body(request) else JSONObject()))
             webClient && knownHost && request.method==Method.GET && route=="/call" ->
                 result(if (!context.getSharedPreferences("network",0).getBoolean("callsLocal",false)) "off" else if(ringing) "ringing" else "idle")

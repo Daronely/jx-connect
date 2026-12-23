@@ -11,9 +11,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png?v=0.14.0">
-<link rel="stylesheet" href="style.css?v=0.14.0">
-<script defer src="language.js?v=0.14.0"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.14.0"></script><script defer src="gallery.js?v=0.14.0"></script><script defer src="app.js?v=0.14.0"></script><script defer src="phone.js?v=0.14.0"></script><script defer src="update.js?v=0.14.0"></script>
+<link rel="apple-touch-icon" href="icon.png?v=0.15.0">
+<link rel="stylesheet" href="style.css?v=0.15.0">
+<script defer src="language.js?v=0.15.0"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.15.0"></script><script defer src="gallery.js?v=0.15.0"></script><script defer src="app.js?v=0.15.0"></script><script defer src="phone.js?v=0.15.0"></script><script defer src="update.js?v=0.15.0"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -41,7 +41,7 @@
 </svg>
 <main>
 <section id="install" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.14.0" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.15.0" alt=""></div>
 <h1>نصب JX Connect</h1>
 <p>پیام‌ها، گالری و هشدار تماس اندروید را روی آیفون ببین.</p>
 <div class="glass steps">
@@ -51,7 +51,7 @@
 <button id="continue" class="primary">ادامه در مرورگر</button>
 </section>
 <section id="pair" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.14.0" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.15.0" alt=""></div>
 <h1>اتصال به اندروید</h1>
 <p>هر دو گوشی را به یک وای‌فای وصل کن.</p>
 <details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
@@ -102,12 +102,52 @@
 <div id="mix" hidden>
 <button id="locate">پخش زنگ روی اندروید</button>
 <div id="ringer"><button>بی‌صدا</button><button>ویبره</button><button>عادی</button></div>
-<div id="levels"></div></div></div>
+<div id="levels"></div><small>بی‌صدا در بعضی گوشی‌ها «مزاحم نشوید» را هم روشن می‌کند.</small></div></div>
+<h2>کنترل‌های سریع</h2>
+<div id="toolBox" class="glass">
+<p id="toolsInfo" role="status"></p>
+<div id="remoteGrid" hidden>
+<button id="torchOn">چراغ روشن</button><button id="torchOff">چراغ خاموش</button>
+<button id="wifiPanel">وای‌فای ↗</button><button id="btPanel">بلوتوث ↗</button>
+</div>
+<small>وای‌فای و بلوتوث را با لمس اعلان روی اندروید تنظیم کن. تغییر شبکه می‌تواند اتصال را قطع کند.</small>
+</div>
+<h2>نمایش صفحه</h2>
+<div class="glass">
+<p id="screenState">اشتراک صفحه را در تنظیمات اندروید شروع کن.</p>
+<button id="viewScreen" hidden>مشاهدهٔ زنده</button>
+<img id="castFrame" hidden alt="صفحهٔ اندروید">
+<button id="stopScreen" hidden>پایان اشتراک صفحه</button>
+</div>
+<h2>فایل‌های مشترک</h2>
+<div class="glass"><div id="sharedFiles"></div><small>در اندروید «انتخاب فایل برای آیفون» را بزن. هر فایل تا ۶۴ مگابایت.</small></div>
+<h2>متن و لینک</h2>
+<div class="glass"><p id="noteState">متن مشترک را در تنظیمات اندروید فعال کن.</p>
+<div id="noteArea" hidden><textarea maxlength="900" rows="3" dir="auto" id="noteText" aria-label="متن مشترک"></textarea>
+<button id="noteSend">ارسال به اندروید</button><button id="noteCopy">کپی</button><button id="noteRead">دریافت</button></div></div>
 </div>
 <div id="alertsList"></div></div>
 <div id="callsPage" hidden>
 <div class="bar"><button class="round" id="callBack" aria-label="بازگشت به مرکز کنترل"><svg><use href="#chevron"/></svg></button><h1>تماس‌ها</h1></div>
 <div class="glass callCard"><svg class="appIcon"><use href="#phone"/></svg><b id="callStatus" role="status"></b></div>
+<div id="callTabs" class="glass">
+<button aria-pressed="true" data-page="recentsPane">سابقه تماس</button>
+<button aria-pressed="false" data-page="dialPane">شماره‌گیر</button>
+<button aria-pressed="false" data-page="peoplePane">مخاطبین</button>
+</div>
+<section id="dialPane" hidden>
+<input id="dialNumber" type="tel" dir="ltr" autocomplete="off" maxlength="24" aria-label="شماره تلفن">
+<div id="dialGrid" dir="ltr"></div>
+<div class="dialActions" dir="ltr"><button id="plusKey">+</button>
+<button id="dialSubmit" aria-label="تماس از اندروید"><svg viewBox="0 0 24 24"><use href="#phone"/></svg></button>
+<button id="eraseKey" aria-label="پاک کردن رقم">⌫</button></div>
+<p class="callHelp">تماس با سیم‌کارت اندروید برقرار می‌شود و هزینه دارد. صدا روی همان گوشی می‌ماند.</p>
+<p id="dialResult" role="status"></p>
+</section>
+<section id="peoplePane" hidden>
+<input type="search" id="callSearch" placeholder="نام یا شماره" autocomplete="off"><div id="callPeople"></div>
+</section>
+<section id="recentsPane">
 <label class="glass">هشدار تماس در این آیفون<input type="checkbox" id="listen"></label>
 <p class="callHelp">برای دریافت هشدار، برنامه را باز نگه دار و به شبکهٔ اندروید وصل بمان.</p>
 <h2>تماس‌های اخیر اندروید</h2>
@@ -115,7 +155,7 @@
 <h2>زنگ‌های این اتصال</h2>
 <p id="noCalls">هنوز زنگی در این اتصال دریافت نشده است.</p><ol id="recent" class="glass"></ol>
 <p class="callHelp">فقط ساعت زنگ‌هایی که اینجا دریافت می‌کنی تا پایان اتصال نمایش داده می‌شود.</p>
-</div>
+</section></div>
 <header class="bar"><button id="goHome" class="round" aria-label="مرکز برنامه‌ها"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
 <button id="back" class="round" aria-label="بازگشت به پیام‌ها" hidden><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
 <div id="identity" aria-haspopup="dialog"><div id="portrait" hidden></div><div class="titleText"><h1 id="heading" dir="auto">پیام‌ها</h1><small id="status" role="status"></small></div></div>
@@ -210,7 +250,7 @@
 <button id="ping">آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="newPair">اسکن QR جدید</button><button id="disconnect">قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
 
-<h3>JX Connect · 0.14.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
+<h3>JX Connect · 0.15.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update">بررسی به‌روزرسانی</button>
 <button id="repair">تازه‌سازی فایل‌های برنامه</button></div>
 
 <button id="forget">فراموش کردن دستگاه</button></div></section>

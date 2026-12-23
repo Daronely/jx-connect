@@ -23,6 +23,12 @@
   }
   window.closePhonePanel=()=>{
     generation++;
+    stopPreview();
+    noteChanged=false;filesKey='';pendingTool=0;toolId++;
+    for(const id of ['noteText','dialNumber','callSearch'])$(id).value='';
+    for(const id of ['toolsInfo','noteState','sharedFiles','dialResult','callPeople'])$(id).replaceChildren();
+    $('noteArea').hidden=$('remoteGrid').hidden=$('viewScreen').hidden=$('stopScreen').hidden=true;
+    selectCallPage('recentsPane');
     cancelVolumeDrag();
     active=null;loading=false;changing=false;lastRows='';
     if(!panel.hidden)$('hub').hidden=false;
@@ -195,6 +201,179 @@
     catch{if(epoch===generation)$('soundInfo').textContent=tr('نتیجه نامشخص است. وضعیت گوشی را بررسی کن.');}
     finally{if(revision===audioRevision){changing=false;buttons.forEach(b=>b.disabled=false);}}
   }
+  // Calls never retry. A short-lived ticket binds the number to one confirmation.
+  const callTabs=[...$('callTabs').children], number=$('dialNumber');
+  const ascii=s=>s.replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16)).replace(/[ ()-]/g,'');
+  function selectCallPage(id){
+    document.querySelector("#callsPage .callCard").hidden=id!=="recentsPane";
+    for(const tab of callTabs){
+      const on=tab.dataset.page===id;
+      tab.setAttribute('aria-pressed',String(on));
+      $(tab.dataset.page).hidden=!on;
+    }
+    $('callsPage').scrollTop=0;
+    if(id==='peoplePane'){
+      showPeople();
+      if(contactsAllowed&&!contacts.length)loadContacts().then(showPeople);
+    }
+  }
+  callTabs.forEach(tab=>tab.onclick=()=>selectCallPage(tab.dataset.page));
+  function pickNumber(value){
+    const n=ascii(value);
+    number.value=n;
+    $('dialResult').textContent='';
+    selectCallPage('dialPane');
+  }
+  function showPeople(){
+    if($('peoplePane').hidden||$('callsPage').hidden)return;
+    const term=$('callSearch').value.trim().toLowerCase();
+    const matches=contactsAllowed?contacts.filter(c=>c.name.toLowerCase().includes(term)||ascii(c.number).includes(ascii(term))):[];
+    const list=$('callPeople');
+    list.replaceChildren();
+    if(!matches.length)list.textContent=contactsAllowed?tr('مخاطبی پیدا نشد'):tr('اشتراک مخاطبین را در اندروید روشن کن.');
+    let start=0;
+    function more(){
+      for(const c of matches.slice(start,start+50)){
+        const button=element('button','','glass personLine');
+        const label=element('b',c.name||c.number), num=element('small',c.number);
+        num.dir='ltr';label.dir='auto';button.append(avatar(c.name||'?'),label,num);
+        button.onclick=()=>pickNumber(c.number);list.append(button);
+      }
+      start+=50;
+      if(start<matches.length){
+        const next=element('button',tr('بیشتر'));
+        next.onclick=()=>{next.remove();more();};list.append(next);
+      }
+    }
+    more();
+  }
+  window.syncCallContacts=showPeople;
+  $('callSearch').oninput=showPeople;
+  for(const [i,key] of [...'1234567890'].entries()){
+    const btn=element('button',key);
+    btn.append(element('small',['','ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ',''][i]));
+    btn.onclick=()=>{tone(key);if(number.value.length<16)number.value+=key;$('dialResult').textContent='';};
+    if(key==='0')$('dialGrid').append($('plusKey'),btn,$('eraseKey'));else $('dialGrid').append(btn);
+  }
+  $('plusKey').onclick=()=>{if(!number.value.startsWith('+'))number.value='+'+number.value;};
+  $('eraseKey').onclick=()=>{number.value=number.value.slice(0,-1);$('dialResult').textContent='';};
+  const tool=(op,extra={})=>api('/tools',{op,...extra});
+  $('dialSubmit').onclick=async()=>{
+    const n=ascii(number.value), info=$('dialResult'), epoch=generation;
+    if(!/^[+]?[0-9]{8,15}$/.test(n)){info.textContent=tr('شمارهٔ عادی ۸ تا ۱۵ رقمی وارد کن.');return;}
+    $('dialSubmit').disabled=true;info.textContent='';
+    try{
+      const data=await tool('prepare',{number:n});
+      if(!data.ticket){info.textContent=tr('اجازهٔ تماس از آیفون را در اندروید فعال کن.');return;}
+      if($('dialPane').hidden||ascii(number.value)!==n||!confirm(tr('تماس هزینه‌دار از اندروید با این شماره؟')+'\n'+n))return;
+      const d=await tool('dial',{ticket:data.ticket});
+      info.textContent=d.status==='submitted'?tr('درخواست به اندروید سپرده شد.'):d.status==='wait'?tr('کمی صبر کن و دوباره تلاش کن.'):tr('اندروید درخواست را نپذیرفت.');
+    }catch{if(generation===epoch)info.textContent=tr('نتیجه نامشخص است. وضعیت گوشی را بررسی کن.');}
+    finally{$('dialSubmit').disabled=false;}
+  };
+  let frameTimer,stream=0,watching=false,filesKey='',noteChanged=false,toolId=0,pendingTool=0;
+  function showImage(node,content,type){
+    const bytes=Uint8Array.from(atob(content),ch=>ch.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([bytes],{type}));
+    node.addEventListener('load',()=>URL.revokeObjectURL(url),{once:true});
+    node.addEventListener('error',()=>URL.revokeObjectURL(url),{once:true});
+    node.src=url;
+  }
+  function stopPreview(){
+    stream++;watching=false;clearTimeout(frameTimer);
+    $('castFrame').hidden=true;$('castFrame').removeAttribute('src');
+    $('viewScreen').textContent=tr('مشاهدهٔ زنده');
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPreview();});
+  async function frame(id){
+    try{
+      const data=await tool('frame');
+      if(id!==stream)return;
+      if(data.jpeg){
+        showImage($('castFrame'),data.jpeg,'image/jpeg');
+        $('castFrame').hidden=false;
+      }else if(data.status!=='waiting')throw Error();
+      frameTimer=setTimeout(()=>frame(id),350);
+    }catch{if(id===stream){stopPreview();$('screenState').textContent=tr('دریافت تصویر متوقف شد.');}}
+  }
+  $('viewScreen').onclick=()=>{
+    if(watching)return stopPreview();
+    watching=true;$('viewScreen').textContent=tr('مکث');frame(++stream);
+  };
+  async function downloadFile(f,button){
+    const peer=session,epoch=generation;
+    if(!peer?.key||!confirm(tr('دریافت فایل؟')+'\n'+f.name))return;
+    button.disabled=true;
+    const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),120000);
+    try{
+      const url=new URL('/shared-file',peer.url);url.searchParams.set('id',f.id);
+      const r=await fetch(url,{headers:{Authorization:'Bearer '+peer.key},signal:abort.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+      if(!r.ok)throw Error();
+      const blob=await r.blob();
+      if(epoch!==generation||session!==peer||blob.size!==f.size)throw Error();
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download=f.name.replace(/[\\/\u0000-\u001f]/g,'_');
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    }catch{if(epoch===generation)button.textContent=tr('دریافت ناموفق بود. دوباره تلاش کن.');}
+    finally{clearTimeout(timeout);button.disabled=false;}
+  }
+  function displayTools(d){
+    $('remoteGrid').hidden=false;
+    $('torchOn').disabled=$('torchOff').disabled=!d.flash;
+    $('wifiPanel').disabled=$('btPanel').disabled=!d.controls;
+    if(!d.flash&&!d.controls)$('toolsInfo').textContent=tr('ابزارها را در تنظیمات اندروید فعال کن.');
+    else if($('toolsInfo').textContent===tr('ابزارها را در تنظیمات اندروید فعال کن.'))$('toolsInfo').textContent='';
+    if(!d.screen)stopPreview();
+    $('screenState').textContent=tr(d.screen?'اشتراک صفحه روشن است.':'اشتراک صفحه را در تنظیمات اندروید شروع کن.');
+    $('viewScreen').hidden=$('stopScreen').hidden=!d.screen;
+    const key=JSON.stringify(d.files||[]);
+    if(key!==filesKey){
+      filesKey=key;
+      $('sharedFiles').replaceChildren(...(d.files||[]).map(f=>{
+        const b=element('button',f.name+' · '+digits(Math.ceil(f.size/1024))+' KB');
+        b.dir='auto';b.onclick=()=>downloadFile(f,b);return b;
+      }));
+    }
+    $('noteArea').hidden=!d.notes;
+    if(!d.notes){noteChanged=false;$('noteText').value='';$('noteState').textContent=tr('متن مشترک را در تنظیمات اندروید فعال کن.');}
+    else if(!noteChanged&&document.activeElement!==$('noteText')){
+      $('noteText').value=d.text||'';
+      if($('noteState').textContent===tr('متن مشترک را در تنظیمات اندروید فعال کن.'))$('noteState').textContent='';
+    }
+  }
+  async function tools(op,extra={},target='toolsInfo'){
+    if(pendingTool&&op==='list'&&target==='toolsInfo')return;
+    const epoch=generation;
+    const sequence=++toolId;pendingTool=sequence;
+    try{
+      const d=await tool(op,extra);
+      if(sequence!==toolId)return;
+      if(d.status==='prompt'){$(target).textContent=tr('اعلان تنظیمات را روی اندروید لمس کن.');return;}
+      if(d.status!=='ok')throw Error();
+      if(op==='write')noteChanged=false;
+      displayTools(d);
+      if(op!=='list')$(target).textContent=tr('درخواست ثبت شد');
+    }catch{
+      if(epoch!==generation)return;
+      if(op==='list')$('remoteGrid').hidden=true;
+      $(target).textContent=tr('اتصال و مجوز ابزارها در اندروید ۰٫۱۵ را بررسی کن.');
+    }finally{if(sequence===pendingTool)pendingTool=0;}
+  }
+  $('torchOn').onclick=()=>tools('torch',{on:true});
+  $('torchOff').onclick=()=>tools('torch',{on:false});
+  $('wifiPanel').onclick=()=>tools('wifi');
+  $('btPanel').onclick=()=>tools('bluetooth');
+  $('stopScreen').onclick=()=>{stopPreview();tools('stopScreen',{},'screenState');};
+  $('noteText').oninput=()=>{noteChanged=true;$('noteState').textContent='';};
+  $('noteSend').onclick=()=>tools('write',{text:$('noteText').value},'noteState');
+  $('noteRead').onclick=async()=>{
+    if(noteChanged&&!confirm(tr('متن فعلی جایگزین شود؟')))return;
+    noteChanged=false;await tools('list',{},'noteState');
+  };
+  $('noteCopy').onclick=async()=>{
+    try{await navigator.clipboard.writeText($('noteText').value);$('noteState').textContent=tr('کپی شد');}
+    catch{$('noteText').select();$('noteState').textContent=tr('متن را دستی کپی کن.');}
+  };
   window.fetchHistory=async()=>{
     const epoch=generation;
     try{
@@ -218,6 +397,11 @@
         item.append(arrow,element('b',r.name||r.number||tr('ناشناس')),element('small',time(r.date)),
           element('span',[kinds[r.type]||tr('تماس'),duration].filter(Boolean).join(' · ')));
         if(r.type===3)item.classList.add('missed');
+        if(r.number && /^[+]?[0-9]{8,15}$/.test(ascii(r.number))){
+          item.tabIndex=0;item.setAttribute('role','button');
+          item.onclick=()=>pickNumber(r.number);
+          item.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();item.click();}};
+        }
         return item;
       }));
     }catch{if(generation===epoch)$('historyState').textContent=required();}
@@ -246,7 +430,10 @@
       card.dir=document.documentElement.dir;
       const head=pair(row.app,time(row.date));
       head.dir=card.dir;
-      head.prepend(avatar(row.app||'?'));
+      if(row.icon){
+        const icon=document.createElement('img');icon.className='avatar';icon.alt='';
+        showImage(icon,row.icon,'image/png');head.prepend(icon);
+      }else head.prepend(avatar(row.app||'?'));
       card.append(head);
       if(row.title)card.append(element('b',row.title));
       if(row.body)card.append(element('p',row.body));
@@ -268,6 +455,7 @@
       if(active==='notices')notices(await api('/notices'));
       else {
         showDevice(await api('/device'));
+        tools('list');
         if(!changing){
           const revision=audioRevision, d=await api('/audio');
           if(!changing && revision===audioRevision)showAudio(d,false);

@@ -4,6 +4,15 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class SafePreviewTest {
+    @Test public void unknownAndPrivacy(){
+        assertFalse(SafePreview.canReply(true,""));
+        assertFalse(SafePreview.canReply(false,"Test"));
+        assertTrue(SafePreview.canReply(true,"Test"));
+        assertTrue(SafePreview.smsHeader("",false).contains("فقط نمایش"));
+        assertEquals("سفارش •••• رسید",SafePreview.preview("سفارش ۱۲۳۴ رسید"));
+        assertEquals("سلام",SafePreview.preview("سلام"));
+        assertFalse(SafePreview.preview("OTP 123456").contains("123456"));
+    }
     @Test public void restrictSensitiveContent(){
         assertTrue(SafePreview.sensitive("رمز یکبار مصرف"));
         assertTrue(SafePreview.sensitive("Login confirmation"));

@@ -58,21 +58,42 @@ public final class NoticeAccess extends NotificationListenerService {
         Notification n=sb.getNotification();
         String title=text(n.extras,Notification.EXTRA_TITLE), body=text(n.extras,Notification.EXTRA_BIG_TEXT);
         if(body.isEmpty())body=text(n.extras,Notification.EXTRA_TEXT);
+        if(body.isEmpty()){
+            CharSequence[] lines=n.extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+            if(lines!=null){
+                String joined=android.text.TextUtils.join("\n",lines);
+                body=joined.substring(0,Math.min(joined.length(),3500));
+            }
+        }
         String app=sb.getPackageName();
         try{app=c.getPackageManager().getApplicationLabel(c.getPackageManager().getApplicationInfo(app,0)).toString();}catch(Exception ignored){}
         return new JSONObject().put("id",id(sb)).put("app",app).put("title",title).put("body",body)
             .put("date",sb.getPostTime()).put("clear",sb.isClearable())
             .put("read",action(n,"read")!=null).put("reply",action(n,"reply")!=null);
     }
+    private static String icon(Context c,String pkg){
+        try{
+            android.graphics.drawable.Drawable drawable=c.getPackageManager().getApplicationIcon(pkg);
+            android.graphics.Bitmap image=android.graphics.Bitmap.createBitmap(64,64,android.graphics.Bitmap.Config.ARGB_8888);
+            drawable.setBounds(0,0,64,64);
+            drawable.draw(new android.graphics.Canvas(image));
+            java.io.ByteArrayOutputStream out=new java.io.ByteArrayOutputStream();
+            image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+            image.recycle();
+            return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+        }catch(Exception ignored){return "";}
+    }
     static JSONObject list(SharingService s)throws Exception{
         NoticeAccess listener=live;
         if(listener==null)return new JSONObject().put("status","off");
         JSONArray array=new JSONArray();
+        Map<String,String> icons=new HashMap<>();
         StatusBarNotification[] all=listener.getActiveNotifications();
         if(all==null)return new JSONObject().put("status","off");
         Arrays.sort(all,(x,y)->Long.compare(y.getPostTime(),x.getPostTime()));
         for(StatusBarNotification sb:all)if(allowed(s,sb)){
-            array.put(row(listener,sb));
+            String pkg=sb.getPackageName();
+            array.put(row(listener,sb).put("icon",icons.computeIfAbsent(pkg,key->icon(listener,key))));
             if(array.length()>=60)break;
         }
         return new JSONObject().put("status","ok").put("rows",array);

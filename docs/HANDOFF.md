@@ -1,5 +1,13 @@
 # Project handoff
 
+## Lite 0.15 (15) and hosted 0.15.0
+
+Based on b02302b. Preserve the 0.14 bilingual UI. SMS mirroring and notice mirroring are separate owner opt-ins. Never infer consent from the generic alert switch. Unknown SMS is preview-only, irrespective of legacy unknown or manual alias settings. TelegramBridge rechecks Android contacts before submission. No Worker API changes from 0.12. See docs/TELEGRAM-FA.md.
+
+New /tools POST and /shared-file GET require authorized hosted origin, known host and approved or resumed session. LocalTools issues single-use 45s dial tickets for ordinary numbers. UI confirmation, Android opt-in and CALL_PHONE are required. No retries. Android Telecom controls audio and SIM. Android 16 uses settings notifications for Bluetooth and Wi-Fi. Test OEM restrictions, silent mode/DND, torch and locked phone behavior on hardware. No HFP or cellular audio capture.
+
+Sharing is opt-in. MirrorService is a foreground MediaProjection with per-start consent, one JPEG in memory, stop on lock, service shutdown or idle. No touch injection or audio. A local picker grants individual files with opaque IDs. Text is session-only and manually copied. Test Android file providers, iOS downloads, rotation, privacy blocks and stopping projection. Don't infer hardware success from browser fixtures.
+
 ## Hosted 0.14.0 with Lite 0.12 (12)
 
 Web-only release based on 4cb5f9a. The shell caches the day and night artwork. Keep glass blur, highlights, button feedback, panel transitions and indicator motion independent. Respect reduced motion and migrate the old glass-motion preference. The model name fits the actual space after fonts load. The chat profile previews initials while editing. Swipe right remains back. Volume uses pointer capture and commits once on release. Do not treat volume drags as back gestures or overwrite in-progress edits with polls.

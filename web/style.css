@@ -712,3 +712,34 @@ article.sent{border-radius:22px 22px 7px 22px;box-shadow:inset 0 1px 2px #fff9,i
  .frosted .sheetOpen :is(#inbox,#pair,#install,#gear){filter:none}
  #device,#veil section,.dark #device{background-color:var(--surface)}
 }
+
+/* Paired phone and call panels */
+#callTabs{display:flex;padding:5px;margin:12px 0;gap:4px;position:sticky;top:0;z-index:2;background-color:rgba(var(--ice),.82);border-radius:24px}
+#callTabs button{flex:1;min-width:0;font-size:14px;color:var(--ink);min-height:42px;padding:0 3px;border-radius:22px}
+#callTabs [aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 2px 9px #102e621a}
+#dialPane{text-align:center}
+#dialNumber,#callSearch,#noteText{width:100%;border:1px solid var(--glow);border-radius:18px;background:var(--frost);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px}
+#dialNumber{font:500 clamp(20px,6vw,32px)/1.4 -apple-system,sans-serif;letter-spacing:1px;text-align:center}
+#dialGrid,.dialActions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 16px;justify-items:center;max-width:290px;margin:14px auto}
+#dialGrid button,.dialActions button{width:clamp(54px,9vh,72px);height:clamp(54px,9vh,72px);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);font:500 27px/1 -apple-system,sans-serif}
+#dialGrid button{border:1px solid var(--glow);background:var(--glint),var(--frost);box-shadow:0 2px 8px #13214d10}
+#dialGrid button:active{background:var(--surface)}
+#dialGrid small{font-size:10px;letter-spacing:2px;min-height:10px}
+.dialActions #dialSubmit{background:linear-gradient(145deg,#39de75,#079747);color:white;box-shadow:0 5px 15px #00a94b38}
+#dialSubmit svg{width:36px;height:36px}
+#callPeople .personLine{width:100%;display:grid;grid-template-columns:40px 1fr;gap:0 12px;text-align:start;padding:10px 14px;align-items:center;margin:9px 0;color:var(--ink);overflow-wrap:anywhere}
+.personLine .avatar{grid-row:span 2;width:40px;height:40px}
+.personLine small{direction:ltr;justify-self:start;color:var(--muted)}
+#callHistory [role=button]:active{opacity:.7}
+#phonePanel .glass button:not(#locate):not(#ringer button){font-size:15px;min-height:44px;padding:5px 12px;color:var(--blue);border-radius:18px;background:var(--frost);margin:4px 2px}
+#remoteGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#sharedFiles button{display:block;width:100%;overflow-wrap:anywhere}
+#castFrame{width:100%;height:auto;border-radius:16px;display:block}
+#phonePanel small,#screenState,#noteState,#toolsInfo{font-size:14px;line-height:1.75}
+#phonePanel button:disabled{opacity:.45}
+#alertsList img.avatar{object-fit:contain;background:none;border-radius:9px}
+.dialActions #dialSubmit{grid-column:2}
+#callsPage #dialGrid{gap:7px 16px}
+#callsPage .dialActions{margin:8px auto}
+#dialResult:not(:empty){border-radius:16px;background:var(--surface);padding:10px;margin:6px}
+#callsPage #plusKey,#callsPage #eraseKey{color:var(--blue);background:var(--frost)}

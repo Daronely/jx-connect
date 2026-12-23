@@ -120,13 +120,17 @@ final class TelegramBridge {
         catch(Exception unavailable){if(!closed)events.schedule(()->delayedCall(id,attempt+1),15,TimeUnit.SECONDS);}
     }
     private String label(String n){
-        if(names.has(n))return names.optString(n);
+
         if(!config.optBoolean("lookup") || service.checkSelfPermission(Manifest.permission.READ_CONTACTS)!=0)return "";
         android.net.Uri uri=android.net.Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI,android.net.Uri.encode(n));
         try(android.database.Cursor c=service.getContentResolver().query(uri,new String[]{"display_name","number"},null,null,null)){
             while(c!=null && c.moveToNext()){
                 String display=c.getString(0), number=c.getString(1);
-                if(number!=null && n.equals(TelegramSettings.normalize(number)) && display!=null && display.matches("[\\p{L}\\p{M} ‌_-]{1,60}"))return display;
+                if(number!=null && n.equals(TelegramSettings.normalize(number)) && display!=null && !display.trim().isEmpty())
+                {
+                    String cleaned=display.replaceAll("[\\p{Cntrl}\\p{Cf}]"," ").trim();
+                    return names.optString(n,cleaned.substring(0,Math.min(60,cleaned.length())));
+                }
             }
         }catch(RuntimeException ignored){}
         return "";
@@ -134,11 +138,19 @@ final class TelegramBridge {
     void notice(JSONObject item){
         if(closed || owner==0 || !config.optBoolean("notices"))return;
         String body=item.optString("title")+"\n"+item.optString("body");
-        if(SafePreview.sensitive(body))return;
+        if(body.trim().isEmpty())return;
         events.execute(()->{
             try{
-                long id=message(item.optString("app")+" · "+body,null);
-                if(item.optBoolean("reply"))track(id,"app:"+item.getString("id"));
+                if(closed)return;
+                String text=SafePreview.preview(body);
+                String heading="اعلان جدید · "+SafePreview.preview(item.optString("app"))+"\n";
+                for(int at=0;at<text.length();){
+                    int end=Math.min(text.length(),at+3400);
+                    if(end<text.length()&&Character.isHighSurrogate(text.charAt(end-1)))end--;
+                    long id=message(heading+text.substring(at,end),null);
+                    at=end;
+                    if(item.optBoolean("reply"))track(id,"app:"+item.getString("id"));
+                }
             }catch(Exception e){state("ارسال اعلان انجام نشد");}
         });
     }
@@ -150,15 +162,15 @@ final class TelegramBridge {
         if (closed || owner==0 || !config.optBoolean("sms")) return;
         String n=TelegramSettings.normalize(sender==null?"":sender);
         String approved=n.matches("09[0-9]{9}|[+][1-9][0-9]{9,14}")?n:"";
-        String content=config.optBoolean("full")&&!SafePreview.sensitive(body)?body:"";
-        if (!events.isShutdown()) events.execute(()->alert(approved,content,0));
+        String content=config.optBoolean("full")?SafePreview.preview(body):"ارسال متن در تنظیمات تلگرام خاموش است";
+        try{events.execute(()->alert(approved,content,0));}catch(RejectedExecutionException stopped){}
     }
     private void alert(String approved,String content,int retry) {
         if (closed) return;
         try {
             String name=approved.isEmpty()?"":label(approved);
-            boolean reply=!approved.isEmpty() && (!name.isEmpty() || config.optBoolean("unknown")) && config.optBoolean("replies");
-            String heading=name.isEmpty()?"پیامک جدید":"پیامک از "+name;
+            boolean reply=SafePreview.canReply(config.optBoolean("replies"),name);
+            String heading=SafePreview.smsHeader(name,reply);
             int at=0;
             do {
                 int end=Math.min(content.length(),at+3700);
@@ -185,7 +197,7 @@ final class TelegramBridge {
                 check="دریافت برقرار · بررسی ارسال…";
                 events.execute(()->{
                     try {
-                        message("اتصال JX Connect بررسی شد.",null);
+                        message("اتصال JX Connect برقرار است.\nمتن پیامک "+(config.optBoolean("sms")&&config.optBoolean("full")?"روشن":"خاموش")+"\nمتن اعلان "+(config.optBoolean("notices")?"روشن":"خاموش"),null);
                         check="✓ دریافت و ارسال تأیید شد";
                     } catch(Exception e) { check="دریافت برقرار · ارسال تأیید نشد"; }
                 });
@@ -228,7 +240,7 @@ final class TelegramBridge {
         String n=targets.get(previous.optLong("message_id"));
         boolean app=n!=null && n.startsWith("app:");
         if(!config.optBoolean(app?"notices":"replies"))return;
-        if (!app && (n==null || (label(n).isEmpty() && !config.optBoolean("unknown")))) { message("برای این اعلان پاسخ مجاز نیست یا نشست پایان یافته است.",null); return; }
+        if (!app && (n==null || label(n).isEmpty())) { message("برای این اعلان پاسخ مجاز نیست یا نشست پایان یافته است.",null); return; }
         if (Math.abs(System.currentTimeMillis()/1000-m.optLong("date"))>300) return;
         ReplyApproval.Draft d=new ReplyApproval.Draft(n,text,SystemClock.elapsedRealtime());
         JSONArray buttons=new JSONArray().put(new JSONObject().put("text",app?"ارسال پاسخ":"ارسال پیامک").put("callback_data",d.nonce))
@@ -252,7 +264,7 @@ final class TelegramBridge {
         if (data.equals(d.nonce)) {
             if(d.number.startsWith("app:")){
                 status=NoticeAccess.act(service,d.number.substring(4),"reply",d.text).equals("submitted")?"پاسخ به برنامه سپرده شد.":"اعلان منقضی یا پاسخ ناموفق بود.";
-            } else if (closed || pendingSim!=service.getSharedPreferences("network",0).getInt("sim",-1) || now-lastSend<5000 || count>=100 ||
+            } else if (closed || label(d.number).isEmpty() || pendingSim!=service.getSharedPreferences("network",0).getInt("sim",-1) || now-lastSend<5000 || count>=100 ||
                 service.checkSelfPermission(Manifest.permission.SEND_SMS)!=0) status="ارسال نشد. مجوز، زمان یا محدودیت ارسال را بررسی کن.";
             else {
                 lastSend=now; count++;
