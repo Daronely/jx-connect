@@ -110,29 +110,48 @@ details p{text-align:right;font-size:15px}
 [lang=en] .mast h1{letter-spacing:-.8px}
 #hub:not(.ready) :is(.apps,#preferences){visibility:hidden}
 #preferences,#gear{color:var(--ink)}
+/* Native vertical scrolling, including touches starting on a control. */
+#hub,#accessPanel,#callsPage{
+ overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;overflow-anchor:none;
+ -webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:none
+}
+#hub::-webkit-scrollbar,#accessPanel::-webkit-scrollbar,#callsPage::-webkit-scrollbar{display:none}
+:is(#hub,#accessPanel,#callsPage) :is(button,[role=button]){
+ touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none
+}
+button svg,button svg *{pointer-events:none}
+.panning button:active,.panning button:active .appIcon{transform:none!important;transition:none!important}
+.panning button:before{opacity:0!important}
+
 .deviceCard{position:relative;--edge:clamp(15px,4.7vw,25px)}
 #device{
- display:flex;position:relative;flex-direction:column;justify-content:space-between;
- width:100%;height:clamp(145px,23.5vh,184px);border-radius:32px;overflow:hidden;
- align-items:flex-start;direction:rtl;padding:16px var(--edge) 11px 36%;
- background:radial-gradient(ellipse at 2% 5%,#52eaffb5,transparent 45%),radial-gradient(ellipse at 94% 130%,#784afbbd,transparent 58%),linear-gradient(122deg,#147effb8,#1140c6ed 62%,#122480eb);
- color:white;box-shadow:var(--shadow),0 13px 25px -8px #1e3cc646;
+ position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
+ direction:rtl;width:100%;height:clamp(139px,22vh,183px);border-radius:32px;overflow:hidden;
+ padding:14px var(--edge) 10px 36%;color:white;
+ background:radial-gradient(ellipse at 20% 108%,#34ecff94,transparent 53%),
+  radial-gradient(ellipse at 95% -36%,#9475ffcc,transparent 65%),
+  linear-gradient(125deg,#1bb2ffcb,#1856e7eb 48%,#1a39b4ed);
+ box-shadow:var(--shadow),0 15px 21px -10px #183dc44a;
  -webkit-backdrop-filter:var(--haze);backdrop-filter:var(--haze)
 }
-.dark #device{background:radial-gradient(ellipse at 0% 5%,#00bbfb85,transparent 51%),radial-gradient(ellipse at 100% 130%,#7239ed8a,transparent 58%),linear-gradient(125deg,#183f9e99,#092062b3 70%)}
-.deviceArt{position:absolute;inset:0 auto 0 0;width:40%;pointer-events:none;
- background:repeating-radial-gradient(circle at 54% 54%,transparent 0 16px,#afffff38 16.5px 17px,transparent 17.5px 20px);
- -webkit-mask-image:linear-gradient(to right,#000 73%,transparent);mask-image:linear-gradient(to right,#000 73%,transparent)
-}
-.deviceArt:before{content:"";position:absolute;inset:5% 0 1% 0;background:url(device.svg?v=0.14.0) center/contain no-repeat;filter:drop-shadow(1px 8px 7px #071a7066)}
-#device .signal{position:absolute;left:9%;top:20%;width:20%;height:auto;transform:rotate(-18deg);stroke-width:3}
+.dark #device{background:radial-gradient(ellipse at 16% 80%,#0bafffb8,transparent 55%),radial-gradient(ellipse at 90% 0,#6554de85,transparent 65%),linear-gradient(110deg,#144cd0a3,#142563bb)}
+.deviceArt{position:absolute;inset:0 auto 0 0;width:38%;pointer-events:none}
+.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.17.0) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
+.orb,.orb:after{position:absolute;border-radius:50%;transform:rotate(-28deg);border:1px solid #dcffff78;border-top-color:#fff2}
+.orb{left:-25%;width:150%;top:19%;height:66%;background:linear-gradient(25deg,#9affff44,transparent 48%);box-shadow:0 0 12px #54edff4a}
+.orb:after{content:"";inset:-15% -8%;transform:rotate(2deg);opacity:.55}
+.orb:before{content:"";position:absolute;left:13%;top:13%;height:6px;width:6px;border-radius:50%;box-shadow:0 0 10px 2px #50efff;background:white}
+#device .signal,#miniPower{position:absolute;border-radius:22px;background:linear-gradient(150deg,#fbffff77,#407df370),#2e7ae49e;box-shadow:inset .6px 1px 1px #fff9,inset -.6px -1px 1px #fff6,0 5px 12px #02197a32}
+#device .signal{top:15%;right:2%;width:33px;height:33px;stroke-width:3;padding:6px}
+#miniPower{left:10%;bottom:13%;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;line-height:24px;padding:0 8px;direction:ltr;background:linear-gradient(155deg,#139eaccc,#0c47a3ee)}
+#miniPower svg{width:18px;height:14px;color:#98ffdf}
 #live{direction:inherit;gap:7px;line-height:1.5;font-size:12px;background:#061b6345;padding:4px 11px;border-radius:20px;box-shadow:inset 0 0 0 1px #ffffff2b}
 #live:before,#status:before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#ffbc53}
 .ready #live:before{background:#52fabc;box-shadow:0 0 0 3px #30ffb121}
 #deviceName{width:100%;line-height:1.5;font-size:21px;font-weight:770;text-align:right;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #lastSync{font-size:clamp(10px,2.95vw,13px);line-height:40px;font-weight:500;white-space:nowrap;color:#ecf5ff;padding-right:48px}
 [lang=en] #lastSync{direction:ltr}
-#refreshPhone{position:absolute;right:var(--edge);bottom:11px;width:40px;height:40px;color:white;background:#ffffff25;box-shadow:inset 0 1px 1px #ffffff70,0 4px 9px #080f661a}
+#refreshPhone{position:absolute;right:var(--edge);bottom:10px;width:40px;height:40px;color:white;background:#ffffff25;box-shadow:inset 0 1px 1px #ffffff70,0 4px 9px #080f661a}
 #refreshPhone svg{width:19px;height:19px}
 @media(max-height:610px){
  #device{padding-block:10px 6px}
@@ -145,7 +164,7 @@ details p{text-align:right;font-size:15px}
  min-height:clamp(129px,22vh,173px);border-radius:30px;padding:14px 18px;color:var(--ink)
 }
 .apps b{font-size:18px;line-height:1.6;font-weight:750;margin-top:10px}
-.apps small{font-weight:500;font-size:13px;line-height:1.55}
+.apps small{text-align:start;font-weight:500;font-size:13px;line-height:1.55}
 .apps .arrow{position:absolute;top:17px;left:15px;width:26px;height:26px;color:var(--muted);stroke-width:2;padding:4px;background:rgba(var(--ice),.29);border-radius:50%;box-shadow:inset 0 1px 1px var(--glow)}
 .appIcon{
  width:53px;height:53px;border-radius:17px;color:white;padding:6px;
@@ -366,7 +385,6 @@ input[type=checkbox]:checked:before{transform:translateX(20px)}
 #grid{position:relative}
 #grid button{position:absolute;display:grid;place-items:center;min-height:0;border-radius:12px;overflow:hidden;background:#050609;color:#9badcc}
 #grid img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#library.viewing:before{background:#05080f}
 #library.viewing{color:white;box-shadow:0 0 0 100vmax #05080f}
 .viewing #progress{color:#c3cddc}
 .viewing .bar>div{padding-inline-end:54px}
@@ -515,14 +533,18 @@ article:active{opacity:.82}
 /* A single blur on the underlying screen also works when WebKit does
    not composite backdrop filters across fixed stacking contexts. */
 .sheetOpen{--haze:none}
-.frosted .sheetOpen :is(#inbox,#pair,#install,#gear){filter:blur(clamp(10px,var(--fog),18px))}
-#veil{background:#07192f29}
+.frosted .sheetOpen :is(#inbox,#pair,#install,#gear){filter:blur(clamp(12px,var(--fog),23px)) saturate(130%)}
+#veil{background:linear-gradient(140deg,#ebfaff22,#dbedff08)}
 #veil section{-webkit-backdrop-filter:none;backdrop-filter:none}
-.dark #veil section{background-color:rgba(var(--ice),max(.72,var(--opacity)))}
+.dark #veil section{--ice:45,63,106;background-color:rgba(35,53,95,max(.54,var(--opacity)))}
+.dark #veil .group,.dark #veil .segments{--ice:38,53,90}
+.dark #veil .sheetHead{background:linear-gradient(169deg,#c7e5ff18,transparent)}
+.dark #veil .segments [aria-pressed=true]{background:#e5f6ff2e}
+.dark #veil .group button:not(#disconnect){color:#b5e6ff}
 
 :root:not(.frosted) #veil{background:var(--wall)}
 
-#veil section{background-color:rgba(var(--ice),max(.61,var(--opacity)));border-radius:32px;box-shadow:var(--shadow),0 25px 56px #0717402b}
+#veil section{background-color:rgba(var(--ice),max(.45,var(--opacity)));border-radius:32px;box-shadow:var(--shadow),0 17px 42px #07174017}
 :root:not(.frosted) #veil section{background-color:rgba(var(--ice),.95)}
 #veil .sheetHead{height:61px;border-bottom:1px solid var(--line);margin-bottom:3px}
 #veil .sheetHead button{border-radius:24px;padding:0 14px;min-height:38px;left:auto;right:auto;inset-inline-end:12px;font-size:14px;background:var(--pane);box-shadow:var(--shadow)}
@@ -705,62 +727,245 @@ article.sent{border-radius:22px 22px 7px 22px;box-shadow:inset 0 1px 2px #fff9,i
 @keyframes arrive{from{opacity:0;transform:translate3d(12px,0,0)}}
 @keyframes select{from{transform:scale(.89)}}
 @keyframes fadeIn{from{opacity:0}}
-@keyframes pulse{0%,55%,100%{opacity:1}76%{opacity:.18}}
-@keyframes floatSignal{50%{transform:rotate(-18deg) scale(1.11)}}
+@keyframes pulse{0%,55%,100%{opacity:1}76%{opacity:.22}}
+@keyframes floatSignal{50%{transform:translateY(-2px) scale(1.07)}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){
  :root.frosted{--haze:none}
  .frosted .sheetOpen :is(#inbox,#pair,#install,#gear){filter:none}
  #device,#veil section,.dark #device{background-color:var(--surface)}
 }
 
-/* Paired phone and call panels */
-#callTabs{display:flex;padding:5px;margin:12px 0;gap:4px;position:sticky;top:0;z-index:2;background-color:rgba(var(--ice),.82);border-radius:24px}
-#callTabs button{flex:1;min-width:0;font-size:14px;color:var(--ink);min-height:42px;padding:0 3px;border-radius:22px}
-#callTabs [aria-pressed=true]{background:var(--surface);color:var(--blue);box-shadow:0 2px 9px #102e621a}
-#dialPane{text-align:center}
-#dialNumber,#callSearch,#noteText{width:100%;border:1px solid var(--glow);border-radius:18px;background:var(--frost);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px}
-#dialNumber{font:500 clamp(20px,6vw,32px)/1.4 -apple-system,sans-serif;letter-spacing:1px;text-align:center}
-#dialGrid,.dialActions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 16px;justify-items:center;max-width:290px;margin:14px auto}
-#dialGrid button,.dialActions button{width:clamp(54px,9vh,72px);height:clamp(54px,9vh,72px);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);font:500 27px/1 -apple-system,sans-serif}
-#dialGrid button{border:1px solid var(--glow);background:var(--glint),var(--frost);box-shadow:0 2px 8px #13214d10}
-#dialGrid button:active{background:var(--surface)}
-#dialGrid small{font-size:10px;letter-spacing:2px;min-height:10px}
-.dialActions #dialSubmit{background:linear-gradient(145deg,#39de75,#079747);color:white;box-shadow:0 5px 15px #00a94b38}
-#dialSubmit svg{width:36px;height:36px}
-#callPeople .personLine{width:100%;display:grid;grid-template-columns:40px 1fr;gap:0 12px;text-align:start;padding:10px 14px;align-items:center;margin:9px 0;color:var(--ink);overflow-wrap:anywhere}
-.personLine .avatar{grid-row:span 2;width:40px;height:40px}
-.personLine small{direction:ltr;justify-self:start;color:var(--muted)}
-#callHistory [role=button]:active{opacity:.7}
-#phonePanel .glass button:not(#locate):not(#ringer button){font-size:15px;min-height:44px;padding:5px 12px;color:var(--blue);border-radius:18px;background:var(--frost);margin:4px 2px}
-#remoteGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#sharedFiles button{display:block;width:100%;overflow-wrap:anywhere}
-#castFrame{width:100%;height:auto;border-radius:16px;display:block}
-#phonePanel small,#screenState,#noteState,#toolsInfo{font-size:14px;line-height:1.75}
-#phonePanel button:disabled{opacity:.45}
 #alertsList img.avatar{object-fit:contain;background:none;border-radius:9px}
-.dialActions #dialSubmit{grid-column:2}
-#callsPage #dialGrid{gap:7px 16px}
-#callsPage .dialActions{margin:8px auto}
-#dialResult:not(:empty){border-radius:16px;background:var(--surface);padding:10px;margin:6px}
-#callsPage #plusKey,#callsPage #eraseKey{color:var(--blue);background:var(--frost)}
+article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;background:var(--frost);padding:7px 12px;border-radius:18px}
 
+/* Compact glyphs keep the text labels readable on both sides of the layout. */
+#settings .group button,#theme button,#sound,#actions #hideItem,.alertItem button{
+ display:flex;align-items:center;gap:8px
+}
+#theme button,#sound,#actions #hideItem,.alertItem button{justify-content:center;gap:5px}
+.alertItem button{display:inline-flex}
+:is(#settings .group,#theme,.alertItem) button svg,#sound svg,#hideItem svg,#saveName svg,#phonePanel :is(#viewScreen,#stopScreen,#requestScreen) svg,
+:is(#continue,#cancel,#join,#rescan,#retry,#direct,#remember,#changeIp) svg{width:19px;height:19px;flex:none;vertical-align:middle}
+:is(#continue,#cancel,#join,#rescan,#retry,#direct,#remember,#changeIp,#saveName) svg{margin-inline-end:7px}
+#theme button svg,.alertItem button svg,#sound svg{width:16px;height:16px}
+#nextFolder svg,[lang=en] #prevFolder svg,[lang=fa] #continue svg{transform:rotate(180deg)}
+[lang=en] #nextFolder svg{transform:none}
+@media(max-width:350px){#theme button{font-size:13px;gap:3px}}
+/* Six shortcuts. Use the available height without sacrificing touch targets. */
 #hub #filesApp .appIcon{background:linear-gradient(145deg,#66ddff,#1777eb 70%,#2650bf);--accent:#087ffa55}
 #hub #notesApp .appIcon{background:linear-gradient(145deg,#ffdc69,#ffad2c 58%,#f4811f);--accent:#ee961f55}
-.transfer .glass{padding:14px;border-radius:22px;margin:14px 0;overflow-wrap:anywhere}
-.transfer p,.transfer small{font-size:14px;line-height:1.85}
-.transfer .pages{display:flex;gap:7px;margin:12px 0 0}
-.transfer button,article .localCopy{border-radius:18px;min-height:44px;color:var(--blue);background:var(--frost);font-size:15px;padding:7px 12px}
-.transfer .pages button{flex:1}
-.transfer #folderRows{padding:0 14px;overflow:hidden}
-.transfer #folderRows:empty{display:none}
-.transfer .fileRow{display:grid;align-items:center;grid-template-columns:30px 1fr auto;gap:10px;text-align:start;width:100%;background:none;min-height:54px;padding:8px 0;border-radius:0;color:var(--ink)}
-.transfer .fileRow+.fileRow{border-top:1px solid var(--line)}
-.transfer .fileRow span{display:grid;place-items:center;background:var(--frost);color:var(--blue);border-radius:10px;font:600 22px/32px system-ui}
-.transfer .fileRow b{font-weight:500;overflow-wrap:anywhere}
-.transfer .fileRow small{color:var(--muted);direction:ltr;font-size:12px}
-.transfer .fileRow:disabled{opacity:.55}
-#folderPath{overflow-wrap:anywhere;margin:8px 3px}
-#noteText{resize:vertical;min-height:140px;margin:10px 0;line-height:1.85}
-#voiceLine{display:block;width:100%;background:var(--frost);color:var(--ink);padding:7px 12px;border-radius:18px;border:1px solid var(--glow);font:inherit;margin-bottom:6px;min-height:42px}
+@media(min-height:501px){
+ .home #hub{padding:clamp(14px,3vh,35px) 18px calc(14px + var(--bottom))}
+ .mast{margin-bottom:clamp(12px,2.1vh,24px)}
+ .apps{gap:clamp(10px,1.9vh,18px) 13px;margin-top:clamp(14px,2.35vh,22px)}
+ .apps button{min-height:clamp(115px,19.5vh,178px);border-radius:27px;padding:11px 16px}
+ .apps b{margin-top:clamp(5px,1vh,14px);line-height:1.45}
+ .apps .appIcon{width:clamp(41px,7.1vh,60px);height:clamp(41px,7.1vh,60px);border-radius:32%}
+ .apps .arrow{top:15px}
+}
+@media(max-width:360px){
+ .home #hub,.home #callsPage{padding-inline:12px}
+ .apps{gap:10px}
+ .apps small{font-size:12px}
+ .apps button{padding-inline:12px}
+}
+@media(max-height:500px){
+ #miniPower{bottom:7%;left:17%}
+ #device .signal{right:15%;top:9%}
+ .apps{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .apps button{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;min-height:74px;align-items:center;justify-items:start;border-radius:23px}
+ .apps .appIcon{grid-row:span 2}
+ .apps b{align-self:end}
+ .apps small{align-self:start;text-align:start}
+}
+@media(prefers-reduced-motion:no-preference){
+ .animated .ready .handset{animation:drift 6s ease-in-out infinite}
+ .animated .ready .orb{animation:orbit 8s ease-in-out infinite}
+ .sheetOpen .deviceArt *,.sheetOpen .deviceArt *:before{animation-play-state:paused!important}
+ .flow #callsPage section,.flow #dialResult:not(:empty),.flow #folderRows:not(:empty),.flow #phonePanel{animation:rise .28s cubic-bezier(.17,.91,.38,1.08)}
+ .moving .fileDownload.received svg{animation:select .3s ease-out}
+}
+@keyframes drift{0%,100%{transform:translateY(2px) rotate(1deg)}50%{transform:translateY(-2px) rotate(-2deg)}}
+@keyframes orbit{50%{transform:rotate(-39deg) scale(1.08);opacity:.74}}
+
+/* Device information and controls */
+#phonePanel h2,#noteArea h2{display:flex;align-items:center;gap:9px}
+#phonePanel h2 svg,#noteArea h2 svg{width:22px;height:22px;color:var(--blue)}
+#phonePanel .meter{grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:18px 22px;
+ background:radial-gradient(ellipse at 12% 5%,#23efdca3,transparent 68%),linear-gradient(135deg,#088cace8,#175de3ef)}
+#phonePanel .meter small{direction:ltr;text-align:right;grid-column:1/-1;margin-bottom:10px;font-weight:600}
+[lang=en] #phonePanel .meter small{text-align:left}
+.battery{grid-row:2/4;grid-column:2;direction:ltr}
+.battery svg{width:clamp(90px,26vw,128px);height:auto}
+#batteryFill{fill:#6affc4}
+#batteryFill.low{fill:#ff8776}
+#bolt{fill:#075269;stroke:white;stroke-width:.9}
+.moving #batteryFill{transition:width .48s ease-out}
+#percent{font-size:36px;letter-spacing:-.6px}
+#stats .metric span,.streamLabel{display:flex;align-items:center;gap:8px}
+#stats .metric svg,.streamLabel svg{width:19px;height:19px;color:var(--blue)}
+#stats .metric span{font-size:13px}
+#stats .metric b{font-size:13px;max-width:52%;text-align:end}
+#soundInfo,#toolsInfo,#screenState,#noteState{font-size:14px}
+#phonePanel small{font-size:13px;color:var(--muted);display:block;line-height:1.85}
+#phonePanel .meter small{color:#fff}
+#phonePanel .glass{padding:14px 16px}
+#phonePanel #locate{display:flex;align-items:center;gap:8px;justify-content:center}
+#locate svg{width:21px}
+#ringer{gap:2px;align-items:stretch;border-radius:24px;padding:5px}
+#ringer button{display:grid;align-content:center;justify-items:center;gap:3px;font-size:13px;min-height:65px}
+#ringer button svg{height:23px;width:23px}
+#ringer button[aria-pressed=true]{color:var(--blue)}
+#levels label{grid-template-columns:78px minmax(0,1fr) 23px;gap:6px;font-size:13px}
+[lang=en] #levels label{grid-template-columns:97px minmax(0,1fr) 22px}
+.streamLabel{gap:5px}
+#levels{margin-bottom:9px}
+#remoteGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+#toolsInfo:not(:empty){margin-bottom:10px}
+#remoteGrid button,#phonePanel :is(#viewScreen,#requestScreen,#stopScreen){
+ background:var(--frost);box-shadow:var(--shadow);border-radius:20px;display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;padding:10px 6px
+}
+#remoteGrid button{min-height:65px;flex-direction:column;line-height:1.38}
+#remoteGrid button svg{width:22px;height:22px}
+#phonePanel :is(#viewScreen,#requestScreen,#stopScreen){margin-top:10px;width:100%}
+#phonePanel #stopScreen{color:var(--danger)}
+#castFrame{width:100%;height:auto;border-radius:16px;display:block;margin-top:10px}
+
+/* Calls: the switcher keeps its position across all three panes. */
+.home #callsPage{padding-top:14px}
+#callsPage .bar{padding:0}
+#callTabs{
+ display:flex;position:sticky;top:0;z-index:2;gap:0;margin:12px 0 14px;padding:5px;
+ border-radius:27px;background-color:rgba(var(--ice),.59);touch-action:pan-y;
+ -webkit-user-select:none;user-select:none;--selection:2
+}
+[lang=en] #callTabs{--selection:0}
+#callTabs:before{
+ content:"";position:absolute;left:5px;top:5px;bottom:5px;width:calc((100% - 10px)/3);
+ background:linear-gradient(145deg,#fff3,transparent),var(--surface);border-radius:22px;
+ transform:translateX(calc(var(--selection)*100%));box-shadow:inset 0 1px 1px var(--glow),0 2px 7px #182a621f
+}
+.dark #callTabs:before{background:#ffffff3b}
+#callTabs button{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;flex:1;min-width:0;color:var(--muted);font-size:13px;font-weight:620;min-height:42px;border-radius:24px}
+#callTabs [aria-pressed=true]{color:var(--blue);font-weight:790}
+.dark #callTabs [aria-pressed=true]{color:white}
+#callTabs svg,#picker .segments svg{width:17px;height:17px;stroke-width:2}
+#callTabs [data-page=dialPane] svg{stroke-width:4.7}
+#callTabs.sliding:before{transform:translateX(calc(var(--drag-tab)*100%)) scale(1.04,1.09);transition:none}
+@media(prefers-reduced-motion:no-preference){
+ .moving #callTabs:before{transition:transform .34s cubic-bezier(.18,1.18,.38,1)}
+}
+#callsPage .callCard{
+ background:radial-gradient(ellipse at 6% 20%,#7bfce94a,transparent 70%),var(--glint),rgba(var(--ice),.55);
+ color:var(--ink);min-height:77px;padding:14px 17px;gap:12px;border-radius:26px
+}
+#callsPage .callCard .appIcon{width:44px;height:44px;border-radius:15px}
+#callsPage .callHelp{font-size:13px;line-height:1.8}
+#dialPane{text-align:center;--key:clamp(50px,8.85vh,74px)}
+#linePicker{display:inline-block;position:relative;background:var(--pane);box-shadow:var(--shadow);border-radius:22px;max-width:100%;color:var(--blue)}
+#linePicker svg{position:absolute;top:50%;inset-inline-start:13px;width:19px;height:19px;transform:translateY(-50%);pointer-events:none}
+#linePicker svg:last-child{inset-inline-start:auto;inset-inline-end:13px;width:14px;transform:translateY(-50%) rotate(90deg)}
+#voiceLine{display:block;max-width:100%;padding:0 40px;border:none;border-radius:inherit;background:transparent;min-height:40px;appearance:none;-webkit-appearance:none;text-align:center;text-align-last:center;color:inherit;font-size:16px;text-overflow:ellipsis}
 #voiceLine option{background:var(--surface)}
-article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px}
+#dialNumber,#callSearch,#noteText{width:100%;min-width:0;padding:8px 10px;border:0;background:none;color:var(--ink);font:inherit;font-size:16px}
+#dialNumber{font:500 clamp(21px,7vw,32px)/1.3 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:.7px;text-align:center;outline:none;padding:8px 0}
+#dialNumber::placeholder{font:500 17px Vazirmatn;letter-spacing:0;color:var(--muted)}
+.numberWell{margin:4px 0}
+.numberWell:focus-within{border-radius:24px;background:var(--pane)}
+#dialGrid,.dialActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.3vh,13px) 10px;justify-items:center;align-items:center;max-width:295px;margin:8px auto}
+#dialGrid button,.dialActions button{
+ width:var(--key);height:var(--key);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ color:var(--ink);font:500 27px/1 -apple-system,BlinkMacSystemFont,Arial,sans-serif
+}
+#dialGrid button{
+ background:radial-gradient(circle at 38% 12%,#ffffff33,transparent 62%),var(--glint),rgba(var(--ice),.52);
+ box-shadow:var(--shadow)
+}
+#dialGrid small{font-size:9px;font-weight:650;letter-spacing:1.5px;line-height:12px;padding-inline-start:1.5px}
+#dialGrid small:empty{display:none}
+#dialGrid button:active{background:var(--surface)}
+#dialGrid #plusKey,#dialGrid #eraseKey,.dialActions #dialSound{color:var(--blue);box-shadow:none;background:none}
+#dialGrid svg{width:27px;height:27px}
+.dialActions #dialSound{width:44px;height:44px;background:var(--pane);box-shadow:var(--shadow)}
+#dialSound svg{width:20px}
+.dialActions #dialSubmit{grid-column:2;background:linear-gradient(145deg,#48eaa2,#0bb75c 60%,#00a458);color:white;box-shadow:inset 0 2px 2px #fff9,inset 0 -2px 4px #02683142,0 6px 16px #008d5244}
+#dialSubmit svg{width:58%;height:58%}
+#dialResult:not(:empty){display:flex;align-items:center;justify-content:center;gap:8px;border-radius:20px;background:rgba(var(--ice),.63);box-shadow:var(--shadow);padding:7px 12px;margin:6px 0 10px;font-size:13px;color:var(--ink)}
+#dialResult svg{color:var(--blue);width:22px;height:22px}
+#dialResult[data-state=done] svg{color:white;background:#07b472;padding:4px;stroke-width:3;border-radius:50%}
+#callSearch{border-radius:24px;background:var(--pane);box-shadow:var(--shadow);padding-inline:16px}
+#callPeople .personLine{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 12px;text-align:start;padding:10px 14px;align-items:center;margin:10px 0;color:var(--ink);overflow-wrap:anywhere;-webkit-backdrop-filter:none;backdrop-filter:none}
+.personLine .avatar{grid-row:span 2;width:43px;height:43px}
+.personLine b,.callItem b{text-align:right}
+[lang=en] .personLine b,[lang=en] .callItem b{text-align:left}
+#callPeople button:not(.personLine) svg,.localCopy svg{width:17px;height:17px;margin-inline-end:6px}
+.personLine small{direction:ltr;justify-self:start;color:var(--muted)}
+#callHistory [role=button]:active{opacity:.7}
+#picker .segments button{display:flex;align-items:center;justify-content:center;gap:6px}
+#erase svg{width:26px;height:26px}
+@media(max-width:350px){
+ #callTabs button{gap:3px;font-size:12px}
+ #callTabs button svg{width:14px}
+}
+@media(max-height:610px){
+ .home #callsPage{padding-top:7px}
+ #callTabs{margin-block:7px}
+ #callTabs button{min-height:38px}
+ #dialGrid{margin:3px auto;row-gap:5px}
+ #dialNumber{padding:3px}
+ .numberWell{margin:0}
+}
+
+/* Shared files, notes and ambient gallery light */
+.transfer .glass{margin:14px 0;padding:15px;overflow-wrap:anywhere}
+.transfer p,.transfer small{font-size:14px;line-height:1.8}
+.transfer .pages{display:flex;gap:8px;margin-top:12px}
+.transfer button{border-radius:22px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:7px 12px;background:var(--frost);color:var(--blue);font-size:14px}
+.transfer .pages button{flex:1}
+.transfer button svg,#folderHelp svg{width:19px;height:19px}
+#folderHelp{display:flex;gap:7px;align-items:flex-start;margin-inline:3px;color:var(--ink);font-size:13px}
+#folderHelp svg{margin-top:2px;color:var(--blue)}
+#folderUp{margin:13px 0 3px}
+#directory h2,#individual{font-size:17px;margin:17px 5px 8px;overflow-wrap:anywhere}
+#filesPanel #folderRows,#filesPanel #sharedFiles{padding:1px 14px;margin-top:0}
+#folderRows:empty,#sharedFiles:empty{display:none}
+.transfer .fileRow{display:grid;align-items:center;grid-template-columns:41px minmax(0,1fr) 44px;gap:11px;text-align:start;width:100%;background:none;min-height:68px;padding:10px 0;border-radius:0;color:var(--ink)}
+.transfer .fileRow+.fileRow{border-top:1px solid var(--line)}
+.fileRow .fileIcon{display:grid;place-items:center;height:41px;border-radius:14px;background:linear-gradient(148deg,#81aaff,#365ce7);color:white;box-shadow:inset 0 1.5px 2px #fff9,0 4px 9px #1c4a8c24}
+.fileRow .fileDownload svg,.fileRow .fileIcon svg{width:23px;height:23px}
+.fileRow .folder{background:linear-gradient(145deg,#52d9ff,#0781ed)}
+.fileRow .picture{background:linear-gradient(145deg,#47ddca,#008e83)}
+.fileRow .music{background:linear-gradient(145deg,#e098ff,#6533ed)}
+.fileRow .archive{background:linear-gradient(145deg,#ffcd6a,#ea7d16)}
+.fileRow .filmIcon{background:linear-gradient(145deg,#b886ff,#6253e9)}
+.fileRow .pdf{background:linear-gradient(145deg,#ff8671,#db3051)}
+.fileMeta{display:grid;gap:2px;text-align:right}
+[lang=en] .fileMeta{text-align:left}
+.fileMeta>*{text-align:inherit}
+.fileMeta b{font-size:15px;font-weight:640;line-height:1.52;overflow-wrap:anywhere}
+.fileMeta small{color:var(--muted);font-size:12px;line-height:1.4}
+.fileMeta .downloadState:not(:empty){color:var(--blue);margin-top:2px}
+.fileMeta .downloadState:empty{display:none}
+.fileRow>svg{justify-self:center;color:var(--muted);transform:rotate(180deg)}
+[lang=en] .fileRow>svg{transform:none}
+.transfer .fileDownload{height:44px;width:44px;padding:0;border-radius:50%;background:var(--glint),var(--pane);box-shadow:var(--shadow)}
+.transfer .fileDownload.received{background:#0ba76a;color:#fff}
+#noteText{resize:vertical;min-height:145px;background:var(--pane);border-radius:19px;box-shadow:inset 0 1px 4px #14203d19;margin:12px 0;line-height:1.75}
+#noteArea h2{font-size:17px}
+#noteState:not(:empty){margin-bottom:11px}
+#library.viewing{background:#121b34}
+#library.viewing:before{background:linear-gradient(150deg,#28426c,#0c1228)}
+#library .photoLight{display:none}
+.frosted #library .photoLight{display:block;position:absolute;inset:-8%;width:116%;height:116%;pointer-events:none;filter:blur(28px) saturate(138%);opacity:.64;z-index:-1}
+.viewing .tools,#library.viewing .bar,#preview a:not([hidden])+a{background-color:#0c19384f;box-shadow:inset 0 1px 1px #fff6,0 5px 22px #020a2921}
+.viewing #progress{color:#fff}
+.viewing #preview .stage{border-radius:18px}
+.viewing .stage img{border-radius:12px}
+@media(prefers-reduced-motion:no-preference){
+ .flow .photoLight,.flow .stage img{animation:fadeIn .29s ease-out}
+ .flow .tools{animation:rise .31s cubic-bezier(.22,.98,.42,1)}
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+ .frosted #library .photoLight{display:none}
+ #callTabs,#veil section,.dark #veil section{background:var(--surface)}
+}

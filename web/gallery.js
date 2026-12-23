@@ -133,6 +133,7 @@ function setupGallery() {
       viewer.abort();
       viewer = null;
     }
+    panel.querySelector(".photoLight")?.remove();
     box.replaceChildren();
     box.hidden = true;
     tiles.hidden = $('reloadMedia').hidden = false;
@@ -216,6 +217,18 @@ function setupGallery() {
   }
 
   function editor(img,stage,save,name,signal) {
+    // Reuse the decoded photo. A tiny local colour sample is enough for
+    // ambient light. Never request, store or decode a second full image.
+    const light=document.createElement('canvas');
+    light.width=42;light.height=60;
+    light.className='photoLight';
+    light.setAttribute('aria-hidden','true');
+    const ctx=light.getContext('2d');
+    if(ctx){
+      ctx.drawImage(img,0,0,42,60);
+      panel.prepend(light);
+      signal.addEventListener('abort',()=>light.remove(),{once:true});
+    }
     let zoom=1, x=0, y=0, turns=0, mirror=false, edited, revision=0;
     const tools = element('div','','tools');
     const copy = element('a','','primary');

@@ -2,6 +2,15 @@
 let english=false, locale='fa-IR';
 try { english=localStorage.getItem('jx-language')==='en'; } catch {}
 const translations={
+  "دانلود": "Download",
+  "پوشه": "Folder",
+  "دریافت شد": "Received",
+  "حجم نامشخص": "Size unknown",
+  "دریافت ممکن نیست": "Unavailable",
+  "وای‌فای": "Wi-Fi",
+  "بلوتوث": "Bluetooth",
+  "در حال بررسی خط…": "Checking calling line…",
+  "در حال ارسال درخواست تماس…": "Submitting call request…",
   "فایل‌ها": "Files",
   "مرور پوشهٔ اندروید": "Browse Android folder",
   "کلیپ‌بورد": "Clipboard",

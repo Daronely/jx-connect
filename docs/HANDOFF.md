@@ -1,5 +1,13 @@
 # Project handoff
 
+## Hosted 0.17.0 with Lite 0.16 (16)
+
+Web changes on top of 200eef1. Keep Lite 0.16 and the existing pairing, permissions, limits, call tickets and confirmation flow. The SVG download button is shared by folder entries and individual files. The success mark means a complete response was handed to the browser. iOS controls the final save. The gallery samples the decoded image locally for a soft backdrop while it is open.
+
+Keep vertical pans native when a gesture starts on a shortcut or dial key. Swipe right to go back in either language. Horizontal dragging inside the call tabs changes the selection. A touch button can lose implicit pointer capture when its parent takes over a drag. Ignore that child event. The shared keypad tone toggle affects calls and messages. Tone playback also depends on the iPhone volume and mute settings.
+
+Run python protocol/tests/hosted.py with Chromium and JX_BROWSER=webkit. The synthetic phone exercises long press and vertical touch pans in Chromium, tab dragging, volume controls, file cancellation, size mismatch, download in Chromium, gallery, pairing and update recovery. Check scrolling, sound and Safari download behavior separately on the target iPhone.
+
 ## Lite 0.16 (16) and hosted 0.16.0
 
 Built on 4fe1d0a. CallLines maps random per-session IDs to call-capable SIM PhoneAccountHandles. A dial ticket binds the requested number and line. Revalidate before placeCall and reject a vanished line. Android can still prompt. Call history uses the web contact directory, aliases and permitted PhoneLookup when a cached name is absent. Test dual SIM and OEM behavior on a real device.

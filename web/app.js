@@ -3,9 +3,11 @@ const $ = id => document.getElementById(id);
 // Safari can ignore viewport scale limits. The photo viewer implements its
 // own zoom using Pointer Events, independently of page magnification.
 document.addEventListener('gesturestart', event => event.preventDefault(), {passive:false});
-document.addEventListener('touchmove', event => {
-  if (event.touches.length > 1 && !event.target.closest('.zoomable') && event.cancelable) event.preventDefault();
-}, {passive:false});
+// Single-finger drags belong to the native scroller. Cancel pinch only when
+// the second finger arrives, leaving the photo editor's own gestures alone.
+document.addEventListener('touchstart',event=>{
+  if(event.touches.length>1 && !event.target.closest('.zoomable') && event.cancelable)event.preventDefault();
+},{passive:false});
 const video = document.querySelector('video');
 const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const show = id => {
@@ -164,6 +166,14 @@ $('direct').onclick = () => {
   local.hash = session.key;
   location.assign(local.href);
 };
+function glyph(id){
+  const ns='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+  svg.setAttribute('aria-hidden','true');
+  use.setAttribute('href','#'+id);
+  svg.append(use);
+  return svg;
+}
 function element(tag, value, cls) {
   const node = document.createElement(tag);
   node.textContent = value;
@@ -438,10 +448,11 @@ function render() {
         const codes=ascii(row.body).match(/\d+/g)||[];
         if(codes.length===1 && /^\d{4,8}$/.test(codes[0])){
           const copy=element('button',tr('کپی کد'),'localCopy');
+          copy.prepend(glyph('copy'));
           copy.onpointerdown=copy.onkeydown=e=>e.stopPropagation();
           copy.onclick=async e=>{
             e.stopPropagation();
-            try{await navigator.clipboard.writeText(codes[0]);copy.textContent=tr('کپی شد.');}
+            try{await navigator.clipboard.writeText(codes[0]);copy.replaceChildren(glyph('tick'),tr('کپی شد.'));}
             catch{copy.textContent=tr('اجازهٔ کپی در مرورگر را بررسی کن.');}
           };
           item.append(copy);
@@ -782,8 +793,12 @@ let soundOn = true, audioContext;
 try { soundOn = localStorage.getItem('jx-tone') !== 'off'; } catch {}
 function updateSound() {
   $('toneEnabled').checked = soundOn;
+  $('dialSound').setAttribute('aria-pressed',String(soundOn));
+  $('dialSound').setAttribute('aria-label',soundOn ? tr('صدای کلید روشن') : tr('صدای کلید خاموش'));
+  $('dialSound').querySelector('use').setAttribute('href',soundOn?'#soundOn':'#mute');
   $('sound').setAttribute('aria-pressed',String(soundOn));
-  $('sound').textContent = soundOn ? tr('صدای کلید روشن') : tr('صدای کلید خاموش');
+  $('sound').querySelector('use').setAttribute('href',soundOn?'#soundOn':'#mute');
+  $('sound').querySelector('span').textContent = soundOn ? tr('صدای کلید روشن') : tr('صدای کلید خاموش');
 }
 updateSound();
 $('sound').onclick = () => {
@@ -791,6 +806,7 @@ $('sound').onclick = () => {
   try { localStorage.setItem('jx-tone',soundOn?'on':'off'); } catch {}
   updateSound();
 };
+$('dialSound').onclick=()=>{$('sound').click();if(soundOn)tone('5');};
 $('toneEnabled').onchange = () => $('sound').click();
 function fillRange(input){
   input.style.setProperty('--value',100*(input.value-input.min)/(input.max-input.min)+'%');
@@ -814,25 +830,35 @@ for (const id of ['showText','showBanner','textSize']) {
   };
 }
 applyTextSize();
-function tone(key) {
-  if (!soundOn) return;
-  try {
-    const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!audioContext) audioContext = new Audio();
-    const ctx = audioContext;
-    if (ctx.state !== 'running') ctx.resume().catch(()=>{});
-    const i = '123456789+0'.indexOf(key);
-    const at = ctx.currentTime;
-    for (const frequency of [[697,770,852,941][Math.floor(i/3)],[1209,1336,1477][i%3]]) {
-      const osc = ctx.createOscillator(), gain = ctx.createGain();
-      osc.frequency.value = frequency;
-      gain.gain.setValueAtTime(0,at);
-      gain.gain.linearRampToValueAtTime(.105,at+.012);
-      gain.gain.exponentialRampToValueAtTime(.0001,at+.15);
-      osc.connect(gain); gain.connect(ctx.destination);
-      osc.start(at); osc.stop(at+.16);
+let activeTone;
+function tone(key){
+  if(!soundOn)return;
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!audioContext || audioContext.state==='closed')audioContext=new Audio();
+    const ctx=audioContext;
+    if(ctx.state!=='running')ctx.resume().catch(()=>{});
+    const i='123456789+0'.indexOf(key), at=ctx.currentTime;
+    if(activeTone && activeTone.context===ctx){
+      activeTone.cancelScheduledValues(at);
+      activeTone.setTargetAtTime(0,at,.002);
     }
-  } catch {}
+    // Standard keypad frequencies and a short sustain. One shared envelope
+    // limits the pair's peak and fades the preceding tone on fast taps.
+    const gain=ctx.createGain();
+    activeTone=gain.gain;
+    gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0,at);
+    gain.gain.linearRampToValueAtTime(.29,at+.006);
+    gain.gain.setValueAtTime(.29,at+.085);
+    gain.gain.exponentialRampToValueAtTime(.0001,at+.155);
+    for(const hz of [[697,770,852,941][Math.floor(i/3)],[1209,1336,1477][i%3]]){
+      const osc=ctx.createOscillator();
+      osc.frequency.value=hz;
+      osc.connect(gain);
+      osc.start(at);osc.stop(at+.16);
+    }
+  }catch{}
 }
 for (const digit of '123456789+0') {
   const key = element('button',digit);
@@ -961,7 +987,7 @@ const inbox = $('inbox');
 inbox.addEventListener('touchstart',e=>{
   swipe = null;
   if ($('inbox').classList.contains('home') && $('callsPage').hidden || !$('veil').hidden || e.touches.length!==1 ||
-      e.target.closest('button:not(.row),input,textarea,select') || window.getSelection()?.toString()) return;
+      e.target.closest('button:not(.row),input,textarea,select,#callTabs') || window.getSelection()?.toString()) return;
   const t = e.touches[0];
   swipe = {x:t.clientX,y:t.clientY,time:Date.now()};
 },{passive:true});
@@ -1083,6 +1109,33 @@ $('defaults').onclick=()=>{
   paint();
 };
 paint();
+// Avoid a synthetic click after a held button becomes a vertical drag.
+for(const id of ['hub','callsPage','accessPanel']){
+  const scroller=$(id);
+  let press;
+  scroller.addEventListener('touchstart',e=>{
+    const control=e.target.closest('button,[role=button]');
+    press=control && e.touches.length===1 ? {control,y:e.touches[0].clientY} : null;
+  },{passive:true});
+  scroller.addEventListener('touchmove',e=>{
+    if(press && e.touches.length===1 && Math.abs(e.touches[0].clientY-press.y)>9){
+      press.moved=true;
+      scroller.classList.add('panning');
+    }
+  },{passive:true});
+  const release=()=>{
+    scroller.classList.remove('panning');
+    if(press)press.until=performance.now()+400;
+  };
+  scroller.addEventListener('touchend',release,{passive:true});
+  scroller.addEventListener('touchcancel',release,{passive:true});
+  scroller.addEventListener('click',e=>{
+    if(press?.moved && e.detail && press.control.contains(e.target) && performance.now()<press.until){
+      e.preventDefault();e.stopPropagation();
+    }
+    press=null;
+  },true);
+}
 // Locate the light once per press. No frame loop, motion sensor or scroll listener.
 document.addEventListener('pointerdown',event=>{
   if(!event.isPrimary || !$('reflections').checked || !$('motion').checked ||
@@ -1165,7 +1218,7 @@ async function pollCalls(){
   }
 }
 $('callApp').onclick=()=>{
- $('hub').hidden=true;$('callsPage').hidden=false;window.fetchHistory?.();
+ $('hub').hidden=true;$('callsPage').hidden=false;$('callsPage').scrollTop=0;window.fetchHistory?.();
  $('callStatus').textContent=tr('بررسی اتصال…');pollCalls();
 };
 $('ring').onclick=()=>{if(canLeave()){leaveGallery();hideSheet();if(thread!==null)$('back').click();home();$('callApp').click();}};

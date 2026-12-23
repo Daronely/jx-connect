@@ -1,4 +1,4 @@
-"""Desktop Chromium smoke test. All SMS, contacts and Android responses are synthetic."""
+"""Hosted browser tests for Chromium and WebKit. All SMS, contacts and Android responses are synthetic."""
 from pathlib import Path
 from base64 import b64decode
 from urllib.parse import parse_qs, urlsplit
@@ -50,7 +50,7 @@ def phone(url, options):
             if op=='browse':
                 assert req['tree']=='folder'
                 root=req.get('dir') in ('root','up')
-                return {'data':dict(status='ok',depth=0 if root else 1,offset=0,more=False,rows=[dict(id='docs',folder=True,name='Docs')] if root else [dict(id='abc',name='example.txt',size=2,folder=False,available=True)])}
+                return {'data':dict(status='ok',depth=0 if root else 1,offset=0,more=False,rows=[dict(id='docs',folder=True,name='Docs')] if root else [dict(id='abc',name='example.txt',size=3,folder=False,available=True),dict(id='na',name='unavailable.pdf',size=-1,folder=False,available=False)])}
             if op=='prepare':
                 assert req['line']=='line2'
                 assert req['number']=='+12025550123'
@@ -167,11 +167,40 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
                 title.scrollWidth<=title.clientWidth+1 &&
                 (innerWidth!==375 || (parseFloat(style.fontSize)<21 && box.height<parseFloat(style.lineHeight)+1));
         }''')
+    if os.getenv('JX_BROWSER')!='webkit':
+        # Test a long press followed by a real touch scroll, not a DOM scrollTop write.
+        cdp=context.new_cdp_session(page)
+        def pan_on_button(container,button,dy):
+            page.set_viewport_size({'width':375,'height':515})
+            page.wait_for_timeout(420)
+            box=page.locator(button).bounding_box()
+            x,y=box['x']+box['width']/2,box['y']+box['height']/2
+            def finger(phase,top):
+                cdp.send('Input.dispatchTouchEvent',dict(type='touch'+phase,
+                    touchPoints=[] if phase=='End' else [dict(x=x,y=top)]))
+            def scroll():
+                return page.locator(container).evaluate('el=>el.scrollTop')
+            start=scroll()
+            assert 0<y<515 and 0<y+dy<515,(button,y,dy)
+            finger('Start',y)
+            page.wait_for_timeout(550)
+            for i in range(1,13):
+                finger('Move',y+dy*i/12)
+            finger('End',y+dy)
+            page.wait_for_timeout(400)
+            assert (start-scroll())*dy>0 and page.is_visible(container),(button,start,scroll())
+        pan_on_button('#hub','#smsApp',-140)
+        pan_on_button('#hub','#photos',140)
+        page.set_viewport_size({'width':375,'height':667})
+    assert not page.evaluate('''[...document.querySelectorAll('use[href^="#"]')].some(node =>
+        !document.getElementById(node.getAttribute('href').slice(1)))''')
     page.click('#refreshPhone')
     assert not page.is_visible('#panelBack')
     page.click('#device')
     page.wait_for_selector('#locate')
     assert page.locator('#power').get_attribute('value')=='75'
+    assert page.get_attribute('#batteryFill','width')=='64.5'
+    assert page.locator('#ringer button svg').count()==3
     assert 'گزارش نمی‌شود' in page.inner_text('#stats')
     # Drag across each stream. A poll during the gesture must not roll back
     # the thumb, post a command early, or trigger the swipe-back handler.
@@ -216,6 +245,22 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#filesApp')
     page.click('#folderRows .fileRow')
     page.locator('#folderRows',has_text='example.txt').wait_for()
+    assert page.locator('#folderRows .pdf').count()==1
+    assert page.locator('#folderRows .fileDownload').last.is_disabled()
+    for root in ['#folderRows','#sharedFiles']:
+        button=page.locator(root+' .fileDownload').first
+        expect(button).to_have_accessible_name('دانلود example.txt')
+        assert button.locator('use').get_attribute('href')=='#downloadIcon'
+    page.once('dialog',lambda dialog:dialog.dismiss())
+    page.locator('#folderRows .fileDownload').first.click()
+    assert not page.inner_text('#folderRows .fileRow:first-child .downloadState')
+    # The folder listed a three-byte file. Reject the shorter response and restore retry.
+    page.once('dialog',lambda dialog:dialog.accept())
+    retry=page.locator('#folderRows .fileDownload').first
+    retry.click()
+    expect(page.locator('#folderRows .downloadState').first).to_contain_text('ناموفق')
+    expect(retry).to_be_enabled()
+    assert retry.locator('use').get_attribute('href')=='#downloadIcon'
     page.click('#folderUp')
     page.locator('#folderRows',has_text='Docs').wait_for()
     if os.getenv('JX_BROWSER')!='webkit':
@@ -224,6 +269,8 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
             page.click('#sharedFiles button')
         assert downloading.value.suggested_filename=='example.txt'
         assert downloading.value.path().read_bytes()==b'{}'
+        assert page.get_attribute('#sharedFiles .fileDownload use','href')=='#tick'
+        expect(page.locator('#sharedFiles .downloadState')).to_have_text('دریافت شد')
     page.locator('#panelBack').scroll_into_view_if_needed()
     swipe_panel(220,60)
     assert page.is_visible('#panelBack')
@@ -246,11 +293,33 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.wait_for_selector('#callHistory .missed')
     expect(page.locator('.callItem.outgoing')).to_contain_text('۷ دقیقه ۴۴ ثانیه')
     expect(page.locator('#callHistory .missed')).to_contain_text('Fixture')
+    tabs=page.locator('#callTabs').bounding_box()
+    for start,end,pane in [(5,1,'peoplePane'),(1,5,'recentsPane')]:
+        y=tabs['y']+tabs['height']/2
+        x1=tabs['x']+tabs['width']*start/6
+        x2=tabs['x']+tabs['width']*end/6
+        if os.getenv('JX_BROWSER')=='webkit':
+            page.mouse.move(x1,y)
+            page.mouse.down()
+            page.mouse.move(x2,y,steps=10)
+            page.mouse.up()
+        else:
+            # Touch has implicit pointer capture on the originating button.
+            cdp.send('Input.dispatchTouchEvent',dict(type='touchStart',touchPoints=[dict(x=x1,y=y)]))
+            for i in range(1,11):
+                cdp.send('Input.dispatchTouchEvent',dict(type='touchMove',touchPoints=[dict(x=x1+(x2-x1)*i/10,y=y)]))
+            cdp.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
+        expect(page.locator('#'+pane)).to_be_visible()
+        assert abs(page.locator('#callTabs').bounding_box()['y']-tabs['y'])<2
     page.click('#callHistory .missed')
     page.select_option('#voiceLine','line2')
     assert page.input_value('#dialNumber')=='+12025550123'
     call_button=page.locator('#dialSubmit').bounding_box()
     assert call_button['y']+call_button['height']<=667
+    for sound in ['#mute','#soundOn']:
+        page.click('#dialSound')
+        for switch in ['#sound','#dialSound']:
+            assert page.get_attribute(switch+' use','href')==sound
     page.click('#eraseKey')
     page.click('#dialGrid button:nth-child(3)')
     page.once('dialog',lambda dialog:dialog.dismiss())
@@ -264,6 +333,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.once('dialog',lambda dialog:dialog.accept())
     page.click('#dialSubmit')
     page.locator('#dialResult',has_text='سپرده').wait_for()
+    assert page.get_attribute('#dialResult','data-state')=='done'
+    assert page.locator('#dialResult').bounding_box()['y']<300
+    if os.getenv('JX_BROWSER')!='webkit':
+        pan_on_button('#callsPage','#dialGrid button:nth-child(5)',-140)
+        pan_on_button('#callsPage','#dialGrid button:nth-child(5)',140)
+        assert page.input_value('#dialNumber')=='+12025550123'
+        page.set_viewport_size({'width':375,'height':667})
     assert tools_seen.count('dial')==1
     page.click('[data-page=recentsPane]')
     page.check('#listen')
@@ -298,6 +374,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.locator('#tiles button').last.click()
     page.wait_for_selector('#preview .tools')
     assert page.get_attribute('#preview a:visible','href').startswith('blob:')
+    assert page.get_attribute('canvas.photoLight','width')=='42'
     image = page.locator('#preview img')
     width = image.bounding_box()['width']
     page.touchscreen.tap(188,260)
@@ -314,6 +391,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
        return [img.naturalWidth,img.naturalHeight];
     }''') == [100,160]
     page.click('#leave')
+    assert not page.locator('canvas.photoLight').count()
     assert abs(page.eval_on_selector('#tiles','el=>el.scrollTop')-before)<2
     page.click('#leave')
     assert not page.locator('#tiles button').count()

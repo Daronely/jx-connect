@@ -26,6 +26,11 @@
     clearTimeout(saveTimer);saving=false;waitingScreen=0;
     folderKey='';folderNames=[];folderRequest++;
     $('folderRows').replaceChildren();$('voiceLine').replaceChildren();
+    $('linePicker').hidden=true;
+    linesRevision++;historyRevision++;lastHistory='';
+    $('folderPath').textContent='';
+    $('folderUp').hidden=$('nextFolder').hidden=$('prevFolder').hidden=true;
+    $('dialSubmit').disabled=false;
     $('filesPanel').hidden=$('notesPanel').hidden=$('directory').hidden=$('requestScreen').hidden=$('voiceLine').hidden=$('noteSend').hidden=true;
     generation++;
     stopPreview();
@@ -71,10 +76,14 @@
     title.textContent=model || tr('گوشی اندروید');
     fitName();
   }
-  window.localizeModel=()=>setModel(model);
+  window.localizeModel=()=>{
+    setModel(model);
+    positionSelection(callTabs.findIndex(tab=>tab.getAttribute('aria-pressed')==='true'));
+  };
   window.resetDevice=()=>{
     modelOwner=null;modelDue=0;
     setModel('');
+    $('miniPower').hidden=true;
   };
   async function syncModel(){
     if(!session?.key || (modelOwner===session && Date.now()<modelDue))return;
@@ -82,6 +91,7 @@
     modelDue=Date.now()+15000;
     try{
       const data=await api('/device');
+      drawBattery(data);
       if(data.model){
         setModel(data.model);
         modelDue=Date.now()+300000;
@@ -101,12 +111,24 @@
   $('noticeApp').onclick=()=>open('notices');
   $('panelBack').onclick=home;
   $('panelSync').onclick=()=>active==='files'&&folderKey?browse('',folderOffset):window.syncPhone();
-  function pair(label,value){
+  function pair(label,value,icon){
     const node=element('div','','metric');
-    node.append(element('span',label),element('b',value));
+    const text=element('span',label);
+    if(icon)text.prepend(glyph(icon));
+    node.append(text,element('b',value));
     return node;
   }
+  function drawBattery(d){
+    const charge=Math.min(100,Math.max(0,Number(d.battery)||0));
+    $('miniPower').hidden=d.battery==null;
+    $('miniPower').querySelector('span').textContent=digits(charge)+tr('٪');
+    $('miniLevel').setAttribute('width',String(16*charge/100));
+    $('batteryFill').setAttribute('width',String(86*charge/100));
+    $('batteryFill').classList.toggle('low',charge<=20 && !d.charging);
+    $('bolt').style.display=d.charging?'':'none';
+  }
   function showDevice(d){
+    drawBattery(d);
     $('phonePanel').hidden=false;
     if(d.model && d.model!==model)setModel(d.model);
     $('model').textContent=d.model+' · Android '+d.android;
@@ -115,12 +137,12 @@
     $('charging').textContent=d.charging?tr('در حال شارژ'):d.plugged?tr('متصل به برق'):tr('روی باتری');
     const heat=[tr('عادی'),tr('کمی گرم'),tr('متوسط'),tr('زیاد'),tr('بحرانی'),tr('اضطراری'),tr('خاموشی')];
     $('stats').replaceChildren(
-      pair(tr('فضای خالی'),gb(d.free)+tr(' از ')+gb(d.total)),
-      pair(tr('رم در دسترس'),gb(d.available)+tr(' از ')+gb(d.ram)),
-      pair(tr('هسته‌های پردازنده'),digits(d.cores)),
-      pair(tr('دمای باتری'),d.temperature==null?tr('نامشخص'):digits(d.temperature)+' °C'),
-      pair(tr('دمای پردازنده'),d.cpu==null?tr('گزارش نمی‌شود'):digits(d.cpu)+' °C'),
-      pair(tr('وضعیت حرارتی'),heat[d.heat]||tr('نامشخص')));
+      pair(tr('فضای خالی'),gb(d.free)+tr(' از ')+gb(d.total),'disk'),
+      pair(tr('رم در دسترس'),gb(d.available)+tr(' از ')+gb(d.ram),'memory'),
+      pair(tr('هسته‌های پردازنده'),digits(d.cores),'chip'),
+      pair(tr('دمای باتری'),d.temperature==null?tr('نامشخص'):digits(d.temperature)+' °C','heat'),
+      pair(tr('دمای پردازنده'),d.cpu==null?tr('گزارش نمی‌شود'):digits(d.cpu)+' °C','heat'),
+      pair(tr('وضعیت حرارتی'),heat[d.heat]||tr('نامشخص'),'waves'));
     status.textContent=tr('به‌روز شده در ')+new Date().toLocaleTimeString(locale);
   }
   // Keep the native range for keyboard and VoiceOver. The larger hit area
@@ -172,7 +194,9 @@
     track.onlostpointercapture=track.onpointercancel=e=>{
       if(drag?.track===track && drag.id===e.pointerId)cancelVolumeDrag();
     };
-    label.append(track,amount);$('levels').append(label);
+    const caption=element('span',name,'streamLabel');
+    caption.prepend(glyph(['music','speaker','soundOn'][stream]));
+    label.replaceChildren(caption,track,amount);$('levels').append(label);
     return input;
   });
   const modes=Array.from($('ringer').children);
@@ -186,12 +210,12 @@
       $('soundInfo').dataset.error=d.status==='ok'?'':'1';
     }
     playing=d.playing;
-    $('locate').textContent=playing?tr('قطع زنگ'):tr('پخش زنگ روی اندروید');
+    $('locate').replaceChildren(glyph(playing?'mute':'soundOn'),playing?tr('قطع زنگ'):tr('پخش زنگ روی اندروید'));
     modes.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===d.mode)));
     d.volumes.forEach(({max,value},i)=>{
       const input=sliders[i];
       const name=tr(['رسانه','زنگ','اعلان‌ها'][i]);
-      input.closest('label').firstChild.data=name;
+      input.closest('label').querySelector('.streamLabel').lastChild.data=name;
       input.setAttribute('aria-label',name);
       if(drag?.input===input || (!feedback && input.matches(':active')))return;
       input.max=max;input.value=value;input.oninput();
@@ -211,7 +235,13 @@
   // Calls never retry. A short-lived ticket binds the number to one confirmation.
   const callTabs=[...$('callTabs').children], number=$('dialNumber');
   const ascii=s=>s.replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16)).replace(/[ ()-]/g,'');
+  let linesRevision=0,historyRevision=0,lastHistory='';
+  function positionSelection(index){
+    $('callTabs').style.setProperty('--selection',english?index:2-index);
+  }
   function selectCallPage(id){
+    positionSelection(callTabs.findIndex(tab=>tab.dataset.page===id));
+    if(document.activeElement.matches('#callsPage input,#callsPage select'))document.activeElement.blur();
     document.querySelector("#callsPage .callCard").hidden=id!=="recentsPane";
     for(const tab of callTabs){
       const on=tab.dataset.page===id;
@@ -220,12 +250,51 @@
     }
     $('callsPage').scrollTop=0;
     if(id==='dialPane')loadLines();
+    else linesRevision++;
     if(id==='peoplePane'){
       showPeople();
       if(contactsAllowed&&!contacts.length)loadContacts().then(showPeople);
     }
   }
-  callTabs.forEach(tab=>tab.onclick=()=>selectCallPage(tab.dataset.page));
+  // Capture only horizontal motion inside the segmented control. Up/down
+  // still scrolls and a right swipe elsewhere remains the back gesture.
+  const strip=$('callTabs');
+  let sliding=null,ignoreClick=0;
+  function switchTab(tab){
+    if(tab.getAttribute('aria-pressed')!=='true')selectCallPage(tab.dataset.page);
+    else $('callsPage').scrollTop=0;
+  }
+  callTabs.forEach(tab=>tab.onclick=e=>{
+    if(!e.detail || performance.now()>ignoreClick)switchTab(tab);
+  });
+  strip.onpointerdown=e=>{
+    ignoreClick=0;
+    if(e.isPrimary && e.button===0)sliding={x:e.clientX,y:e.clientY,id:e.pointerId};
+  };
+  strip.onpointermove=e=>{
+    if(sliding?.id!==e.pointerId)return;
+    if(!sliding.tab){
+      if(Math.abs(e.clientY-sliding.y)>9){sliding=null;return;}
+      if(Math.abs(e.clientX-sliding.x)<8)return;
+      strip.setPointerCapture(e.pointerId);
+      strip.classList.add('sliding');
+    }
+    const box=strip.getBoundingClientRect(), w=(box.width-10)/3;
+    const x=Math.min(2,Math.max(0,(e.clientX-box.left-5)/w-.5));
+    sliding.tab=callTabs[english?Math.round(x):2-Math.round(x)];
+    strip.style.setProperty('--drag-tab',x);
+  };
+  strip.onpointerup=strip.onpointercancel=strip.onlostpointercapture=e=>{
+    // Touch starts with implicit capture on the child button. Its loss
+    // bubbles here when the strip takes over, while the drag is still live.
+    if(sliding?.id!==e.pointerId || (e.type==='lostpointercapture' && e.target!==strip))return;
+    strip.classList.remove('sliding');
+    if(sliding.tab && e.type==='pointerup'){
+      ignoreClick=performance.now()+350;
+      switchTab(sliding.tab);
+    }
+    sliding=null;
+  };
   function pickNumber(value){
     const n=ascii(value);
     number.value=n;
@@ -244,12 +313,14 @@
       for(const c of matches.slice(start,start+50)){
         const button=element('button','','glass personLine');
         const label=element('b',c.name||c.number), num=element('small',c.number);
+        button.dir=document.documentElement.dir;
         num.dir='ltr';label.dir='auto';button.append(avatar(c.name||'?'),label,num);
         button.onclick=()=>pickNumber(c.number);list.append(button);
       }
       start+=50;
       if(start<matches.length){
         const next=element('button',tr('بیشتر'));
+        next.prepend(glyph('plus'));
         next.onclick=()=>{next.remove();more();};list.append(next);
       }
     }
@@ -263,24 +334,39 @@
     btn.onclick=()=>{tone(key);if(number.value.length<16)number.value+=key;$('dialResult').textContent='';};
     if(key==='0')$('dialGrid').append($('plusKey'),btn,$('eraseKey'));else $('dialGrid').append(btn);
   }
-  $('plusKey').onclick=()=>{if(!number.value.startsWith('+'))number.value='+'+number.value;};
+  number.oninput=$('voiceLine').onchange=()=>{$('dialResult').textContent='';};
+  $('plusKey').onclick=()=>{
+    if(!number.value.startsWith('+')){tone('+');number.value='+'+number.value;number.oninput();}
+  };
   $('eraseKey').onclick=()=>{number.value=number.value.slice(0,-1);$('dialResult').textContent='';};
   const tool=(op,extra={})=>api('/tools',{op,...extra});
   $('dialSubmit').onclick=async()=>{
     const n=ascii(number.value), info=$('dialResult'), epoch=generation;
-    if(!/^[+]?[0-9]{8,15}$/.test(n)){info.textContent=tr('شمارهٔ عادی ۸ تا ۱۵ رقمی وارد کن.');return;}
-    $('dialSubmit').disabled=true;info.textContent='';
+    const line=$('voiceLine').value, lineName=$('voiceLine').selectedOptions[0]?.textContent||'';
+    const current=()=>epoch===generation && ascii(number.value)===n && $('voiceLine').value===line;
+    function report(text,state='warning'){
+      if(!current())return;
+      info.dataset.state=state;
+      info.replaceChildren(glyph(state==='done'?'tick':state==='busy'?'history':'infoIcon'),text);
+      if(!$('dialPane').hidden)$('callsPage').scrollTop=0;
+    }
+    number.blur();
+    if(!/^[+]?[0-9]{8,15}$/.test(n)){report(tr('شمارهٔ عادی ۸ تا ۱۵ رقمی وارد کن.'));return;}
+    $('dialSubmit').disabled=true;
+    report(tr('در حال بررسی خط…'),'busy');
     try{
-      const line=$('voiceLine').value, lineName=$('voiceLine').selectedOptions[0]?.textContent||'';
       const data=await tool('prepare',{number:n,line});
-      if(data.status==='unavailable'){info.textContent=tr('خط انتخابی در دسترس نیست.');await loadLines();return;}
-      if(!data.ticket){info.textContent=tr('اجازهٔ تماس از آیفون را در اندروید فعال کن.');return;}
-      if($('dialPane').hidden||ascii(number.value)!==n||$('voiceLine').value!==line||!confirm(tr('تماس هزینه‌دار از اندروید با این شماره؟')+'\n'+n+'\n'+lineName))return;
+      if(!current()||$('dialPane').hidden){info.textContent='';return;}
+      if(data.status==='unavailable'){report(tr('خط انتخابی در دسترس نیست.'));await loadLines();return;}
+      if(!data.ticket){report(tr('اجازهٔ تماس از آیفون را در اندروید فعال کن.'));return;}
+      if(!confirm(tr('تماس هزینه‌دار از اندروید با این شماره؟')+'\n'+n+'\n'+lineName)){info.textContent='';return;}
+      report(tr('در حال ارسال درخواست تماس…'),'busy');
       const d=await tool('dial',{ticket:data.ticket});
-      if(d.status==='unavailable'){info.textContent=tr('خط انتخابی در دسترس نیست.');return;}
-      info.textContent=d.status==='submitted'?tr('درخواست به اندروید سپرده شد.'):d.status==='wait'?tr('کمی صبر کن و دوباره تلاش کن.'):tr('اندروید درخواست را نپذیرفت.');
-    }catch{if(generation===epoch)info.textContent=tr('نتیجه نامشخص است. وضعیت گوشی را بررسی کن.');}
-    finally{$('dialSubmit').disabled=false;}
+      if(d.status==='unavailable'){report(tr('خط انتخابی در دسترس نیست.'));return;}
+      if(d.status==='submitted')report(tr('درخواست به اندروید سپرده شد.'),'done');
+      else report(d.status==='wait'?tr('کمی صبر کن و دوباره تلاش کن.'):tr('اندروید درخواست را نپذیرفت.'));
+    }catch{report(tr('نتیجه نامشخص است. وضعیت گوشی را بررسی کن.'));}
+    finally{if(generation===epoch)$('dialSubmit').disabled=false;}
   };
   let frameTimer,stream=0,watching=false,filesKey='',noteChanged=false,toolId=0,pendingTool=0;
   function showImage(node,content,type){
@@ -293,7 +379,7 @@
   function stopPreview(){
     stream++;watching=false;clearTimeout(frameTimer);
     $('castFrame').hidden=true;$('castFrame').removeAttribute('src');
-    $('viewScreen').textContent=tr('مشاهدهٔ زنده');
+    $('viewScreen').replaceChildren(glyph('displayIcon'),tr('مشاهدهٔ زنده'));
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPreview();});
   async function frame(id){
@@ -309,12 +395,48 @@
   }
   $('viewScreen').onclick=()=>{
     if(watching)return stopPreview();
-    watching=true;$('viewScreen').textContent=tr('مکث');frame(++stream);
+    watching=true;$('viewScreen').replaceChildren(glyph('pauseIcon'),tr('مکث'));frame(++stream);
   };
-  async function downloadFile(f,button){
+  function fileRow(f){
+    const title=f.name||tr('ناشناس');
+    const ext=title.split('.').pop().toLowerCase();
+    const type=f.folder?'folder':/^(jpe?g|png|heic|webp|gif|avif|svg)$/.test(ext)?'picture':
+      /^(mp4|mov|m4v|webm|mkv)$/.test(ext)?'filmIcon':ext==='pdf'?'pdf':
+      /^(mp3|ogg|m4a|wav|aac)$/.test(ext)?'music':/^(zip|rar|7z|gz)$/.test(ext)?'archive':'file';
+    const row=element(f.folder?'button':'div','','fileRow');
+    row.dir=document.documentElement.dir;
+    const art=element('span','','fileIcon '+type), meta=element('span','','fileMeta');
+    art.append(glyph(type==='pdf'?'file':type));
+    const name=element('b',title);
+    name.dir='auto';
+    const size=f.size==null||f.size<0?tr('حجم نامشخص'):f.size>=1048576?digits(f.size/1048576)+' MB':digits(Math.ceil(f.size/1024))+' KB';
+    meta.append(name,element('small',f.folder?tr('پوشه'):size));
+    row.append(art,meta);
+    if(f.folder){
+      row.append(glyph('chevron'));
+      row.onclick=()=>browse(f.id,0,title);
+    }else{
+      const get=element('button','','fileDownload');
+      get.disabled=f.available===false;
+      get.setAttribute('aria-label',(get.disabled?tr('دریافت ممکن نیست'):tr('دانلود'))+' '+title);
+      get.append(glyph('downloadIcon'));
+      const state=element('small','','downloadState');
+      state.setAttribute('role','status');
+      if(get.disabled)state.textContent=tr('دریافت ممکن نیست');
+      meta.append(state);
+      get.onclick=()=>downloadFile(f,get,state);
+      row.append(get);
+    }
+    return row;
+  }
+  async function downloadFile(f,button,state){
     const peer=session,epoch=generation;
     if(!peer?.key||!confirm(tr('دریافت فایل؟')+'\n'+f.name))return;
     button.disabled=true;
+    button.classList.add('busy');
+    button.classList.remove('received');
+    button.replaceChildren(glyph('refresh'));
+    state.textContent=tr('در حال دریافت…');
     const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),120000);
     try{
       const url=new URL('/shared-file',peer.url);url.searchParams.set('id',f.id);
@@ -325,8 +447,15 @@
       const a=document.createElement('a');
       a.href=URL.createObjectURL(blob);a.download=f.name.replace(/[\\/\u0000-\u001f]/g,'_');
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-    }catch{if(epoch===generation)button.textContent=tr('دریافت ناموفق بود. دوباره تلاش کن.');}
-    finally{clearTimeout(timeout);button.disabled=false;}
+      button.classList.add('received');
+      button.replaceChildren(glyph('tick'));
+      state.textContent=tr('دریافت شد');
+    }catch{
+      if(epoch===generation){
+        state.textContent=tr('دریافت ناموفق بود. دوباره تلاش کن.');
+        button.replaceChildren(glyph('downloadIcon'));
+      }
+    }finally{clearTimeout(timeout);button.disabled=false;button.classList.remove('busy');}
   }
   let folderKey='',folderNames=[],folderOffset=0,folderRequest=0;
   let saveTimer,saving=false,waitingScreen=0;
@@ -345,19 +474,7 @@
       $('folderPath').textContent=folderNames.join(' / ')||tr('پوشهٔ مشترک');
       $('folderUp').hidden=!d.depth;
       $('prevFolder').hidden=!d.offset;$('nextFolder').hidden=!d.more;
-      $('folderRows').replaceChildren(...d.rows.map(f=>{
-        const row=element('button','','fileRow');
-        const icon=element('span',f.folder?'›':'↓');
-        const name=element('b',f.name||tr('ناشناس'));name.dir='auto';
-        row.append(icon,name);
-        if(f.folder)row.onclick=()=>browse(f.id,0,f.name);
-        else{
-          row.append(element('small',f.size<0?'—':digits(Math.ceil(f.size/1024))+' KB'));
-          row.disabled=!f.available;
-          row.onclick=()=>downloadFile(f,row);
-        }
-        return row;
-      }));
+      $('folderRows').replaceChildren(...d.rows.map(fileRow));
       status.textContent=d.rows.length?'':tr('پوشه خالی است.');
       panel.scrollTop=0;
     }catch{if(epoch===generation&&revision===folderRequest){folderKey='';status.textContent=tr('دریافت پوشه انجام نشد.');}}
@@ -394,16 +511,19 @@
     }
   }
   async function loadLines(){
-    const el=$('voiceLine');
+    const el=$('voiceLine'), revision=++linesRevision;
     try{
       const d=await tool('lines');
-      if($('callsPage').hidden)return;
+      if(revision!==linesRevision || $('callsPage').hidden || $('dialPane').hidden)return;
       const old=el.value;
       el.replaceChildren(new Option(tr('خط پیش‌فرض اندروید'),''));
       for(const line of d.lines||[])el.add(new Option(line.label,line.id));
       if([...el.options].some(o=>o.value===old))el.value=old;
-      el.hidden=el.options.length<2;
-    }catch{el.hidden=true;el.replaceChildren();}
+      $('linePicker').hidden=el.hidden=el.options.length<2;
+    }catch{
+      if(revision!==linesRevision)return;
+      $('linePicker').hidden=el.hidden=true;el.replaceChildren();
+    }
   }
   $('requestScreen').onclick=async()=>{
     waitingScreen=Date.now()+45000;
@@ -435,10 +555,7 @@
     const key=JSON.stringify(d.files||[]);
     if(key!==filesKey){
       filesKey=key;
-      $('sharedFiles').replaceChildren(...(d.files||[]).map(f=>{
-        const b=element('button',f.name+' · '+digits(Math.ceil(f.size/1024))+' KB');
-        b.dir='auto';b.onclick=()=>downloadFile(f,b);return b;
-      }));
+      $('sharedFiles').replaceChildren(...(d.files||[]).map(fileRow));
     }
     $('noteArea').hidden=!d.notes;
     if(!d.notes){clearTimeout(saveTimer);noteChanged=false;$('noteText').value='';$('noteState').textContent=tr('متن مشترک را در تنظیمات اندروید فعال کن.');}
@@ -493,11 +610,14 @@
     catch{$('noteText').select();$('noteState').textContent=tr('متن را دستی کپی کن.');}
   };
   window.fetchHistory=async()=>{
-    const epoch=generation;
+    const epoch=generation, revision=++historyRevision;
     try{
       const d=await api('/history');
-      if($('callsPage').hidden)return;
+      if($('callsPage').hidden || revision!==historyRevision)return;
       $('historyState').textContent=d.status==='off'?tr('اجازهٔ تماس‌های اخیر را در اندروید فعال کن.'):d.rows?.length?'':tr('تماسی ثبت نشده است.');
+      const signature=JSON.stringify([d.rows,(d.rows||[]).map(r=>r.number&&labelFor(r.number))]);
+      if(signature===lastHistory)return;
+      lastHistory=signature;
       const kinds=['',tr('ورودی'),tr('خروجی'),tr('از دست رفته'),tr('پیام صوتی'),tr('ردشده'),tr('مسدود'),tr('پاسخ در دستگاه دیگر')];
       $('callHistory').replaceChildren(...(d.rows||[]).map(r=>{
         const item=element('div','','callItem');
@@ -522,7 +642,7 @@
         }
         return item;
       }));
-    }catch{if(generation===epoch)$('historyState').textContent=required();}
+    }catch{if(generation===epoch && revision===historyRevision)$('historyState').textContent=required();}
   };
   async function act(row,action,button){
     const text=action==='reply'?prompt(tr('پاسخ به ')+(row.title||row.app))?.trim():'';
@@ -558,6 +678,7 @@
       for(const [key,label] of [['reply',tr('پاسخ')],['read',tr('خوانده شد')],['clear',tr('پاک کردن')]]){
         if(!row[key])continue;
         const b=element('button',label);
+        b.prepend(glyph({reply:'replyIcon',read:'tick',clear:'trashIcon'}[key]));
         b.onclick=()=>act(row,key,b);card.append(b);
       }
       return card;
