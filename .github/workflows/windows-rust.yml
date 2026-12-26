@@ -1,0 +1,37 @@
+name: Windows Rust
+on:
+  workflow_dispatch:
+  push:
+    paths: ['windows/rust/**', '.github/workflows/windows-rust.yml']
+  pull_request:
+    paths: ['windows/rust/**', '.github/workflows/windows-rust.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows/rust
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo fmt --check
+      - run: cargo build --release --locked
+      - name: Check installer syntax and binary imports
+        shell: pwsh
+        run: |
+          [void][scriptblock]::Create((Get-Content install.ps1 -Raw))
+          $dump = Get-ChildItem 'C:/Program Files/Microsoft Visual Studio/*/*/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe' | Select-Object -First 1
+          if (!$dump) { throw "Missing dumpbin" }
+          foreach ($file in Get-ChildItem target/release/JX-*.exe) {
+            $dll = & $dump.FullName /dependents $file.FullName
+            if ($LASTEXITCODE -or ($dll -match 'WebView2Loader.dll')) { throw "Unexpected dependencies" }
+            Get-FileHash $file
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JX-Windows-x64
+          path: windows/rust/target/release/JX-*.exe
+          if-no-files-found: error

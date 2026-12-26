@@ -19,3 +19,4 @@ JX-alert-key.txt
 *.p12
 *.pfx
 JX-recovery*
+/windows/rust/target/

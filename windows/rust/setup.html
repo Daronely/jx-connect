@@ -1,0 +1,9 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<style>body{margin:0;background:radial-gradient(ellipse at top left,#244453,transparent 65%),#0c1322;color:#effaff;font:16px/1.9 'Segoe UI';padding:8%}b{color:#7fe5da;letter-spacing:3px}p{color:#becede}button{display:block;width:100%;border:none;border-radius:16px;padding:12px;margin:10px 0;background:#ffffff12;color:inherit;font:inherit;cursor:pointer}button:first-of-type{background:#75ecdc;color:#0c2330;font-weight:bold}button:hover{filter:brightness(1.2)}button:disabled{opacity:.5}output{color:#86ece6}</style>
+<b>JX  /  CONNECT</b><h1>راه‌اندازی دستگاه‌ها</h1><p>برنامهٔ ویندوز را ببند. برای نصب روی گوشی، فقط یک اندروید را با کابل وصل کن و مجوز USB debugging را به این رایانه بده. فایل‌ها از GitHub و گوگل دریافت می‌شوند.</p>
+<button onclick="run('both')">نصب یا به‌روزرسانی هر دو</button><button onclick="run('desktop')">فقط ویندوز</button><button onclick="run('android')">فقط اندروید</button><output role=status></output>
+<script>
+const statusLine=document.querySelector('output'),lock=v=>document.querySelectorAll('button').forEach(b=>b.disabled=v);
+function run(m){lock(true);statusLine.textContent='در حال دریافت، بررسی و نصب… کابل را جدا نکن.';window.ipc.postMessage(m)}
+function done(c){lock(false);statusLine.textContent=['انجام شد. اشکال‌زدایی USB را خاموش کن.','دریافت یا نصب کامل نشد. اینترنت و دسترسی پوشه‌ها را بررسی کن.','فایل معتبر در انتشار پیدا نشد.','اتصال و مجوز USB یک گوشی را بررسی کن.','اندروید نصب را نپذیرفت. نسخه و امضا را بررسی کن. برنامه را حذف نکن.','ابتدا JX Connect را ببند.'][c]||'نصب کامل نشد.'}
+</script></html>
