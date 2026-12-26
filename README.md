@@ -1,95 +1,89 @@
-<p align="center">
-  <img src="docs/banner.svg" width="100%" alt="JX Connect — Android and iPhone on one local network">
-</p>
+<p align="center"><strong>English</strong>　·　<a href="README.fa.md">فارسی</a>　·　<a href="README.ru.md">Русский</a></p>
 
-<p align="center">
-  <a href="https://github.com/Daronely/jx-connect/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Daronely/jx-connect?label=Lite&amp;color=176fbd"></a>
-  <a href="https://github.com/Daronely/jx-connect/actions/workflows/android.yml"><img alt="Android build" src="https://github.com/Daronely/jx-connect/actions/workflows/android.yml/badge.svg"></a>
-  <a href="https://github.com/Daronely/jx-connect/actions/workflows/install.yml"><img alt="Android 16 installation" src="https://github.com/Daronely/jx-connect/actions/workflows/install.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="JX Connect License 1.0" src="https://img.shields.io/badge/license-JX%20Connect%201.0-4846aa"></a>
-</p>
+![JX Connect — Android and iPhone on one local network](docs/images/banner-en.webp)
+
+<p align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk"><strong>Download Android Lite</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>Open on iPhone</strong></a>　·　<a href="docs/RELEASES.md">Releases</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">Suggest an idea</a></p>
 
 # JX Connect
 
-[Android](android/lite/) · [iPhone PWA](https://jx3.ir/connect/) · [Local Wi-Fi](docs/SMS-FA.md) · [Releases](https://github.com/Daronely/jx-connect/releases) · [Contribute](CONTRIBUTING.md)
+Leave the SIM in your Android phone. When a text arrives, open JX Connect on your iPhone, read the conversation and reply through that same SIM. Both phones can use your home Wi-Fi or the Android hotspot. You can also pick a photo, copy a link or check a missed call without switching phones.
 
-**Read and reply to Android SMS from an iPhone, even when the iPhone has no SIM.** Android hosts the inbox. Safari connects to it over local Wi-Fi or the Android hotspot. You can install the web app from Safari without Xcode, a jailbreak or root.
+The Android phone runs a local HTTPS server. The iPhone uses an installable web app in Safari. No root, jailbreak, iPhone SIM or Apple developer account is required. The interface supports English and Persian.
 
-<div dir="rtl">
+![Local transfer animation — a message and photo reach iPhone, a reply returns to Android](docs/images/transfer.svg)
 
-**پیامک‌های اندروید را روی آیفون ببین و با همان سیم‌کارت جواب بده.** هر دو گوشی را به یک وای‌فای وصل کن یا با آیفون به هات‌اسپات اندروید وصل شو. برای نصب روی آیفون، سایت را در Safari باز کن و از منوی اشتراک‌گذاری «افزودن به صفحهٔ اصلی» را بزن.
+## Connect your phones
 
-[راهنمای نصب فارسی](docs/SMS-FA.md) · [تغییرات نسخه‌ها](history.md) · [برنامهٔ نسخهٔ بعد](future.md)
-
-</div>
-
-| Get started | What you get |
+| Get the software | Where it runs |
 | --- | --- |
-| [**Android APK · 0.19**](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk) | Signed Lite host for the phone with the SIM |
-| [**Open on iPhone**](https://jx3.ir/connect/) | Installable web app in Persian and English |
-| [Windows USB installer · 0.19](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-Setup-0.19-Windows.zip) | Optional way to install the Android APK from a PC |
-| [Release notes and checksums](https://github.com/Daronely/jx-connect/releases/tag/v0.19.0) | Verify your download before installation |
+| [Android Lite 0.19](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk) | Signed APK for the phone with the SIM. [Check the SHA-256 digest](docs/RELEASES.md). |
+| [iPhone web app 0.19.1](https://jx3.ir/connect/) | Open in Safari. Add to the Home Screen for a separate app window. |
+| [Windows USB installer](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-Setup-0.19-Windows.zip) | Optional utility for installing the APK from a PC. Disable USB debugging afterwards. |
 
-## Pair once
+1. **Start sharing.** Install Lite on Android, grant SMS read access and start sharing. Connect both phones to one network. For a hotspot, enter the **Router** address shown in the iPhone’s Wi-Fi details.
+2. **Verify your Android phone.** Scan **QR 1** with the iPhone Camera. The initial setup page uses HTTP. Compare the certificate fingerprint with the value displayed on Android. Stop if they differ. Install the matching profile under Settings → General → VPN & Device Management. Enable trust under General → About → Certificate Trust Settings.
+3. **Pair privately.** Open [JX Connect](https://jx3.ir/connect/) in Safari. Choose Share → Add to Home Screen. Launch it from that icon and scan **QR 2** inside the app. Keep this QR private. To remember this iPhone, compare the pairing code on both devices and approve on Android.
+4. **Try Messages.** Open an existing conversation. To reply, enable SMS sending separately on Android, select a SIM if prompted and confirm the message. Carrier charges can apply to messages and calls.
 
-1. Install Lite on Android. Allow SMS reading and start sharing. Choose the shared router or Android hotspot. For a hotspot, enter the **Router** address from the iPhone’s Wi-Fi details.
-2. On the iPhone, scan **QR 1** with Camera. Check the certificate fingerprint against Android before installing the profile under Settings → General → VPN & Device Management. Enable full trust under General → About → Certificate Trust Settings.
-3. Open the [web app](https://jx3.ir/connect/) in Safari and choose Share → Add to Home Screen. Launch it from the icon and scan **QR 2** inside the app. Keep this code private.
-4. To remember this iPhone, compare the pairing code and approve it on Android. Open Messages to check the latest conversation. Enable sending separately if you want to reply. Each send requires confirmation and carrier charges can apply.
+> **Already on Lite 0.19?** Use Settings → Check for updates on iPhone, then reopen the app from the same icon. Your APK stays in place. If upgrading Lite from 0.18, install the signed APK over it to preserve the local certificate.
 
-**Upgrading from 0.18?** Install the signed APK over the existing app and check for updates in the iPhone settings panel. Removing the Android app can erase its local certificate. Safari and the Home Screen app can keep different pairing records.
+## A look inside
 
-## What works today
+![Web app with sample data — Control Center, device status and shared files](docs/images/screens.webp)
 
-| On the iPhone | What happens on Android |
+| On your iPhone | What you can do with permission |
 | --- | --- |
-| Messages | Read the latest 200 sent and received SMS records, search conversations and submit replies. MMS and RCS are outside this flow. |
-| Calls and contacts | Browse up to 500 calls, dial, edit supported contacts and request answer, decline or hang-up. Cellular audio stays on Android. |
-| Live screen | Approve screen sharing, then enable **Touch control** to tap or swipe. Optional gestures need Android 14+, full-display capture and Accessibility access. |
-| Gallery and files | Browse media, preview compatible videos, play supported music and download shared files up to 64 MiB each. Trash support depends on Android permissions and the media index. |
-| Clipboard | Share text and selected files. Android can read the last eligible text when JX regains focus. |
-| Device and notifications | Check battery status, find the phone, adjust supported sound controls and view notifications from authorized apps. |
-
-The [roadmap](future.md) tracks the proposed Rust desktop app, remote camera and Windows call-audio experiment. The [release history](history.md) separates shipped features from reports on real devices.
-
-## Where the data goes
-
-- The hosted site supplies the interface and updates. The trusted interface talks directly to Android over HTTPS. Session credentials stay in memory. Android keeps the local signing key in its Keystore.
-- The first setup page uses HTTP for reachability and certificate distribution. Only trust a matching certificate from your own device. Remove obsolete profiles after replacing it.
-- The optional email alert carries no SMS text or sender. [Personal Telegram forwarding](docs/TELEGRAM-FA.md) can send enabled content through Cloudflare and Telegram. Bot chats lack end-to-end encryption. Filters can miss sensitive information.
-- Keep the web app open for live updates on iOS 15. Screen capture ends on lock or after a minute without frame requests. You can stop it from the Android notification.
+| Messages | Search the latest 200 sent and received SMS records. Hold a bubble to copy it or hide it in this view. MMS and RCS are outside this inbox. |
+| Calls and contacts | Browse up to 500 calls, dial and edit supported contacts. Answer, decline and hang-up depend on Android support. **Call audio stays on Android.** |
+| Screen sharing | Approve a session on Android. For taps and swipes, use Android 14+, full-display capture, Accessibility permission and the Touch control switch. Stop from the Android notification. |
+| Photos and files | Browse visible thumbnails, zoom, preview compatible videos, identify FLAC tracks and download shared files up to 64 MiB each. Playback depends on the browser. Moving eligible media to trash requires separate permission. |
+| Clipboard | Share text and selected files. Android can read the latest eligible copied text when JX regains focus. |
+| Device and alerts | Check battery and storage, find the phone, adjust supported sound controls and view notifications from selected apps. |
 
 <details>
-<summary><strong>Connection troubleshooting</strong></summary>
+<summary><b>Preview the connection animation and troubleshoot pairing</b></summary>
 
-- If QR 1 is unreachable, check the router address, hotspot, client isolation, sharing state and VPN access to the LAN.
-- If QR 1 works but HTTPS fails, verify the full-trust switch and current Android address. Try the direct Android fallback, which shows 50 incoming SMS records.
-- If a saved phone stops reconnecting, reopen the same Home Screen installation, check for updates and retry with Android sharing active. Use a fresh pairing QR if the saved identity is gone.
-- Report only sanitized error codes. Leave phone numbers, QR images, private URLs, tokens and message content out of issues.
+<p align="center"><img src="docs/images/connection.gif" width="300" alt="Four blue glass cubes settling into place while connecting"></p>
+
+A saved connection gets up to ten seconds before the app offers retry and a new QR scan. Confirm that sharing is on and the phones can reach each other. Guest Wi-Fi isolation and VPN settings can block local access. If the Android address changed, try the new private IP. Recheck certificate trust if Safari shows a warning. The direct Android inbox provides a fallback with 50 incoming texts.
+
+Safari and the Home Screen app can hold different pairing records. Use the same icon each time. Remove obsolete certificate profiles when replacing a phone.
 
 </details>
 
-## Develop and contribute
+## Privacy and practical limits
 
-Use JDK 17, Gradle 8.9, Android SDK 35 and build-tools 34.0.0. Open [android](android/) in Android Studio on Windows, Linux or macOS. From the repository root run the following checks.
+The hosted site delivers the interface and its updates. The interface connects directly to the paired Android phone over HTTPS. Keep pairing codes secret. Session tokens stay in memory. A remembered browser signs a fresh challenge to reconnect. Review permissions on Android and revoke old pairings there.
+
+Optional email alerts omit the sender and message text. [Telegram forwarding](docs/TELEGRAM-FA.md) sends selected content through Cloudflare and Telegram. Bot chats lack end-to-end encryption and filters can miss sensitive information.
+
+On iOS 15, keep JX open for live updates. Screen sharing ends on lock or after a minute without frame requests. A target device is the iPhone 7 running iOS 15.8.8. See [device reports](history.md) for tested features. The screenshots above use synthetic data.
+
+## Next up · Windows, Android and iPhone
+
+![Concept art for a planned Windows companion between Android and iPhone](docs/images/vision.webp)
+
+**Roadmap concept.** The current Windows download installs the Android APK. The proposed Rust tray app would pair as a third device with its own permissions, so revoking the laptop would leave the phones connected.
+
+- **From iPhone** — choose between Android and a shared PC window. Explore consent-based PC control, camera preview and a remote Android shutter.
+- **From Windows** — bring across Android messages, photos, files and notifications. Exchange clipboard text with the active iPhone web app within iOS permissions.
+- **Call audio research** — first test both sides of a real cellular call via Bluetooth HFP on Windows. A local WebRTC bridge to iPhone depends on that hardware test. There is no release date.
+
+[Full roadmap](future.md) · [Call research](docs/CALLS-FA.md) · [Share a workflow you’d like to see](https://github.com/Daronely/jx-connect/issues/new?template=idea.yml)
+
+## Build and contribute
+
+Start with [Android Lite](android/lite/), the [HTTPS host](android/app/src/main/java/org/jxconnect/InboxHost.kt) or the [web client](web/). The [SwiftUI client](ios/), [Compose client](android/app/) and [TCP protocol](protocol/README.md) are separate prototypes.
+
+Use JDK 17, Gradle 8.9, Android SDK 35 and build-tools 34.0.0. The browser suite needs Python, Playwright, cryptography and Chromium on PATH. From the repository root run
 
 ```sh
 node protocol/tests/inbox-web.cjs
 node protocol/tests/relay.mjs
+python protocol/tests/hosted.py
 gradle -p android :lite:testDebugUnitTest :lite:assembleDebug :app:testDebugUnitTest :app:assembleDebug
 ```
 
-For the [hosted UI suite](protocol/tests/hosted.py), install Python, Playwright, cryptography and Chromium on PATH. Run `python protocol/tests/hosted.py`. The suite uses synthetic data. Keep debug builds separate from signed installations.
+[Report a bug](https://github.com/Daronely/jx-connect/issues/new?template=bug.yml) · [Contributing](CONTRIBUTING.md) · [Development notes](AGENTS.md) · [Handoff](docs/HANDOFF.md) · [Platform limits](docs/PLATFORM.md)
 
-| Area | Start here |
-| --- | --- |
-| Shipping Android host | [Lite](android/lite/) · [Shared HTTPS server](android/app/src/main/java/org/jxconnect/InboxHost.kt) |
-| iPhone web app | [Web client](web/) · [Local pairing](web/pairing.js) · [Phone tools](web/phone.js) |
-| Separate native prototypes | [Compose](android/app/) · [SwiftUI](ios/) · [TCP protocol](protocol/README.md) · [iOS signing](docs/INSTALL-IOS.md) |
-| Research and maintenance | [Platform limits](docs/PLATFORM.md) · [Call research](docs/CALLS-FA.md) · [Original plan](docs/PLAN.md) · [Handoff](docs/HANDOFF.md) |
-
-Read the [contribution guide](CONTRIBUTING.md), pick an item from [future.md](future.md), review [AGENTS.md](AGENTS.md), and open a focused pull request with reproduction steps and test results. Identify what you checked on real devices separately from simulated behavior.
-
-## License
-
-The [JX Connect License 1.0](LICENSE) permits use, modification, collaboration and redistribution with attribution. It prohibits publishing the same or superficially changed app under another brand as your own product. This is a custom source-available license. [Third-party components](THIRD_PARTY.md) keep their own licenses.
+The [JX Connect License 1.0](LICENSE) permits use, modification, collaboration and redistribution with attribution. It prohibits passing off the same or superficially modified app under a new brand. This is a custom source-available license. [Third-party notices](THIRD_PARTY.md) apply separately.

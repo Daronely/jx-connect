@@ -131,19 +131,16 @@ button svg,button svg *{pointer-events:none}
  position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
  direction:rtl;width:100%;height:clamp(139px,22vh,183px);border-radius:32px;overflow:hidden;
  padding:14px var(--edge) 10px 36%;color:white;
- background:radial-gradient(ellipse at 20% 108%,#34ecff94,transparent 53%),
-  radial-gradient(ellipse at 95% -36%,#9475ffcc,transparent 65%),
-  linear-gradient(125deg,#1bb2ffcb,#1856e7eb 48%,#1a39b4ed);
- box-shadow:var(--shadow),0 15px 21px -10px #183dc44a;
- -webkit-backdrop-filter:var(--haze);backdrop-filter:var(--haze)
+ background:#144bc7 url(device-sky.svg?v=0.19.1) center/100% 100% no-repeat;
+ box-shadow:var(--shadow),0 15px 21px -10px #183dc44a
 }
-.dark #device{background:radial-gradient(ellipse at 16% 80%,#0bafffb8,transparent 55%),radial-gradient(ellipse at 90% 0,#6554de85,transparent 65%),linear-gradient(110deg,#144cd0a3,#142563bb)}
+.dark #device{background-image:linear-gradient(110deg,#14256309,#0a13324a),url(device-sky.svg?v=0.19.1)}
 .deviceArt{position:absolute;inset:0 auto 0 0;width:38%;pointer-events:none}
-.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.19.0) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
-.orb,.orb:after{position:absolute;border-radius:50%;transform:rotate(-28deg);border:1px solid #dcffff78;border-top-color:#fff2}
-.orb{left:-25%;width:150%;top:19%;height:66%;background:linear-gradient(25deg,#9affff44,transparent 48%);box-shadow:0 0 12px #54edff4a}
-.orb:after{content:"";inset:-15% -8%;transform:rotate(2deg);opacity:.55}
-.orb:before{content:"";position:absolute;left:13%;top:13%;height:6px;width:6px;border-radius:50%;box-shadow:0 0 10px 2px #50efff;background:white}
+.handset{position:absolute;inset:4% 4% 2% 2%;background:url(device.svg?v=0.19.1) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
+#device .signal line{display:none}
+.linkLost #device .signal line{display:block;stroke-width:4}
+.linkLost #device .signal{background:#38476bde}
+.ready.linkLost #live:before{background:#ffb84b;box-shadow:none}
 #device .signal,#miniPower{position:absolute;border-radius:22px;background:linear-gradient(150deg,#fbffff77,#407df370),#2e7ae49e;box-shadow:inset .6px 1px 1px #fff9,inset -.6px -1px 1px #fff6,0 5px 12px #02197a32}
 #device .signal{top:15%;right:2%;width:33px;height:33px;stroke-width:3;padding:6px}
 #miniPower{left:10%;bottom:13%;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:700;line-height:24px;padding:0 8px;direction:ltr;background:linear-gradient(155deg,#139eaccc,#0c47a3ee)}
@@ -443,7 +440,11 @@ input[type=checkbox]:checked:before{transform:translateX(20px)}
 .conversation #identity{cursor:pointer;min-height:44px;touch-action:manipulation}
 .conversation header:after{content:"";width:44px;flex:none}
 article{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
-article:active{opacity:.82}
+article.holding{outline:2px solid #72cfffaa;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+ .moving article{transition:box-shadow .16s,outline-color .16s}
+ .moving article.holding{box-shadow:0 0 0 5px #7ecfff36,0 6px 20px #2357d72e}
+}
 #simWrap{display:flex;width:fit-content;gap:6px;position:relative;background:var(--frost);border-radius:18px;color:var(--blue);padding:0 10px;margin:0 6px 6px}
 #simWrap svg{pointer-events:none;width:17px;height:17px}
 #simWrap svg:last-child{stroke-width:2.6}
@@ -524,10 +525,8 @@ article:active{opacity:.82}
 #install .steps svg{width:36px;height:36px;padding:7px;border-radius:13px;background:var(--pane);box-shadow:var(--shadow)}
 #trust{border-radius:30px}
 #trust #remember{width:100%;font-weight:720}
-/* A single blur on the underlying screen also works when WebKit does
-   not composite backdrop filters across fixed stacking contexts. */
-.sheetOpen{--haze:none}
-.frosted .sheetOpen :is(#inbox,#pair,#install,#gear){filter:blur(clamp(12px,var(--fog),23px)) saturate(130%)}
+/* Blur the overlay, keeping the scroll surface in its original stacking context. */
+.frosted #veil{-webkit-backdrop-filter:var(--haze);backdrop-filter:var(--haze)}
 #veil{background:linear-gradient(140deg,#ebfaff22,#dbedff08)}
 #veil section{-webkit-backdrop-filter:none;backdrop-filter:none}
 .dark #veil section{--ice:45,63,106;background-color:rgba(35,53,95,max(.54,var(--opacity)))}
@@ -668,7 +667,9 @@ html.editingMessage,html.editingMessage body{overflow:hidden;overscroll-behavior
 #library .bar h2{font-size:19px}
 #library .bar p{font-size:12px}
 #tiles{margin:6px 10px 0;border-radius:23px 23px 0 0}
-#grid button{border-radius:14px}
+#grid button{border-radius:19%;background:linear-gradient(145deg,#192b47,#090f20);box-shadow:inset 0 1px 1px #fff2}
+#grid button img{border-radius:inherit}
+#grid button:empty:before{content:"";position:absolute;inset:28%;border-radius:38%;background:#ffffff0b;box-shadow:inset 0 1px 1px #ffffff10}
 .tools{border-radius:30px;background:#f8faff16;padding:5px;gap:6px;box-shadow:inset 0 1px 1px #ffffff38}
 #preview a{border-radius:27px}
 @media(max-width:350px){.tools{gap:3px}.tools button{width:40px}}
@@ -709,18 +710,18 @@ html.editingMessage,html.editingMessage body{overflow:hidden;overscroll-behavior
  .moving input[type=checkbox]:before{transition:transform .29s cubic-bezier(.2,1.37,.49,1)}
  .moving .segments [aria-pressed=true]{animation:select .29s cubic-bezier(.25,1.48,.52,1)}
  .animated .busy svg{animation:spin .85s infinite linear}
- .animated .ready .signal path{animation:pulse 3.8s ease-in-out infinite}
+ .animated .ready:not(.linkLost) .signal path{animation:pulse 3.8s ease-in-out infinite}
  .animated .ready .signal path:nth-child(2){animation-delay:-.22s}
  .animated .ready .signal path:nth-child(3){animation-delay:-.44s}
- .animated .ready .signal{animation:floatSignal 3.8s ease-in-out infinite}
+ .animated .ready:not(.linkLost) .signal{animation:floatSignal 3.8s ease-in-out infinite}
  .sheetOpen .signal,.sheetOpen .signal path{animation-play-state:paused!important}
  .flow #veil section,.flow #preview,.flow #notice,.flow #ring,.flow .conversation #composer{animation:rise .36s cubic-bezier(.18,.95,.32,1.06)}
+ .flow #veil #actions{animation:popActions .22s cubic-bezier(.19,.94,.42,1);transform-origin:center bottom}
  .flow #install,.flow #pair,.flow #accessPanel,.flow #callsPage,.flow #library .bar,.flow #inbox:not(.home) header,.flow #filter{animation:arrive .31s cubic-bezier(.2,.85,.36,1)}
  .flow .conversation #portrait{animation:select .38s cubic-bezier(.19,1.42,.4,1)}
- .flow .home #hub .deviceCard,.flow .home #hub.ready .apps{animation:rise .33s cubic-bezier(.16,.88,.36,1.06)}
- .flow .home #hub.ready .apps{animation-delay:40ms;animation-fill-mode:backwards}
  .flow #grid img{animation:fadeIn .18s ease-out}
 }
+@keyframes popActions{from{opacity:0;transform:scale(.967)}}
 @keyframes rise{from{transform:translate3d(0,20px,0) scale(.969);opacity:0}}
 @keyframes arrive{from{opacity:0;transform:translate3d(12px,0,0)}}
 @keyframes select{from{transform:scale(.89)}}
@@ -729,7 +730,6 @@ html.editingMessage,html.editingMessage body{overflow:hidden;overscroll-behavior
 @keyframes floatSignal{50%{transform:translateY(-2px) scale(1.07)}}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){
  :root.frosted{--haze:none}
- .frosted .sheetOpen :is(#inbox,#pair,#install,#gear){filter:none}
  #device,#veil section,.dark #device{background-color:var(--surface)}
 }
 
@@ -778,13 +778,12 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
 }
 @media(prefers-reduced-motion:no-preference){
  .animated .ready .handset{animation:drift 6s ease-in-out infinite}
- .animated .ready .orb{animation:orbit 8s ease-in-out infinite}
+
  .sheetOpen .deviceArt *,.sheetOpen .deviceArt *:before{animation-play-state:paused!important}
- .flow #callsPage section,.flow #dialResult:not(:empty),.flow #folderRows:not(:empty),.flow #phonePanel{animation:rise .28s cubic-bezier(.17,.91,.38,1.08)}
+ .flow #callsPage section,.flow #dialResult:not(:empty),.flow #phonePanel{animation:rise .28s cubic-bezier(.17,.91,.38,1.08)}
  .moving .fileDownload.received svg{animation:select .3s ease-out}
 }
 @keyframes drift{0%,100%{transform:translateY(2px) rotate(1deg)}50%{transform:translateY(-2px) rotate(-2deg)}}
-@keyframes orbit{50%{transform:rotate(-39deg) scale(1.08);opacity:.74}}
 
 /* Device information and controls */
 #phonePanel h2,#noteArea h2{display:flex;align-items:center;gap:9px}
@@ -1106,16 +1105,13 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
 #pad :is(#erase,#smsPlus){display:grid;place-items:center;background:var(--frost);color:var(--blue);box-shadow:inset 0 0 0 1px var(--line)}
 #pad #smsPlus{font:32px/1 system-ui}
 #folderRows .fileRow{content-visibility:auto;contain-intrinsic-size:auto 68px}
-#hub,#contacts,#callsPage,#accessPanel{overflow-anchor:none;transition:box-shadow .2s ease}
-:is(#hub,#contacts,#callsPage,#accessPanel).topEdge{box-shadow:inset 0 22px 24px -23px var(--blue)}
-:is(#hub,#contacts,#callsPage,#accessPanel).bottomEdge{box-shadow:inset 0 -22px 24px -23px var(--blue)}
-.flow .home #hub.ready .apps,.flow .home #hub .deviceCard{animation:fadeIn .2s ease-out}
-@media(prefers-reduced-motion:reduce){.flow .home #hub.ready .apps,.flow .home #hub .deviceCard{animation:none}}
+#hub,#contacts,#callsPage,#accessPanel{overflow-anchor:none}
+
 .callItem i .avatar{width:37px;height:37px;overflow:hidden}
 
 /* Keep touch scrolling on the panel, never animate the scrolling surface. */
-.home #hub{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
-.flow .home #hub .deviceCard,.flow .home #hub.ready .apps,.flow .home #accessPanel{animation:none}
+.home #hub{overscroll-behavior-y:none;-webkit-overflow-scrolling:touch}
+.flow .home #accessPanel{animation:none}
 #hub button,#hub [role=button]{touch-action:pan-y}
 #library .bar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;justify-items:center;text-align:center}
 #library .bar>div{width:100%;min-width:0;text-align:center}
@@ -1126,7 +1122,19 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
 .fileRow{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .fileMeta button,#bookClose,#bookMore,#cancelPerson,#deletePerson{min-height:44px;color:var(--blue);font-weight:650}
 .fileMeta .removeFile,#deletePerson{color:var(--danger)}
-#folderUp{position:sticky;top:4px;z-index:3;background-color:var(--surface);border-radius:22px;padding:8px 16px}
+#folderUp{position:sticky;top:6px;z-index:3;background:linear-gradient(135deg,#76daff33,#739fff22),rgba(var(--ice),.86);
+ color:var(--blue);border-radius:24px;padding:8px 16px;box-shadow:var(--shadow);font-size:14px;
+ -webkit-backdrop-filter:var(--haze);backdrop-filter:var(--haze)}
+[lang=en] #folderUp svg{transform:scaleX(-1)}
+#folderUp svg{width:18px;height:18px;stroke-width:2.6}
+#noteArea .pages button{flex:1;background:var(--pane);border-radius:20px;box-shadow:var(--shadow)}
+#noteArea .pages #noteCopy.copied{background:#11956b;color:white}
+#noteText:focus{outline:2px solid var(--blue);outline-offset:2px}
+#noteState{min-height:24px;margin-bottom:11px}
+.fileMeta .playTrack{display:flex;align-items:center;gap:5px;font-size:13px}
+.fileMeta .playTrack svg{width:17px;height:17px}
+.fileMeta .playTrack[hidden]{display:none}
+
 #ongoing,#contactEditor{padding:14px;margin-block:12px;border-radius:24px}
 #ongoing h2,#contactEditor label{margin:0;font-size:16px}
 #ongoing p,#bookState{font-size:13px;color:var(--muted);margin:4px 0 10px}
@@ -1142,3 +1150,43 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
 @media(prefers-reduced-motion:no-preference){
  #bookRows .personLine,#ongoing,.fileRow{animation:fadeIn .16s ease-out}
 }
+
+/* The edge reflection never shifts content, even during a direction change. */
+#inbox:after{content:"";position:absolute;inset:0 0 auto;height:64px;z-index:5;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 0,#f7ffffbd,transparent 69%);opacity:0;transition:opacity .24s ease-out}
+#inbox.dragLight:after{opacity:var(--shine,0);transition:none}
+.dark #inbox:after{background:radial-gradient(ellipse at 50% 0,#9eeaff69,transparent 71%)}
+#linking{position:fixed;inset:0;z-index:30;display:grid;place-items:center;
+ background:radial-gradient(ellipse at center,#2b3980 0,#101b44 35%,#040923 78%)}
+#linking svg{width:clamp(152px,46vw,218px);height:auto;stroke:none;filter:drop-shadow(0 12px 20px #0080ff55)}
+#linking:not([hidden])~main,#inbox.linkFailed>:not(#diagnostics){display:none}
+#inbox.linkFailed{justify-content:center;padding:calc(60px + var(--safe)) 18px calc(14px + var(--bottom))}
+#inbox.linkFailed #diagnostics{max-height:100%;padding:22px 18px;border-radius:32px;
+ background:rgba(var(--ice),max(.6,var(--opacity)));box-shadow:var(--shadow);
+ -webkit-backdrop-filter:var(--haze);backdrop-filter:var(--haze);overscroll-behavior:none}
+.offlineCard>svg{color:white;background:linear-gradient(135deg,#22c7fc,#3659e9);width:60px;height:60px;padding:14px;border-radius:22px;box-shadow:var(--shadow);margin-bottom:14px}
+#diagnostics p{font-size:13px;line-height:1.8}
+#linkReason:empty{display:none}
+#diagnostics #rescan,#diagnostics #retry{background:var(--pane);box-shadow:var(--shadow);border-radius:23px;padding-inline:14px;margin:7px 3px}
+#diagnostics #rescan{background:linear-gradient(135deg,#167df6,#324add);color:white}
+@media(prefers-reduced-motion:no-preference){
+ .animated #linking .block{animation:assemble 2.35s cubic-bezier(.32,.02,.19,1) infinite both}
+ .animated #linking .block:nth-of-type(2){animation-delay:.13s}
+ .animated #linking .block:nth-of-type(3){animation-delay:.26s}
+ .animated #linking .block:nth-of-type(4){animation-delay:.39s}
+ .flow #diagnostics:not([hidden]){animation:fadeIn .24s ease-out}
+ .moving #noteCopy.copied svg{animation:select .29s ease-out}
+ .moving :is(#folderUp,.alertItem button,#noteArea button,#callHistory [role=button]){transition:transform .24s ease-out,background-color .2s}
+ .moving :is(#folderUp,.alertItem button,#noteArea button,#callHistory [role=button]):active{transform:scale(.97)}
+ .moving #filesPanel .fileDownload:active{transform:scale(.92)}
+ .moving #settings .glassTrack.dragging input::-webkit-slider-thumb{box-shadow:0 0 0 7px #5997ff33,0 3px 7px #14205533}
+ .animated #grid button:empty:before{animation:breathe 1.6s ease-in-out infinite alternate}
+}
+@keyframes assemble{
+ 0%{opacity:0;transform:translateY(-58px)}
+ 12%,65%{opacity:1}
+ 21%{transform:translateY(3px)}
+ 31%,66%{transform:translateY(0)}
+ 83%,100%{opacity:0;transform:translateY(21px)}
+}
+@keyframes breathe{to{opacity:.2;transform:scale(.82)}}

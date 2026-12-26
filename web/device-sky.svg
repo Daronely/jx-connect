@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 255" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="night" x2="1" y2=".5"><stop stop-color="#007dd2"/><stop offset=".55" stop-color="#154ccc"/><stop offset="1" stop-color="#222079"/></linearGradient>
+    <linearGradient id="silk" x2=".95" y2="-.1"><stop stop-color="#11efe6"/><stop offset=".35" stop-color="#008bff"/><stop offset=".7" stop-color="#3735c8"/><stop offset="1" stop-color="#8a47ff"/></linearGradient>
+    <linearGradient id="light" x2=".5" y2="1"><stop stop-color="#9fffff"/><stop offset=".3" stop-color="#31deff"/><stop offset="1" stop-color="#4064ff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="spot"><stop stop-color="#c2ffff"/><stop offset=".33" stop-color="#43ebff" stop-opacity=".85"/><stop offset="1" stop-color="#60bfff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path fill="url(#night)" d="M0 0h600v255H0z"/>
+  <path fill="url(#silk)" d="M0 0H600V80C371-74 247 288 0 123Z"/>
+  <ellipse cx="95" cy="127" rx="188" ry="176" fill="url(#spot)"/>
+  <path fill="url(#light)" opacity=".48" d="M0 92C215 228 307-97 600 21V97C394-41 212 295 0 156Z"/>
+  <path fill="url(#silk)" opacity=".8" d="M0 255V152C247 324 326 85 600 217V255Z"/>
+  <g stroke="#e5ffff" fill="none" opacity=".28">
+    <path d="M0 111C222 268 325-80 600 43M0 156C216 291 370-46 600 97"/>
+    <path opacity=".5" d="M0 169C223 312 354-25 600 104M0 83C215 228 307-97 600 21M0 182C236 301 340 95 600 216"/>
+  </g>
+</svg>

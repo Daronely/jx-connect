@@ -22,3 +22,9 @@ Keep the original notices with these files when redistributing the web app.
 | Kotlin and AndroidX | Android runtime and Compose UI | [Kotlin](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt) · [AndroidX](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) |
 
 Check [Lite](android/lite/build.gradle.kts) and [Compose](android/app/build.gradle.kts) for pinned dependencies. This is a guide to direct dependencies. Before redistributing a build, review the resolved dependency tree and include applicable transitive licenses and notices.
+
+## Documentation artwork
+
+The localized banners and roadmap illustration in [docs/images](docs/images/) use generated product imagery. Android, Apple, iPhone and Windows names and marks identify the relevant platforms. Their owners retain their respective rights. JX Connect is an independent project.
+
+The interface screenshots use synthetic records. The transfer diagram illustrates the data flow and the cube animation previews the web interface. These documentation assets add no third-party scripts to the web app.

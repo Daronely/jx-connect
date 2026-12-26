@@ -2,6 +2,12 @@
 let english=false, locale='fa-IR';
 try { english=localStorage.getItem('jx-language')==='en'; } catch {}
 const translations={
+  "اتصال به اندروید برقرار نشد": "Couldn’t reach Android",
+  "اشتراک را روی اندروید باز نگه دار و هر دو گوشی را به یک شبکه وصل کن.": "Keep sharing open on Android and connect both phones to the same network.",
+  "بازگشت به پوشهٔ قبلی": "Back to parent folder",
+  "پخش این فایل در مرورگر ممکن نیست. می‌توانی آن را دانلود کنی.": "This browser can’t play the file. You can still download it.",
+  "برای پخش دوباره بزن.": "Tap again to play.",
+
   "کنترل لمسی": "Touch control",
   "تماس فعلی": "Current call",
   "همهٔ مخاطبین و ویرایش": "All contacts and editing",

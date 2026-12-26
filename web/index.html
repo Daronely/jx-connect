@@ -10,16 +10,38 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
-<script src="boot.js?v=0.19.0"></script>
-<link rel="apple-touch-startup-image" href="start-dark.png?v=0.19.0" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:dark)">
-<link rel="apple-touch-startup-image" href="start-light.png?v=0.19.0" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:light)">
+<script src="boot.js?v=0.19.1"></script>
+<link rel="apple-touch-startup-image" href="start-dark.png?v=0.19.1" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="start-light.png?v=0.19.1" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:light)">
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png?v=0.19.0">
-<link rel="stylesheet" href="style.css?v=0.19.0">
-<script defer src="language.js?v=0.19.0"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.19.0"></script><script defer src="gallery.js?v=0.19.0"></script><script defer src="app.js?v=0.19.0"></script><script defer src="phone.js?v=0.19.0"></script><script defer src="update.js?v=0.19.0"></script>
+<link rel="apple-touch-icon" href="icon.png?v=0.19.1">
+<link rel="stylesheet" href="style.css?v=0.19.1">
+<script defer src="language.js?v=0.19.1"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.19.1"></script><script defer src="gallery.js?v=0.19.1"></script><script defer src="app.js?v=0.19.1"></script><script defer src="phone.js?v=0.19.1"></script><script defer src="update.js?v=0.19.1"></script>
 </head>
 <body>
+<div id="linking" role="status" aria-label="در جستجوی اندروید…">
+  <svg viewBox="0 0 180 188" aria-hidden="true">
+    <defs>
+      <linearGradient id="iceCap" x2=".8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#8bf6ff"/></linearGradient>
+      <linearGradient id="iceFace" x2=".3" y2="1"><stop stop-color="#50ebff"/><stop offset="1" stop-color="#1675ff"/></linearGradient>
+      <linearGradient id="iceEdge" x2="1" y2=".7"><stop stop-color="#1937c4"/><stop offset="1" stop-color="#8867ff"/></linearGradient>
+      <g id="crystal" stroke="#e7ffff" stroke-opacity=".62" stroke-linejoin="round">
+        <path d="M0 0 24 13 0 26 -24 13Z" fill="url(#iceCap)"/>
+        <path d="M-24 13 0 26V54L-24 41Z" fill="url(#iceFace)"/>
+        <path d="M24 13 0 26V54L24 41Z" fill="url(#iceEdge)"/>
+        <path d="M-20 17V38L-13 42" fill="none" stroke-width="2" opacity=".45"/>
+      </g>
+    </defs>
+    <g transform="translate(90 90)">
+      <path d="M-59 26 0 -6 59 26 0 59Z" fill="none" stroke="#75eaff" stroke-opacity=".5"/>
+      <g class="block"><use href="#crystal" x="-27" y="-15"/></g>
+      <g class="block"><use href="#crystal" x="27" y="-15"/></g>
+      <g class="block"><use href="#crystal"/></g>
+      <g class="block"><use href="#crystal" y="-32"/></g>
+    </g>
+  </svg>
+</div>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
 <symbol id="trashIcon" viewBox="0 0 24 24"><path d="M3.5 6.5h17M9 6V3.5h6V6M6 7l.9 12.3a2 2 0 0 0 2 1.7h6.2a2 2 0 0 0 2-1.7L18 7M10 10v7m4-7v7"/></symbol>
 <symbol id="stopIcon" viewBox="0 0 24 24"><path d="M5 3.5h14A1.5 1.5 0 0 1 20.5 5v14a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5zM9 9h6v6H9z"/></symbol>
@@ -87,7 +109,7 @@
 </svg>
 <main>
 <section id="install" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.19.0" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.19.1" alt=""></div>
 <h1>نصب JX Connect</h1>
 <p>پیام‌ها، گالری و هشدار تماس اندروید را روی آیفون ببین.</p>
 <div class="glass steps">
@@ -97,7 +119,7 @@
 <button id="continue" class="primary"><svg aria-hidden="true"><use href="#chevron"/></svg>ادامه در مرورگر</button>
 </section>
 <section id="pair" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.19.0" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.19.1" alt=""></div>
 <h1>اتصال به اندروید</h1>
 <p>هر دو گوشی را به یک وای‌فای وصل کن.</p>
 <details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
@@ -119,7 +141,7 @@
 <div class="deviceCard">
 <button id="device" aria-label="مشخصات و تنظیمات گوشی اندروید">
   <span class="deviceArt" aria-hidden="true">
-    <span class="orb"></span><span class="handset"></span><svg class="signal" viewBox="0 0 32 30"><path d="M3 9Q16 -1 29 9"/><path d="M7 15Q16 8 25 15"/><path d="M11 21Q16 17 21 21"/><circle cx="16" cy="26" r="1.5" fill="white"/></svg>
+    <span class="handset"></span><svg class="signal" viewBox="0 0 32 30"><path d="M3 9Q16 -1 29 9"/><path d="M7 15Q16 8 25 15"/><path d="M11 21Q16 17 21 21"/><circle cx="16" cy="26" r="1.5" fill="white"/><line x1="3" y1="2" x2="29" y2="28"/></svg>
     <span id="miniPower" hidden><svg viewBox="0 0 25 14"><rect x="1" y="1" width="20" height="12" rx="4"/><path d="M24 6v2"/><rect id="miniLevel" x="3" y="3" width="16" height="8" rx="2" fill="currentColor" stroke="none"/></svg><span></span></span>
   </span>
   <span id="live" role="status">در حال اتصال…</span>
@@ -183,7 +205,7 @@
 <section id="filesPanel" class="transfer" hidden>
 <p id="folderHelp"><svg aria-hidden="true"><use href="#infoIcon"/></svg>در اندروید یک پوشه یا حافظهٔ مشترک را انتخاب کن. سقف دانلود هر فایل ۶۴ مگابایت است.</p>
 <div id="directory" hidden>
-<button id="folderUp"><svg aria-hidden="true"><use href="#folder"/></svg>پوشهٔ بالاتر</button>
+<button id="folderUp"><svg aria-hidden="true"><use href="#chevron"/></svg>بازگشت به پوشهٔ قبلی</button>
 <h2 id="folderPath" dir="auto"></h2>
 <div id="folderRows" class="glass"></div>
 <div class="pages"><button id="prevFolder"><svg aria-hidden="true"><use href="#chevron"/></svg>قبلی</button><button id="nextFolder"><svg aria-hidden="true"><use href="#chevron"/></svg>بعدی</button></div>
@@ -267,6 +289,11 @@
 <small role="status" id="feedback"></small>
 </section>
 <div id="diagnostics" hidden>
+<div class="offlineCard">
+<svg aria-hidden="true"><use href="#linkIcon"/></svg>
+<h2>اتصال به اندروید برقرار نشد</h2>
+<p id="linkReason" role="status"></p>
+</div>
 <button id="rescan"><svg aria-hidden="true"><use href="#qr"/></svg>اسکن QR تازه</button><button id="retry"><svg aria-hidden="true"><use href="#refresh"/></svg>تلاش دوباره</button>
 <button id="direct" class="primary"><svg aria-hidden="true"><use href="#open"/></svg>باز کردن مستقیم صندوق روی اندروید</button>
 <p>در تنظیمات VPN هر دو گوشی، دسترسی به شبکهٔ محلی (Allow LAN) را فعال کن.</p>
@@ -347,7 +374,7 @@
 <button id="ping"><svg aria-hidden="true"><use href="#waves"/></svg>آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="newPair"><svg aria-hidden="true"><use href="#qr"/></svg>اسکن QR جدید</button><button id="disconnect"><svg aria-hidden="true"><use href="#unlinkIcon"/></svg>قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
 
-<h3>JX Connect · 0.19.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
+<h3>JX Connect · 0.19.1</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
 <button id="repair"><svg aria-hidden="true"><use href="#resetIcon"/></svg>تازه‌سازی فایل‌های برنامه</button></div>
 
 <button id="forget"><svg aria-hidden="true"><use href="#trashIcon"/></svg>فراموش کردن دستگاه</button></div></section>

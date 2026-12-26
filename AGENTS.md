@@ -1,10 +1,14 @@
 # Working on JX Connect
 
-## Resume from Lite 0.19 and web 0.19.0
+## Resume from Lite 0.19 and web 0.19.1
 
-Before editing, check the branch, GitHub release and hosted version. The last verified
-application baseline is [e0a7d00](https://github.com/Daronely/jx-connect/commit/e0a7d009dd1f4b48b24bfccca91a5910698fe4ab).
-A later documentation commit does not indicate a new APK or site deployment.
+Before editing, check the branch, GitHub release and hosted version. The signed Android
+release baseline is [e0a7d00](https://github.com/Daronely/jx-connect/commit/e0a7d009dd1f4b48b24bfccca91a5910698fe4ab).
+Use [the channel guide](docs/RELEASES.md) and compare the hosted version with
+[web/version.json](web/version.json). Web 0.19.1 keeps the Lite 0.19 APK.
+Keep [English](README.md), [Persian](README.fa.md) and [Russian](README.ru.md)
+in sync. Product UI languages remain Persian and English. Check animated SVG
+fallbacks, localized banner typography and synthetic screenshots on narrow screens.
 
 1. Read [history.md](history.md) for the owner's latest device results, then
    [future.md](future.md) for the prioritized backlog and acceptance checks.
@@ -30,6 +34,11 @@ A later documentation commit does not indicate a new APK or site deployment.
 ## Navigation preference
 
 Swipe right (finger moves from left to right, increasing clientX) to go back in both Persian and English, including messages, calls, gallery, device and notifications. Never reverse this for RTL. Preserve vertical scrolling, sliders, pinch zoom and draft confirmation.
+
+On startup, hide the partially connected dashboard. Allow up to ten seconds
+for a saved peer or a scanned link. Keep retry, QR and IP recovery available.
+Test a late response after timeout and a folder beyond row 80. The native
+scroller owns vertical movement. Animate feedback on a separate layer.
 
 ## Start here
 

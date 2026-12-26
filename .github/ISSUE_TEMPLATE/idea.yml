@@ -1,0 +1,35 @@
+name: Feature idea
+description: Describe a workflow for two phones or a future desktop companion.
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: "English, فارسی and Русский are welcome. Please use fictional examples. Never share QR codes or private data."
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - Android host
+        - iPhone web app
+        - Windows companion (planned)
+        - Pairing and privacy
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: What are you trying to do?
+      placeholder: "When my laptop wakes up, I want to choose a photo on the phone and send it to the PC."
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: How would you know it works?
+      description: Include the direction of transfer, any approval prompts and how to stop sharing.
+    validations:
+      required: true

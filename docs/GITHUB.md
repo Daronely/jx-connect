@@ -1,17 +1,20 @@
-# GitHub repository settings
+# Project page
 
-Suggested values for **About → Edit repository details** on [Daronely/jx-connect](https://github.com/Daronely/jx-connect). This page records the intended settings. GitHub manages these fields separately from README.md.
+[GitHub](https://github.com/Daronely/jx-connect) stores the About text, website and topics separately from the repository files.
 
-**Description**
+## About
 
-Read and reply to Android SMS from an iPhone over local Wi-Fi. Share files, view notifications and control a live Android screen from Safari.
+Connect Android and iPhone over local Wi-Fi. Read and reply to SMS, browse photos and files, share the clipboard and control your Android screen from an iPhone web app.
 
-**Website**
+[https://jx3.ir/connect/](https://jx3.ir/connect/)
 
-https://jx3.ir/connect/
+## Topics
 
-**Topics**
+`android` · `android-app` · `clipboard` · `file-transfer` · `ios` · `iphone` · `kotlin` · `local-network` · `notifications` · `progressive-web-app` · `pwa` · `qr-code` · `screen-sharing` · `self-hosted` · `sms` · `wifi`
 
-`android` · `iphone` · `pwa` · `sms` · `local-network` · `screen-mirroring` · `file-sharing` · `device-pairing` · `kotlin` · `javascript` · `persian` · `companion-app`
+## Publishing checklist
 
-Keep release tags for published builds. Add Rust and Windows companion topics once that application exists.
+- Keep [English](../README.md), [Persian](../README.fa.md) and [Russian](../README.ru.md) in sync. Review each banner, the animated transfer and the static fallback at phone and desktop widths.
+- Link to the [idea form](https://github.com/Daronely/jx-connect/issues/new?template=idea.yml) and [bug form](https://github.com/Daronely/jx-connect/issues/new?template=bug.yml). Keep sample data fictional.
+- Update the [release guide](RELEASES.md), [history](../history.md) and [roadmap](../future.md) independently of the About fields. Use the [release categories](../.github/release.yml) when generating notes.
+- Reserve build tags for published packages. Keep the Windows USB installer clearly distinguished from the proposed desktop companion.

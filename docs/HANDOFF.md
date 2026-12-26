@@ -1,5 +1,15 @@
 # Project handoff
 
+## Web 0.19.1 with the signed Lite 0.19 host
+
+This web-only patch targets [the hosted PWA](https://jx3.ir/connect/). Check the [live version](https://jx3.ir/connect/version.json) independently of GitHub. The [download guide](RELEASES.md) identifies the existing APK and installer.
+
+The first link attempt has a single ten-second deadline across retries. Timeout invalidates the active request, preserves pairing and offers retry, address repair or QR. Explicit revocation takes precedence. Fresh installs keep their setup flow. A service worker update waits for an active paired session to finish before automatically reloading. A manual repair still observes the draft and pairing guards.
+
+The top-edge reflection is passive, and the backdrop filter belongs to the overlay. File navigation serializes Android directory changes and restores the visible parent page before replacing the list. Lite 0.19 normally supplies a filename. The client also accepts audio MIME metadata if supplied. Playback depends on the device codec.
+
+Chromium and Playwright WebKit passed the synthetic hosted suite, including late responses, offline status, successful clipboard writes, disabled audio rows, parent scroll after the first 80 rows and signed resume. The Node fallback and relay checks passed. Recheck on iOS 15.8.8 with a paired Android phone, including edge drags, real audio files, long-message holds, keyboard and hardware connectivity. No new APK, carrier-audio bridge or desktop client ships in this update.
+
 ## Post-0.19 field report and next work
 
 No runtime changes in this documentation update. [History](../history.md)

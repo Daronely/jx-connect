@@ -29,9 +29,11 @@
   for(const key of ['folderRows','sharedFiles','clipFiles'])mediaRows.observe($(key),{childList:true});
   window.closePhonePanel=()=>{
     if(noteChanged&&!saving)saveText();
+    clearCopied();
     clearTimeout(saveTimer);saving=false;waitingScreen=0;
-    folderKey='';folderNames=[];folderRequest++;nextOffset=null;folderScroll=[];
+    folderKey='';folderNames=[];folderRequest++;nextOffset=null;folderScroll=[];browsing=false;
     cancelScreenWait();closeBook();
+    $('folderRows').removeAttribute('aria-busy');
     $('folderRows').replaceChildren();$('voiceLine').replaceChildren();
     $('linePicker').hidden=true;
     linesRevision++;historyRevision++;lastHistory='';
@@ -627,12 +629,24 @@
     if(watching)return stopPreview();
     startFrames();
   };
+  const audioTypes={
+    flac:'audio/flac',alac:'audio/mp4',m4a:'audio/mp4',m4b:'audio/mp4',mp3:'audio/mpeg',
+    mp2:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',
+    aac:'audio/aac',aif:'audio/aiff',aiff:'audio/aiff',amr:'audio/amr',wma:'audio/x-ms-wma',
+    caf:'audio/x-caf',mka:'audio/x-matroska',weba:'audio/webm',mid:'audio/midi',midi:'audio/midi'
+  };
+  function audioMime(f){
+    const mime=String(f.mime||f.mimeType||f.type||'').split(';')[0].trim().toLowerCase();
+    if(mime.startsWith('audio/'))return mime;
+    const ext=/\.([a-z0-9]+)$/i.exec(f.name?.trim())?.[1].toLowerCase();
+    return Object.prototype.hasOwnProperty.call(audioTypes,ext)?audioTypes[ext]:'';
+  }
   function fileRow(f){
     const title=f.name||tr('ناشناس');
     const ext=title.split('.').pop().toLowerCase();
-    const type=f.folder?'folder':/^(jpe?g|png|heic|webp|gif|avif|svg)$/.test(ext)?'picture':
+    const type=f.folder?'folder':audioMime(f)?'music':/^(jpe?g|png|heic|webp|gif|avif|svg)$/.test(ext)?'picture':
       /^(mp4|mov|m4v|webm|mkv)$/.test(ext)?'filmIcon':ext==='pdf'?'pdf':
-      /^(mp3|ogg|m4a|wav|aac)$/.test(ext)?'music':/^(zip|rar|7z|gz)$/.test(ext)?'archive':'file';
+      /^(zip|rar|7z|gz)$/.test(ext)?'archive':'file';
     const row=element(f.folder?'button':'div','','fileRow');
     row.dir=document.documentElement.dir;
     const art=element('span','','fileIcon '+type), meta=element('span','','fileMeta');
@@ -644,6 +658,7 @@
     row.append(art,meta);
     if(f.folder){
       row.append(glyph('chevron'));
+      row.dataset.folder=f.id;
       row.onclick=()=>browse(f.id,0,title);
     }else{
       const get=element('button','','fileDownload');
@@ -657,9 +672,15 @@
       get.onclick=()=>downloadFile(f,get,state);
       row.append(get);
       if(type==='music'&&!get.disabled){
-        const play=element('button',tr('پخش موسیقی'));
+        const play=element('button',tr('پخش موسیقی'),'playTrack');
+        play.prepend(glyph('music'));
+        play.setAttribute('aria-label',tr('پخش موسیقی')+' '+title);
         const audio=document.createElement('audio');audio.controls=true;audio.hidden=true;
-        play.onclick=()=>audio.src?audio.play().catch(()=>{}):downloadFile(f,play,state,audio);
+        audio.onerror=()=>{
+          state.textContent=tr('پخش این فایل در مرورگر ممکن نیست. می‌توانی آن را دانلود کنی.');
+          play.hidden=audio.hidden=true;
+        };
+        play.onclick=()=>downloadFile(f,play,state,audio);
         meta.append(play);row.append(audio);
       }
       if(f.trash){
@@ -696,12 +717,17 @@
       const r=await fetch(url,{headers:{Authorization:'Bearer '+peer.key},signal:abort.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
       if(!r.ok)throw Error();
       const blob=await r.blob();
-      if(epoch!==generation||session!==peer||blob.size!==f.size)throw Error();
+      if(epoch!==generation||session!==peer||!button.isConnected||blob.size!==f.size)throw Error();
       if(player){
-        const url=URL.createObjectURL(blob);
+        const media=blob.type.startsWith('audio/')?blob:blob.slice(0,blob.size,audioMime(f));
+        const url=URL.createObjectURL(media);
         player.src=url;player.hidden=false;
         player.dataset.url=url;
-        player.play().catch(()=>{});state.textContent='';button.replaceChildren(glyph('music'));
+        button.hidden=true;
+        state.textContent='';
+        player.play().catch(error=>{
+          if(error.name==='NotAllowedError')state.textContent=tr('برای پخش دوباره بزن.');
+        });
         return;
       }
       const a=document.createElement('a');
@@ -727,12 +753,12 @@
     }catch{
       if(epoch===generation){
         state.textContent=tr('دریافت ناموفق بود. دوباره تلاش کن.');
-        button.replaceChildren(glyph('downloadIcon'));
+        button.replaceChildren(glyph(player?'music':'downloadIcon'));
       }
     }finally{clearTimeout(timeout);button.disabled=false;button.classList.remove('busy');}
   }
   let folderKey='',folderNames=[],folderOffset=0,folderRequest=0;
-  let nextOffset=null,folderScroll=[],restoreTop=0;
+  let nextOffset=null,folderScroll=[],browsing=false;
   function moreFiles(){
     if(active==='files'&&nextOffset!==null&&panel.scrollHeight-panel.scrollTop-panel.clientHeight<260)
       browse('',nextOffset,'',true);
@@ -740,42 +766,56 @@
   panel.addEventListener('scroll',moreFiles,{passive:true});
   let saveTimer,saving=false,waitingScreen=0;
   async function browse(dir='',offset=0,label='',append=false){
-    if(!folderKey||active!=='files')return;
+    // Android owns the directory stack. Send one mutation at a time.
+    if(!folderKey||active!=='files'||browsing)return;
+    browsing=true;
     const revision=++folderRequest,epoch=generation;
     nextOffset=null;
     const currentTop=panel.scrollTop;
-    status.textContent=tr('در حال دریافت…');
+    const parent=dir==='up' && folderScroll[folderScroll.length-1];
+    const rows=$('folderRows');
+    rows.setAttribute('aria-busy','true');
     try{
-      const d=await tool('browse',{tree:folderKey,dir,offset});
+      let d=await tool('browse',{tree:folderKey,dir,offset});
       if(revision!==folderRequest)return;
       if(d.status!=='ok')throw Error();
+      // Retrieve previously visited pages before swapping the list so the
+      // parent's saved scroll offset is valid on the very first paint.
+      const records=d.rows.slice();
+      while(parent && d.append && d.more && d.rows.length && records.length<parent.count){
+        const next=d.offset+d.rows.length;
+        d=await tool('browse',{tree:folderKey,dir:'',offset:next});
+        if(revision!==folderRequest)return;
+        if(d.status!=='ok'||d.offset!==next)throw Error();
+        records.push(...d.rows);
+      }
       folderOffset=d.offset;
-      if(!append)$('folderRows').replaceChildren();
-      let targetTop=0;
       if(dir==='root'){folderNames=[];folderScroll=[];}
-      else if(dir==='up')targetTop=folderScroll.pop()||0;
-      else if(dir)folderScroll.push(currentTop);
-      if(dir==='root')folderNames=[];
-      else if(dir==='up')folderNames.pop();
-      else if(dir)folderNames.push(label);
+      else if(dir==='up'){folderScroll.pop();folderNames.pop();}
+      else if(dir){
+        const index=Array.from(rows.children).findIndex(row=>row.dataset.folder===dir);
+        folderScroll.push({top:currentTop,count:index+1});
+        folderNames.push(label);
+      }
       $('folderPath').textContent=folderNames.join(' / ')||tr('پوشهٔ مشترک');
       $('folderUp').hidden=!d.depth;
       $('prevFolder').hidden=!!d.append||!d.offset;$('nextFolder').hidden=!d.more;
-      $('folderRows').append(...d.rows.map(fileRow));
+      const nodes=records.map(fileRow);
+      if(append)rows.append(...nodes);
+      else rows.replaceChildren(...nodes);
       if(d.append&&d.more&&d.rows.length){
         nextOffset=d.offset+d.rows.length;
         requestAnimationFrame(moreFiles);
       }
-      status.textContent=d.rows.length?'':tr('پوشه خالی است.');
-      if(!append)restoreTop=targetTop;
-      if(restoreTop||!append){
-        panel.scrollTop=restoreTop;
-        if(restoreTop>panel.scrollHeight-panel.clientHeight&&nextOffset!==null)requestAnimationFrame(moreFiles);
-        else restoreTop=0;
-      }
-    }catch{if(epoch===generation&&revision===folderRequest){folderKey='';status.textContent=tr('دریافت پوشه انجام نشد.');}}
+      status.textContent=rows.childElementCount?'':tr('پوشه خالی است.');
+      if(!append)panel.scrollTop=parent?.top||0;
+    }catch{
+      if(epoch===generation&&revision===folderRequest){folderKey='';status.textContent=tr('دریافت پوشه انجام نشد.');}
+    }finally{
+      if(revision===folderRequest){browsing=false;rows.removeAttribute('aria-busy');}
+    }
   }
-  $('folderUp').onclick=()=>browse('up');
+  $('folderUp').onclick=goBack;
   $('prevFolder').onclick=()=>browse('',Math.max(0,folderOffset-80));
   $('nextFolder').onclick=()=>nextOffset===null?browse('',folderOffset+80):browse('',nextOffset,'',true);
   $('filesApp').onclick=()=>open('files');
@@ -843,7 +883,7 @@
     if(active==='files'){
       $('directory').hidden=!d.tree;
       if(folderKey!==(d.tree||'')){
-        folderNames=[];folderScroll=[];nextOffset=null;
+        folderNames=[];folderScroll=[];nextOffset=null;browsing=false;
         folderKey=d.tree||'';folderRequest++;
         $('folderRows').replaceChildren();
         if(folderKey)browse('root');
@@ -904,9 +944,27 @@
     if(noteChanged&&!confirm(tr('متن فعلی جایگزین شود؟')))return;
     noteChanged=false;await tools('list',{},'noteState');
   };
+  let copiedTimer;
+  function clearCopied(){
+    clearTimeout(copiedTimer);
+    $('noteCopy').classList.remove('copied');
+    $('noteCopy').querySelector('use').setAttribute('href','#copy');
+  }
   $('noteCopy').onclick=async()=>{
-    try{await navigator.clipboard.writeText($('noteText').value);$('noteState').textContent=tr('کپی شد');}
-    catch{$('noteText').select();$('noteState').textContent=tr('متن را دستی کپی کن.');}
+    const epoch=generation, value=$('noteText').value;
+    clearCopied();
+    try{
+      await navigator.clipboard.writeText(value);
+      if(epoch!==generation||value!==$('noteText').value)return;
+      $('noteCopy').classList.add('copied');
+      $('noteCopy').querySelector('use').setAttribute('href','#tick');
+      copiedTimer=setTimeout(clearCopied,1600);
+      $('noteState').textContent=tr('کپی شد');
+    }catch{
+      if(epoch!==generation)return;
+      $('noteText').select();
+      $('noteState').textContent=tr('متن را دستی کپی کن.');
+    }
   };
   window.fetchHistory=async()=>{
     const epoch=generation, revision=++historyRevision;

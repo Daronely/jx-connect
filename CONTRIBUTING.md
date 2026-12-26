@@ -22,3 +22,23 @@ By submitting an original contribution, you agree to license that contribution u
 A useful report includes the Lite version, web version, operating systems, connection type, exact steps, expected behavior and observed behavior. For example, “After I return from Android Settings the checkbox stays blank, but the paired phone can use the feature.”
 
 Keep logs and screenshots free of personal data, tokens, private addresses and QR codes. Use GitHub private vulnerability reporting if enabled for the repository. Do not post sensitive details in a public issue.
+
+## Send an idea or a patch
+
+[Suggest a feature](https://github.com/Daronely/jx-connect/issues/new?template=idea.yml) or [report a bug](https://github.com/Daronely/jx-connect/issues/new?template=bug.yml) in English, Persian or Russian. Describe one task, which device initiates it and what the other device should show. A useful Windows proposal explains what still works when the computer sleeps.
+
+For documentation updates keep [English](README.md), [Persian](README.fa.md) and [Russian](README.ru.md) aligned. Check the right-to-left layout, local links and images in GitHub's rendered view. Use synthetic data in every example. Label concept art and keep experimental work separate from the [download guide](docs/RELEASES.md).
+
+## Test browser changes
+
+Install Python, Node, Chromium on PATH and the Python packages `playwright` and `cryptography`. Install the Playwright WebKit runtime with `python -m playwright install webkit`. From the repository root run
+
+```sh
+node protocol/tests/inbox-web.cjs
+node protocol/tests/relay.mjs
+python protocol/tests/hosted.py
+JX_BROWSER=webkit python protocol/tests/hosted.py
+git diff --check
+```
+
+Use one primary release label per pull request. Choose `pairing`, `android`, `web-app`, `installer`, `bug`, `documentation` or `translation` for the [generated release notes](.github/release.yml). Keep the previous tag and asset hashes when publishing a web-only change.

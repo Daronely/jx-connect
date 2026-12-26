@@ -67,6 +67,12 @@ def phone(url, options):
                 return {'data':{'status':'submitted'}}
             if op=='browse':
                 assert req['tree']=='folder'
+                if deep_folders:
+                    offset=req['offset']
+                    if req.get('dir')=='dir87':
+                        return {'data':dict(status='ok',depth=1,append=True,offset=0,more=False,rows=[])}
+                    dirs=[dict(id=f'dir{i}',folder=True,name=f'Project {i}') for i in range(offset,min(offset+80,100))]
+                    return {'data':dict(status='ok',depth=0,append=True,offset=offset,more=offset==0,rows=dirs)}
                 if req.get('offset')==1:
                     return {'data':dict(status='ok',append=True,depth=1,offset=1,more=False,rows=[dict(id='na',name='unavailable.pdf',size=-1,folder=False,available=False)])}
                 if req.get('dir')=='docs':
@@ -83,7 +89,9 @@ def phone(url, options):
             if op=='frame':
                 return {'data':dict(status='ok',ticket='sample-frame',jpeg='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')}
             if op=='write':assert req['text']=='sample'
-            return {'data':dict(status='ok',screen=projection,tree="folder",notes=True,text=req.get('text','test'),controls=True,flash=True,files=[dict(id='abc',name='example.txt',size=2)])}
+            return {'data':dict(status='ok',screen=projection,tree="folder",notes=True,text=req.get('text','test'),controls=True,flash=True,files=[dict(id='abc',name='example.txt',size=2),
+                dict(id='lossless',name='studio.FLAC',size=2),
+                dict(id='audio',name='demo',mime='audio/ogg',size=2,available=False)])}
         if path=='shared-file':
             assert parse_qs(urlsplit(url).query)['id']==['abc']
             return {'data':{}}
@@ -154,6 +162,7 @@ def phone(url, options):
 
 audio_commands, volumes = [], [5,5,5]
 audio_state=dict(mode=2,playing=False,enabled=True,blocked=False,fail=False)
+deep_folders = False
 approved = False
 thumbs, call_status = [], 'ringing'
 public, resumes, move, revoked = None, 0, False, False
@@ -177,6 +186,10 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
       const original = window.fetch;
       window.fetch = async (input, options) => {
         if (!String(input).startsWith('https://')) return original(input,options);
+        if(window.holdLink){
+          window.holdLink=false;
+          await new Promise(resolve=>window.releaseLink=resolve);
+        }
         const result = await mockPhone(String(input),{headers:options.headers,body:options.body && JSON.parse(options.body)});
         if (!result) throw Error('unavailable');
         if (result.video) return new Response(new Blob([],{type:'video/mp4'}));
@@ -193,7 +206,24 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
       };
     """)
     page.add_init_script('Object.defineProperty(navigator,"standalone",{value:true})')
+    # Hold the first request beyond the deadline, even after abort, like a late response.
+    page.add_init_script("""
+      if(!sessionStorage.getItem('delayedOnce')){
+        sessionStorage.setItem('delayedOnce','1');
+        window.holdLink=true;
+      }
+    """)
     page.goto(origin+'/connect/#https://192.168.1.2:43871/#'+'a'*43)
+    page.wait_for_function("typeof releaseLink==='function'")
+    assert page.is_visible('#linking') and not page.is_visible('#hub')
+    page.wait_for_timeout(8200)
+    assert page.is_visible('#linking') and not page.is_visible('#rescan')
+    page.wait_for_selector('#rescan',timeout=3500)
+    assert not page.is_visible('#hub') and not page.is_visible('#linking')
+    page.evaluate("releaseLink()")
+    page.wait_for_timeout(250)
+    assert page.is_visible('#retry') and not page.is_visible('#hub')
+    page.click('#retry')
     page.wait_for_selector('#hub.ready')
     page.locator('#deviceName',has_text='Mock').wait_for()
     page.evaluate('document.fonts.ready')
@@ -236,7 +266,10 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         page.set_viewport_size({'width':375,'height':667})
     assert not page.evaluate('''[...document.querySelectorAll('use[href^="#"]')].some(node =>
         !document.getElementById(node.getAttribute('href').slice(1)))''')
+    page.evaluate("window.dispatchEvent(new Event('offline'))")
+    assert page.is_visible('#device .signal line') and 'قطع' in page.inner_text('#live')
     page.click('#refreshPhone')
+    page.wait_for_selector('#device .signal line',state='hidden')
     assert not page.is_visible('#panelBack')
     page.click('#device')
     page.wait_for_selector('#locate')
@@ -386,8 +419,20 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.fill('#noteText','sample')
     page.locator('#noteState',has_text='ذخیره شد').wait_for()
     assert tools_seen.count('write')==1
+    page.evaluate('''Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+        writeText:async value=>{window.testCopy=value}
+    }})''')
+    page.click('#noteCopy')
+    page.wait_for_selector('#noteCopy.copied')
+    assert page.evaluate('testCopy')=='sample'
+    assert page.get_attribute('#noteCopy use','href')=='#tick'
+    page.evaluate('delete navigator.clipboard')
     page.click('#panelBack')
     page.click('#filesApp')
+    page.wait_for_selector('#sharedFiles .music')
+    assert page.locator('#sharedFiles .music').count()==2
+    assert page.locator('#sharedFiles .playTrack').count()==1
+    assert page.locator('#sharedFiles .fileDownload').last.is_disabled()
     page.click('#folderRows .fileRow')
     page.locator('#folderRows',has_text='example.txt').wait_for()
     page.wait_for_selector('#folderRows .pdf')
@@ -416,16 +461,33 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     if os.getenv('JX_BROWSER')!='webkit':
         page.once('dialog',lambda dialog:dialog.accept())
         with page.expect_download() as downloading:
-            page.click('#sharedFiles button')
+            page.locator('#sharedFiles .fileDownload').first.click()
         assert downloading.value.suggested_filename=='example.txt'
         assert downloading.value.path().read_bytes()==b'{}'
         assert page.get_attribute('#sharedFiles .fileDownload use','href')=='#tick'
-        expect(page.locator('#sharedFiles .downloadState')).to_have_text('دریافت شد')
+        expect(page.locator('#sharedFiles .downloadState').first).to_have_text('دریافت شد')
     page.locator('#panelBack').scroll_into_view_if_needed()
     swipe_panel(220,60)
     assert page.is_visible('#panelBack')
     swipe_panel(60,220)
     assert not page.is_visible('#panelBack')
+    deep_folders=True
+    page.click('#filesApp')
+    page.wait_for_selector('[data-folder=dir79]')
+    page.locator('#accessPanel').evaluate('el=>el.scrollTop=el.scrollHeight')
+    page.wait_for_selector('[data-folder=dir87]')
+    page.locator('[data-folder=dir87]').evaluate('el=>el.scrollIntoView({block:"center"})')
+    top=page.evaluate("$('accessPanel').scrollTop")
+    # Let WebKit commit the scrolled layer before hit testing.
+    page.wait_for_timeout(360)
+    assert top>5000
+    page.click('[data-folder=dir87]')
+    page.wait_for_selector('#folderUp')
+    swipe_panel(60,220)
+    page.wait_for_selector('[data-folder=dir87]')
+    assert abs(top-page.evaluate("$('accessPanel').scrollTop"))<2
+    page.click('#panelBack')
+    deep_folders=False
     page.click('#noticeApp')
     page.wait_for_selector('.alertItem')
     assert '<b>plain</b>' in page.inner_text('#alertsList')
@@ -636,6 +698,19 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
             const m=$('messages');
             return m.scrollHeight-m.scrollTop-m.clientHeight>50 && !window.scrollY;
         }""")
+    # Pressing a tall message must not jump to its top when the sheet opens or closes.
+    page.evaluate("$('messages').scrollTop=680")
+    page.wait_for_timeout(300)
+    position=page.evaluate("$('messages').scrollTop")
+    bubble=page.locator('article').first.bounding_box()
+    page.mouse.move(bubble['x']+bubble['width']/2,280)
+    page.mouse.down()
+    page.wait_for_selector('#actions',timeout=2500)
+    page.mouse.up()
+    assert abs(position-page.evaluate("$('messages').scrollTop"))<2
+    page.click('#closeAction')
+    page.wait_for_selector('#veil',state='hidden')
+    assert abs(position-page.evaluate("$('messages').scrollTop"))<2
     page.evaluate("""() => {
         const list=$('messages');
         list.scrollTop=list.scrollHeight-list.clientHeight-7;
@@ -864,6 +939,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.reload()
     page.wait_for_selector('#diagnostics')
     assert 'حذف' in page.text_content('#messages')
+    page.click('#rescan')
+    page.wait_for_selector('#scan')
+    assert not page.is_visible('#linking')
     assert not errors, errors
     browser.close()
     server.shutdown()

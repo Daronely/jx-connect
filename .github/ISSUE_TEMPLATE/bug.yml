@@ -1,0 +1,35 @@
+name: Bug report
+description: Report a reproducible problem with setup, sharing or the interface.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "English, فارسی and Русский are welcome. This report is public. Keep security vulnerabilities and personal information out of issues."
+  - type: input
+    id: versions
+    attributes:
+      label: Devices and versions
+      description: Android and iOS versions, JX Lite and web versions, Safari or Home Screen, hotspot or Wi-Fi.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How can we reproduce this with test data?
+      placeholder: "1. Open Files.\n2. Scroll past the 80th item.\n3. Enter a folder and swipe right."
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed personal content, private addresses, keys, QR codes and credentials from the report and any attachments.
+          required: true

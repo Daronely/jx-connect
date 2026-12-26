@@ -1,0 +1,19 @@
+changelog:
+  exclude:
+    labels:
+      - skip-changelog
+  categories:
+    - title: Pairing and privacy
+      labels: [pairing]
+    - title: Android host
+      labels: [android]
+    - title: iPhone web app
+      labels: [web-app]
+    - title: Windows installer
+      labels: [installer]
+    - title: Fixes
+      labels: [bug]
+    - title: Documentation and translations
+      labels: [documentation, translation]
+    - title: Other changes
+      labels: ["*"]

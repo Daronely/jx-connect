@@ -15,7 +15,43 @@ const show = id => {
   $('gear').hidden = id === 'inbox';
   for (const screen of ['install','pair','inbox']) $(screen).hidden = screen !== id;
 };
-show(installed ? 'pair' : 'install');
+// Keep the setup form and the live dashboard out of the first connection paint.
+let linkDeadline, booting=true;
+function finishLink(){
+  clearTimeout(linkDeadline);
+  linkDeadline=null;
+  $('linking').hidden=true;
+  $('inbox').removeAttribute('aria-busy');
+  $('inbox').classList.remove('linkFailed');
+}
+function unavailable(reason){
+  clearTimeout(timer);
+  request?.abort();
+  request=null;
+  finishLink();
+  $('inbox').classList.add('linkFailed');
+  $('gear').hidden=false;
+  $('diagnostics').hidden=false;
+  $('move').hidden=!remembered;
+  $('direct').hidden=!session?.key;
+  $('linkReason').textContent=reason;
+}
+function beginLink(){
+  clearTimeout(linkDeadline);
+  $('inbox').classList.remove('linkFailed');
+  if(!initialized && thread===null)home();
+  $('inbox').setAttribute('aria-busy','true');
+  $('gear').hidden=$('diagnostics').hidden=true;
+  $('linking').hidden=false;
+  linkDeadline=setTimeout(()=>unavailable(tr('اشتراک را روی اندروید باز نگه دار و هر دو گوشی را به یک شبکه وصل کن.')),10000);
+  refresh();
+}
+function signalLost(lost){
+  $('hub').classList.toggle('linkLost',lost);
+  if(lost && initialized)$('live').textContent=tr('اتصال قطع است');
+}
+window.addEventListener('offline',()=>signalLost(true));
+window.addEventListener('online',()=>{if(initialized)refresh();});
 $('continue').onclick = () => show('pair');
 
 
@@ -113,15 +149,15 @@ function connect(raw) {
   $('error').textContent = '';
   remembered = null;
   hideSheet();
-  home();
   $('hub').classList.remove('ready');
   $('live').textContent=tr('در حال اتصال…');
   session = next;
   show('inbox');
   $('status').textContent = tr('در حال اتصال…');
-  refresh();
+  beginLink();
 }
 function reset(reason = '') {
+  finishLink();
   resetChat();
   window.resetDevice?.();
   stopCalls();
@@ -144,6 +180,7 @@ function reset(reason = '') {
   $('health').textContent = $('approval').textContent = '';
   $('trust').hidden = $('new').hidden = true;
   if (request) request.abort();
+  request=null;
   replyMode = null;
   composing = null;
   $('draft').value = $('feedback').textContent = '';
@@ -160,7 +197,7 @@ function canLeave() {
   return !sending && (!$('draft').value || confirm(tr('پیش‌نویس پاک شود؟')));
 }
 $('disconnect').onclick = () => { if (canLeave()) reset(); };
-$('retry').onclick = () => refresh();
+$('retry').onclick = () => initialized ? refresh() : beginLink();
 $('direct').onclick = () => {
   if (!session || !session.key) return;
   const local = new URL('/', session.url);
@@ -313,6 +350,7 @@ function avatar(label,number) {
 }
 const names = new Map(), aliases = new Map(), hiddenItems = new Set();
 let chosen, hold, startPoint;
+$('messages').addEventListener('scroll',()=>startPoint?.release(),{passive:true});
 function labelFor(sender) {
   const key = phoneKey(sender);
   return aliases.get(key) || names.get(key) || '';
@@ -419,17 +457,35 @@ function bindActions(item,row) {
   item.onkeydown=e=>{
     if (e.key==='Enter' || e.key===' ') { e.preventDefault(); openActions(row); }
   };
-  item.oncontextmenu=e=>{ e.preventDefault(); clearTimeout(hold); openActions(row); };
-  item.onpointerdown=e=>{
+  function release(){
+    if(startPoint?.item!==item)return;
     clearTimeout(hold);
+    item.classList.remove('holding');
+    startPoint=null;
+  }
+  item.oncontextmenu=e=>{
+    e.preventDefault();
+    if(e.pointerType==='touch' && !startPoint)return;
+    release();
+    openActions(row);
+  };
+  item.onpointerdown=e=>{
     if (!e.isPrimary || e.button!==0) return;
-    startPoint=[e.clientX,e.clientY];
-    hold=setTimeout(()=>{if(item.isConnected)openActions(row);},480);
+    startPoint?.release();
+    startPoint={item,x:e.clientX,y:e.clientY,release};
+    hold=setTimeout(()=>{
+      if(!item.isConnected)return release();
+      item.classList.add('holding');
+      hold=setTimeout(()=>{
+        release();
+        if(item.isConnected)openActions(row);
+      },320);
+    },160);
   };
   item.onpointermove=e=>{
-    if (startPoint && Math.hypot(e.clientX-startPoint[0],e.clientY-startPoint[1])>9) clearTimeout(hold);
+    if (startPoint && Math.hypot(e.clientX-startPoint.x,e.clientY-startPoint.y)>9) release();
   };
-  item.onpointerup=item.onpointercancel=item.onpointerleave=()=>clearTimeout(hold);
+  item.onpointerup=item.onpointercancel=item.onpointerleave=release;
 }
 function cancelSearch() {
   $('query').value='';
@@ -550,7 +606,7 @@ $('draft').oninput = () => {
 };
 async function refresh() {
   clearTimeout(timer);
-  if (!session || document.hidden) return;
+  if (!session || document.hidden || $('inbox').classList.contains('linkFailed')) return;
   if (request) request.abort();
   const current = new AbortController();
   request = current;
@@ -635,6 +691,8 @@ async function refresh() {
     const chats=new Set(rows.map(r=>phoneKey(r.sender))).size;
     $('chatCount').textContent = chats.toLocaleString(locale)+(english && chats===1?' chat':tr(' گفت‌وگو'));
     $('gear').hidden = true;
+    finishLink();
+    signalLost(false);
     $('hub').classList.add('ready');
     window.syncPhone?.();
     if($('listen').checked || !$('callsPage').hidden) pollCalls();
@@ -642,6 +700,12 @@ async function refresh() {
     if (jump) { jump = false; $('messages').scrollTop = $('messages').scrollHeight; }
   } catch (error) {
     if (current !== request || !session) return;
+    signalLost(true);
+    if(linkDeadline && !responseStatus && error.message!=='revoked'){
+      if(remembered)session={url:remembered.url};
+      failures++;
+      return;
+    }
     if(initialized&&session.key&&!responseStatus&&!failures&&error.message!=='revoked'){
       failures=1;
       $('live').textContent=tr('تلاش دوباره');
@@ -655,6 +719,7 @@ async function refresh() {
     stopCalls();
     clearRings();
     $('gear').hidden = !$('inbox').classList.contains('home');
+    $('linkReason').textContent='';
     $('lastSync').textContent = tr('تلاش دوباره');
     $('live').textContent=tr('در جستجوی اندروید…');
     window.closePhonePanel?.();
@@ -678,6 +743,7 @@ async function refresh() {
       : current.signal.aborted
         ? tr('اندروید در نشانی ') + host + tr(' پاسخ نداد. اشتراک را باز نگه دار و اتصال دو گوشی به یک شبکه را بررسی کن.')
         : tr('Safari نتوانست به ') + host + tr(' وصل شود. برای بررسی اتصال و گواهی، صندوق را مستقیم باز کن.');
+    if(linkDeadline || error.message==='revoked') unavailable($('messages').textContent);
     initialized = false;
     rows = [];
     updateComposer();
@@ -696,6 +762,7 @@ window.addEventListener('pageshow',event=>{ if (event.persisted) refresh(); });
 
 function openPairingLink() {
   if (!location.hash) return;
+  booting=false;
   const link = location.hash.slice(1);
   history.replaceState(null,'',location.pathname);
   if (canLeave()) { reset(); connect(link); }
@@ -709,7 +776,8 @@ function closeMenu(){
   if(!panel || !panel.animate || !document.documentElement.classList.contains('flow') ||
      matchMedia('(prefers-reduced-motion: reduce)').matches)return hideSheet();
   if(closing)return;
-  closing=panel.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(16px) scale(.975)'}],
+  const exit=panel.id==='actions'?'scale(.98)':'translateY(16px) scale(.975)';
+  closing=panel.animate([{opacity:1,transform:'none'},{opacity:0,transform:exit}],
     {duration:155,easing:'ease-in',fill:'forwards'});
   closing.onfinish=hideSheet;
 }
@@ -849,7 +917,8 @@ $('ping').onclick = async () => {
 };
 $('check').onclick = () => {
   $('health').textContent = tr('در حال بررسی…');
-  refresh();
+  if($('inbox').classList.contains('linkFailed')){hideSheet();beginLink();}
+  else refresh();
 };
 $('done').onclick = $('msgDone').onclick = closeMenu;
 $('msgPrefs').onclick = () => sheet('messageSettings');
@@ -1078,7 +1147,10 @@ $('remember').onclick = async () => {
 };
 async function restore(manual) {
   const device = await pairing.load().catch(()=>null);
+  if(!manual && !booting)return;
+  booting=false;
   if (!device || session) {
+    if(!manual&&!session){ finishLink(); show(installed ? 'pair' : 'install'); }
     if (manual) $('health').textContent = session ? tr('ابتدا اتصال فعلی را قطع کن.') : tr('دستگاه ذخیره نشده است.');
     return;
   }
@@ -1088,7 +1160,7 @@ async function restore(manual) {
   session = {url:device.url};
   show('inbox');
   $('status').textContent = tr('در جستجوی اندروید…');
-  refresh();
+  beginLink();
 }
 $('reconnect').onclick = () => restore(true);
 $('forget').onclick = async () => {
@@ -1098,11 +1170,11 @@ $('forget').onclick = async () => {
 };
 $('changeIp').onclick = () => {
   const parsed = parseLink('https://'+$('ip').value.trim()+':43871/#'+'a'.repeat(43));
-  if (!parsed || !remembered) { $('messages').textContent = tr('IP خصوصی اندروید را وارد کن.'); return; }
+  if (!parsed || !remembered) { $('linkReason').textContent = tr('IP خصوصی اندروید را وارد کن.'); return; }
   remembered.url = parsed.url;
   remembered.changed = true;
   session = {url:parsed.url};
-  refresh();
+  beginLink();
 };
 
 
@@ -1177,7 +1249,6 @@ if(!CSS.supports('overscroll-behavior-y','none')){
     edge={x:t.clientX,y:t.clientY,containers};
   },{passive:true});
   document.addEventListener('touchmove',e=>{
-    if(edge&&edge.containers[0]?.id==='hub')return;
     if(!edge || !e.cancelable || e.touches.length!==1)return;
     const t=e.touches[0], dy=t.clientY-edge.y;
     if(Math.abs(dy)<=Math.abs(t.clientX-edge.x))return;
@@ -1313,24 +1384,28 @@ $('defaults').onclick=()=>{
   paint();
 };
 paint();
-// A short edge cue without writing scrollTop or moving the scroll container.
-for(const id of ['contacts','callsPage','hub','accessPanel']){
+// A passive edge highlight. Scroll position, acceleration and direction stay native.
+for(const id of ['callsPage','hub','accessPanel','messages']){
   const el=$(id);
   let start;
+  const clear=()=>{start=null;inbox.classList.remove('dragLight');};
   el.addEventListener('touchstart',e=>{
-    start=e.touches.length===1&&!e.target.closest('input,textarea,.volumeTrack,.glassTrack')?e.touches[0]:null;
+    clear();
+    if(e.touches.length===1 && el.scrollTop<=0 && document.documentElement.classList.contains('moving') &&
+       !matchMedia('(prefers-reduced-motion: reduce)').matches &&
+       !e.target.closest('input,textarea,.volumeTrack,.glassTrack'))start=e.touches[0];
   },{passive:true});
   el.addEventListener('touchmove',e=>{
-    if(!start||e.touches.length!==1)return;
+    if(!start)return;
+    if(e.touches.length!==1||el.scrollTop>0)return clear();
     const dy=e.touches[0].clientY-start.clientY;
-    if(Math.abs(dy)<18||Math.abs(dy)<Math.abs(e.touches[0].clientX-start.clientX))return;
-    start=null;
-    if(dy>0?el.scrollTop<=0:el.scrollTop+el.clientHeight>=el.scrollHeight-1){
-      const cue=dy>0?'topEdge':'bottomEdge';
-      el.classList.add(cue);
-      setTimeout(()=>el.classList.remove(cue),320);
-    }
+    if(dy<0||Math.abs(e.touches[0].clientX-start.clientX)>Math.max(8,dy))return clear();
+    inbox.style.setProperty('--shine',String(Math.min(.68,dy/150)));
+    inbox.classList.add('dragLight');
   },{passive:true});
+  el.addEventListener('touchend',clear,{passive:true});
+  el.addEventListener('touchcancel',clear,{passive:true});
+  window.addEventListener('pagehide',clear);
 }
 // Avoid a synthetic click after a held button becomes a vertical drag.
 for(const id of ['hub','callsPage','accessPanel']){
@@ -1381,6 +1456,7 @@ async function media(path,controller){
 
 function home(){
   window.closePhonePanel?.();
+  $('inbox').classList.remove('dragLight');
   $('inbox').classList.add('home');
   $('gear').hidden = initialized;
   $('callsPage').hidden=true;
@@ -1472,5 +1548,14 @@ for (const button of document.querySelectorAll('[data-lang]')) button.onclick=()
   else $('health').textContent=tr('اتصال قطع است');
   $('update').click();
 };
-if(location.hash)openPairingLink();
-else restore(false);
+if(location.hash){booting=false;openPairingLink();}
+else {
+  // Safari may stall opening IndexedDB. Pairing must still be reachable.
+  setTimeout(()=>{
+    if(!booting || session)return;
+    booting=false;
+    finishLink();
+    show(installed ? 'pair' : 'install');
+  },10000);
+  restore(false);
+}
