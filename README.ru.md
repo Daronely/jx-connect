@@ -17,7 +17,7 @@
 | Загрузка | Назначение |
 | --- | --- |
 | [Android Lite 0.19](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk) | Подписанный APK для телефона с SIM-картой. [Сверить SHA-256](docs/RELEASES.md). |
-| [Веб-приложение для iPhone 0.19.1](https://jx3.ir/connect/) | Откройте в Safari и добавьте на экран «Домой». |
+| [Веб-приложение для iPhone 0.19.2](https://jx3.ir/connect/) | Откройте в Safari и добавьте на экран «Домой». |
 | [Установщик для Windows](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-Setup-0.19-Windows.zip) | Дополнительный способ установить APK с компьютера через USB. После установки отключите отладку по USB. |
 
 1. **Включите общий доступ.** Установите Lite на Android, разрешите чтение SMS и включите общий доступ. Подключите телефоны к одной сети. Если Android раздаёт Wi-Fi, введите в приложении адрес из поля «Маршрутизатор» в параметрах Wi-Fi на iPhone.

@@ -53,6 +53,7 @@ function setupGallery() {
     if (!listing || reading || complete || failed) return;
     const owner = listing;
     reading = true;
+    const done=localWait(progress);
     status();
     const timeout = setTimeout(()=>owner.abort(),15000);
     try {
@@ -67,6 +68,7 @@ function setupGallery() {
     } catch {
       if (listing === owner) failed = true;
     } finally {
+      done();
       clearTimeout(timeout);
       if (listing === owner) {
         reading = false;
@@ -156,6 +158,7 @@ function setupGallery() {
   }
   function closeFile() {
     clearTimeout(trashPoll);trash.hidden=true;trash.onclick=null;
+    pendingIndicators.get(box)?.();
     if (viewer) {
       viewer.abort();
       viewer = null;
@@ -171,6 +174,7 @@ function setupGallery() {
     schedule();
   }
   function leave() {
+    pendingIndicators.get(progress)?.();
     if (listing) listing.abort();
     listing = null;
     clearTimeout(scrolling);
@@ -198,6 +202,7 @@ function setupGallery() {
   async function open(index) {
     if (viewer || !listing) return;
     const controller = viewer = new AbortController();
+    const done=localWait(box);
     const id=ids[index],info=details.get(id);
     trash.disabled=false;trash.hidden=!info?.trash;trash.onclick=()=>remove(id,controller);
     const preview=visible.get(index)?.url;
@@ -261,7 +266,7 @@ function setupGallery() {
       file.src = original;
     } catch {
       if (!controller.signal.aborted) box.textContent = tr('فایل در دسترس نیست. اشتراک را بررسی کن.');
-    }
+    } finally { done(); }
   }
 
   function editor(img,stage,save,name,signal) {

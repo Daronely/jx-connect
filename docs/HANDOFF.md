@@ -1,5 +1,9 @@
 # Project handoff
 
+## Web 0.19.2 · local loading states
+
+The link animation uses the app wallpaper. Wi-Fi remains a standalone glyph in both connection states. Each local indicator waits 220 ms, respects reduced motion and releases only its own pending state. Calls coalesce overlapping polls per panel visit. The hosted suite delays two history requests, leaves and reopens Calls, then releases the older response first. Verify on a paired iPhone with slow Wi-Fi. The signed Android host stays at 0.19.
+
 ## Web 0.19.1 with the signed Lite 0.19 host
 
 This web-only patch targets [the hosted PWA](https://jx3.ir/connect/). Check the [live version](https://jx3.ir/connect/version.json) independently of GitHub. The [download guide](RELEASES.md) identifies the existing APK and installer.

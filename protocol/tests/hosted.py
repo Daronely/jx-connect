@@ -501,8 +501,27 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert not page.evaluate('location.hash || localStorage.length')
     assert '<b>synthetic</b>' in page.inner_text('.row')
     page.click('#goHome')
+    # A slow history fetch stays local and a stale request cannot hide its replacement.
+    page.evaluate("""() => {
+        const original=window.fetch;
+        window.historyQueue=[];
+        window.fetch=async (url,opts)=>{
+          if(String(url).endsWith('/history'))await new Promise(resolve=>historyQueue.push(resolve));
+          return original(url,opts);
+        };
+        window.resumeHistory=()=>{window.fetch=original;historyQueue.shift()();};
+    }""")
     page.click('#callApp')
+    page.wait_for_selector('#historyState.waiting')
+    page.click('#callBack')
+    page.click('#callApp')
+    page.wait_for_selector('#historyState.waiting')
+    page.evaluate("historyQueue.shift()()")
+    page.wait_for_timeout(150)
+    assert page.is_visible('#historyState.waiting')
+    page.evaluate("resumeHistory()")
     page.wait_for_selector('#callHistory .missed')
+    assert not page.is_visible('#historyState.waiting')
     expect(page.locator('.callItem.outgoing')).to_contain_text('۷ دقیقه ۴۴ ثانیه')
     expect(page.locator('#callHistory .missed')).to_contain_text('Fixture')
     tabs=page.locator('#callTabs').bounding_box()

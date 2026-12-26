@@ -28,6 +28,7 @@
   });
   for(const key of ['folderRows','sharedFiles','clipFiles'])mediaRows.observe($(key),{childList:true});
   window.closePhonePanel=()=>{
+    for(const id of ['panelTitle','panelStatus','historyState','bookState'])pendingIndicators.get($(id))?.();
     if(noteChanged&&!saving)saveText();
     clearCopied();
     clearTimeout(saveTimer);saving=false;waitingScreen=0;
@@ -63,7 +64,8 @@
     $('notesPanel').hidden=name!=='notes';
     $('panelTitle').textContent=tr({device:'گوشی اندروید',notices:'اعلان‌ها',files:'فایل‌ها',notes:'کلیپ‌بورد'}[name]);
     status.textContent=tr('در حال دریافت…');
-    window.syncPhone();
+    const done=localWait(status);
+    window.syncPhone().finally(done);
   }
   // Fit the real name in the available column. Reserve the second line only
   // when a single line would be too small to read.
@@ -423,6 +425,7 @@
   async function directory(reset=false){
     if(reset){closeBook();$('bookOpen').hidden=$('callPeople').hidden=$('callSearch').hidden=true;$('book').hidden=false;}
     const rev=++bookRevision;
+    const done=localWait(bookState);
     $('bookMore').disabled=true;
     bookState.textContent=tr('در حال دریافت…');
     try{
@@ -443,7 +446,7 @@
       $('bookMore').hidden=!d.more;
       bookState.textContent=digits(offset)+' · '+tr(d.edit?'برای ویرایش روی نام بزن.':'ویرایش مخاطبین را در اندروید فعال کن.');
     }catch{if(rev===bookRevision)bookState.textContent=tr('دسترسی مخاطبین و نسخهٔ اندروید را بررسی کن.');}
-    finally{if(rev===bookRevision)$('bookMore').disabled=false;}
+    finally{done();if(rev===bookRevision)$('bookMore').disabled=false;}
   }
   $('bookOpen').onclick=()=>directory(true);
   $('bookMore').onclick=()=>directory();
@@ -774,6 +777,7 @@
     const currentTop=panel.scrollTop;
     const parent=dir==='up' && folderScroll[folderScroll.length-1];
     const rows=$('folderRows');
+    const done=localWait($('panelTitle'));
     rows.setAttribute('aria-busy','true');
     try{
       let d=await tool('browse',{tree:folderKey,dir,offset});
@@ -812,6 +816,7 @@
     }catch{
       if(epoch===generation&&revision===folderRequest){folderKey='';status.textContent=tr('دریافت پوشه انجام نشد.');}
     }finally{
+      done();
       if(revision===folderRequest){browsing=false;rows.removeAttribute('aria-busy');}
     }
   }
@@ -966,8 +971,13 @@
       $('noteState').textContent=tr('متن را دستی کپی کن.');
     }
   };
+  let pendingHistory;
   window.fetchHistory=async()=>{
+    if(pendingHistory===generation)return;
+    pendingHistory=generation;
+    if(!lastHistory)$('historyState').textContent=tr('در حال دریافت…');
     const epoch=generation, revision=++historyRevision;
+    const done=lastHistory ? null : localWait($('historyState'));
     try{
       const d=await api('/history');
       if($('callsPage').hidden || revision!==historyRevision)return;
@@ -1001,6 +1011,7 @@
         return item;
       }));
     }catch{if(generation===epoch && revision===historyRevision)$('historyState').textContent=required();}
+    finally{done?.();if(pendingHistory===epoch)pendingHistory=null;}
   };
   async function act(row,action,button){
     const text=action==='reply'?prompt(tr('پاسخ به ')+(row.title||row.app))?.trim():'';

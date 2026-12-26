@@ -1,5 +1,23 @@
 'use strict';
 const $ = id => document.getElementById(id);
+// A superseded request must never clear the next section's feedback.
+const pendingIndicators=new WeakMap();
+function localWait(node){
+  pendingIndicators.get(node)?.();
+  const delay=setTimeout(()=>{
+    node.classList.add('waiting');
+    node.setAttribute('aria-busy','true');
+  },220);
+  function done(){
+    if(pendingIndicators.get(node)!==done)return;
+    clearTimeout(delay);
+    node.classList.remove('waiting');
+    node.removeAttribute('aria-busy');
+    pendingIndicators.delete(node);
+  }
+  pendingIndicators.set(node,done);
+  return done;
+}
 // Safari can ignore viewport scale limits. The photo viewer implements its
 // own zoom using Pointer Events, independently of page magnification.
 document.addEventListener('gesturestart', event => event.preventDefault(), {passive:false});
@@ -1108,6 +1126,7 @@ async function loadContacts() {
   const controller = new AbortController();
   contactsDue=Date.now()+15000;
   lookupRequest = controller;
+  const done=contacts.length ? null : localWait($('pickTitle'));
   const timeout = setTimeout(()=>controller.abort(),9000);
   try {
     const r = await fetch(new URL('/contacts',active.url),{credentials:'omit',cache:'no-store',
@@ -1130,7 +1149,7 @@ async function loadContacts() {
   } catch {
     if (!$('picker').hidden && lookupRequest === controller)
       $('contacts').prepend(element('p',tr('خواندن مخاطبین ممکن نشد.'),'hint'));
-  } finally { clearTimeout(timeout); if (lookupRequest===controller) lookupRequest=null; }
+  } finally { clearTimeout(timeout); done?.(); if (lookupRequest===controller) lookupRequest=null; }
 }
 $('remember').onclick = async () => {
   const active = session;

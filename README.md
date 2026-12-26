@@ -17,7 +17,7 @@ The Android phone runs a local HTTPS server. The iPhone uses an installable web 
 | Get the software | Where it runs |
 | --- | --- |
 | [Android Lite 0.19](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk) | Signed APK for the phone with the SIM. [Check the SHA-256 digest](docs/RELEASES.md). |
-| [iPhone web app 0.19.1](https://jx3.ir/connect/) | Open in Safari. Add to the Home Screen for a separate app window. |
+| [iPhone web app 0.19.2](https://jx3.ir/connect/) | Open in Safari. Add to the Home Screen for a separate app window. |
 | [Windows USB installer](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-Setup-0.19-Windows.zip) | Optional utility for installing the APK from a PC. Disable USB debugging afterwards. |
 
 1. **Start sharing.** Install Lite on Android, grant SMS read access and start sharing. Connect both phones to one network. For a hotspot, enter the **Router** address shown in the iPhone’s Wi-Fi details.

@@ -1,6 +1,6 @@
-const version = '0.19.1';
+const version = '0.19.2';
 const cacheName = 'jx-shell-' + version;
-const files = ['./start-dark.png?v=0.19.1','./start-light.png?v=0.19.1','./boot.js?v=0.19.1','./language.js?v=0.19.1','./phone.js?v=0.19.1','./','./style.css?v=0.19.1','./icon.png?v=0.19.1','./app.js?v=0.19.1','./pairing.js?v=0.19.1','./update.js?v=0.19.1','./app.webmanifest','./jsQR.js','./gallery.js?v=0.19.1','./day.webp','./night.webp','./device.svg?v=0.19.1','./device-sky.svg?v=0.19.1','./vazirmatn.woff2'];
+const files = ['./start-dark.png?v=0.19.2','./start-light.png?v=0.19.2','./boot.js?v=0.19.2','./language.js?v=0.19.2','./phone.js?v=0.19.2','./','./style.css?v=0.19.2','./icon.png?v=0.19.2','./app.js?v=0.19.2','./pairing.js?v=0.19.2','./update.js?v=0.19.2','./app.webmanifest','./jsQR.js','./gallery.js?v=0.19.2','./day.webp','./night.webp','./device.svg?v=0.19.2','./device-sky.svg?v=0.19.2','./vazirmatn.woff2'];
 const urls = new Set(files.map(path => new URL(path,self.registration.scope).href));
 async function populate() {
   const cache = await caches.open(cacheName);
