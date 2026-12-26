@@ -139,7 +139,7 @@ button svg,button svg *{pointer-events:none}
 }
 .dark #device{background:radial-gradient(ellipse at 16% 80%,#0bafffb8,transparent 55%),radial-gradient(ellipse at 90% 0,#6554de85,transparent 65%),linear-gradient(110deg,#144cd0a3,#142563bb)}
 .deviceArt{position:absolute;inset:0 auto 0 0;width:38%;pointer-events:none}
-.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.18.0) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
+.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.19.0) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
 .orb,.orb:after{position:absolute;border-radius:50%;transform:rotate(-28deg);border:1px solid #dcffff78;border-top-color:#fff2}
 .orb{left:-25%;width:150%;top:19%;height:66%;background:linear-gradient(25deg,#9affff44,transparent 48%);box-shadow:0 0 12px #54edff4a}
 .orb:after{content:"";inset:-15% -8%;transform:rotate(2deg);opacity:.55}
@@ -1112,3 +1112,33 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
 .flow .home #hub.ready .apps,.flow .home #hub .deviceCard{animation:fadeIn .2s ease-out}
 @media(prefers-reduced-motion:reduce){.flow .home #hub.ready .apps,.flow .home #hub .deviceCard{animation:none}}
 .callItem i .avatar{width:37px;height:37px;overflow:hidden}
+
+/* Keep touch scrolling on the panel, never animate the scrolling surface. */
+.home #hub{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+.flow .home #hub .deviceCard,.flow .home #hub.ready .apps,.flow .home #accessPanel{animation:none}
+#hub button,#hub [role=button]{touch-action:pan-y}
+#library .bar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;justify-items:center;text-align:center}
+#library .bar>div{width:100%;min-width:0;text-align:center}
+#library .bar :is(p,h2){text-align:center;overflow-wrap:anywhere}
+.fileMeta,.fileMeta>*{min-width:0;max-width:100%}
+.fileMeta b{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word;unicode-bidi:plaintext}
+.fileRow audio{grid-column:1/-1;width:100%;min-width:0}
+.fileRow{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.fileMeta button,#bookClose,#bookMore,#cancelPerson,#deletePerson{min-height:44px;color:var(--blue);font-weight:650}
+.fileMeta .removeFile,#deletePerson{color:var(--danger)}
+#folderUp{position:sticky;top:4px;z-index:3;background-color:var(--surface);border-radius:22px;padding:8px 16px}
+#ongoing,#contactEditor{padding:14px;margin-block:12px;border-radius:24px}
+#ongoing h2,#contactEditor label{margin:0;font-size:16px}
+#ongoing p,#bookState{font-size:13px;color:var(--muted);margin:4px 0 10px}
+#bookOpen,#bookRows .personLine,#contactEditor button{width:100%}
+#bookOpen{margin:6px 0 14px}
+#bookRows .personLine{display:grid;grid-template-columns:42px minmax(0,1fr);text-align:start;padding:12px;gap:2px 12px;margin-bottom:6px;border-radius:18px;overflow-wrap:anywhere}
+#bookRows .avatar{grid-row:1/3}
+#bookRows small{grid-column:2;direction:ltr;text-align:start;color:var(--muted)}
+#contactEditor label{display:grid;padding:6px 0;gap:4px;grid-template-columns:minmax(0,1fr)}
+#contactEditor input{width:100%;padding:9px;border-radius:12px;background:var(--frost);color:var(--ink);font-size:16px}
+#castFrame.interactive{touch-action:none;outline:3px solid #26bc83;-webkit-touch-callout:none}
+#touchSwitch[aria-pressed=true]{background:#107651;color:white}
+@media(prefers-reduced-motion:no-preference){
+ #bookRows .personLine,#ongoing,.fileRow{animation:fadeIn .16s ease-out}
+}

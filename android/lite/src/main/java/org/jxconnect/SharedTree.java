@@ -49,6 +49,26 @@ final class SharedTree {
         File f=new File(uri.getPath());
         return visible(f)&&f.isFile()&&f.length()<=64L*1024*1024?uri:null;
     }
+    synchronized JSONObject trash(SharingService s,JSONObject d)throws Exception{
+        JSONObject out=new JSONObject().put("status","blocked");
+        if(root==null||!stamp.equals(d.optString("tree"))||!s.getSharedPreferences("network",0).getBoolean("remoteTrash",false))return out;
+        String key=d.getString("id");
+        Uri uri=files.get(key);
+        if(uri==null)return out;
+        File f=new File(uri.getPath());
+        if(!visible(f)||!f.isFile())return out;
+        Uri collection=android.provider.MediaStore.Files.getContentUri("external_primary");
+        ContentResolver r=s.getContentResolver();
+        try(Cursor c=r.query(collection,new String[]{"_id"},"_data=?",new String[]{f.getAbsolutePath()},null)){
+            if(c==null||!c.moveToFirst())return out;
+            android.content.ContentValues v=new android.content.ContentValues();
+            v.put("is_trashed",1);
+            if(r.update(android.content.ContentUris.withAppendedId(collection,c.getLong(0)),v,"_data=?",new String[]{f.getAbsolutePath()})==1){
+                files.remove(key);out.put("status","removed");
+            }
+        }
+        return out;
+    }
     synchronized JSONObject browse(ContentResolver resolver,JSONObject data)throws Exception{
         if((root==null&&tree==null)||stamp.isEmpty()||!stamp.equals(data.optString("tree")))return new JSONObject().put("status","expired");
         ArrayList<String> path=new ArrayList<>(stack);
@@ -83,8 +103,8 @@ final class SharedTree {
                 long size=folder?0:f.length();
                 boolean allowed=f.isFile()&&size<=64L*1024*1024;
                 if(folder)dirs.put(id,f.getAbsolutePath());
-                else if(allowed)nextFiles.put(id,Uri.fromFile(f));
-                rows.put(new JSONObject().put("id",id).put("name",name).put("folder",folder).put("size",size).put("available",allowed));
+                else if(f.isFile())nextFiles.put(id,Uri.fromFile(f));
+                rows.put(new JSONObject().put("id",id).put("name",name).put("trash",!folder).put("folder",folder).put("size",size).put("available",allowed));
             }
         }else try(Cursor c=resolver.query(directory,columns,null,null,null)){
             if(c==null)throw new IllegalStateException();

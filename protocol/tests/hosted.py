@@ -20,9 +20,10 @@ class Static(SimpleHTTPRequestHandler):
 
 
 tools_seen=[]
+projection=True
 
 def phone(url, options):
-    global public, resumes
+    global public, resumes, projection
     headers = {}
     authority, path = urlsplit(url).netloc, urlsplit(url).path[1:]
     if move and authority.startswith('192.'):
@@ -45,6 +46,17 @@ def phone(url, options):
             req=options['body']
             op=req['op']
             tools_seen.append(op)
+            if op=='screen':
+                projection=True
+                return {'data':dict(status='prompt')}
+            if op=='directory':
+                return {'data':dict(status='ok',edit=True,more=False,rows=[dict(name='Demo',numbers=['+12025550123'],key='row')])}
+            if op=='editContact':
+                assert req['key']=='row' and req['name']=='Edited'
+                return {'data':dict(status='ok')}
+            if op=='touch':
+                assert req['ticket']=='sample-frame' and 0<=req['x']<=1
+                return {'data':dict(status='submitted')}
             if op=='lines':
                 return {'data':dict(status='ok',lines=[dict(id='line2',label='SIM 2')])}
             if op=='trash':
@@ -69,9 +81,9 @@ def phone(url, options):
                 assert req['ticket']=='fake-ticket'
                 return {'data':dict(status='submitted')}
             if op=='frame':
-                return {'data':dict(status='ok',jpeg='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')}
+                return {'data':dict(status='ok',ticket='sample-frame',jpeg='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')}
             if op=='write':assert req['text']=='sample'
-            return {'data':dict(status='ok',screen=True,tree="folder",notes=True,text=req.get('text','test'),controls=True,flash=True,files=[dict(id='abc',name='example.txt',size=2)])}
+            return {'data':dict(status='ok',screen=projection,tree="folder",notes=True,text=req.get('text','test'),controls=True,flash=True,files=[dict(id='abc',name='example.txt',size=2)])}
         if path=='shared-file':
             assert parse_qs(urlsplit(url).query)['id']==['abc']
             return {'data':{}}
@@ -360,6 +372,14 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.wait_for_selector('#castFrame')
     page.click('#viewScreen')
     assert not page.is_visible('#castFrame')
+    projection=False
+    page.evaluate("window.syncPhone()")
+    page.click('#requestScreen')
+    page.wait_for_selector('#castFrame')
+    page.click('#touchSwitch')
+    page.click('#castFrame')
+    page.wait_for_timeout(300)
+    assert tools_seen.count('touch')==1
     page.click('#panelBack')
     page.click('#notesApp')
     page.wait_for_selector('#clipFiles .fileDownload')
@@ -387,6 +407,10 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     expect(page.locator('#folderRows .downloadState').first).to_contain_text('ناموفق')
     expect(retry).to_be_enabled()
     assert retry.locator('use').get_attribute('href')=='#downloadIcon'
+    page.click('#panelBack')
+    page.locator('#folderRows',has_text='Docs').wait_for()
+    page.click('#folderRows .fileRow')
+    page.wait_for_selector('#folderRows .pdf')
     page.click('#folderUp')
     page.locator('#folderRows',has_text='Docs').wait_for()
     if os.getenv('JX_BROWSER')!='webkit':
@@ -437,6 +461,16 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
             cdp.send('Input.dispatchTouchEvent',dict(type='touchEnd',touchPoints=[]))
         expect(page.locator('#'+pane)).to_be_visible()
         assert abs(page.locator('#callTabs').bounding_box()['y']-tabs['y'])<2
+    page.click('[data-page=peoplePane]')
+    page.click('#bookOpen')
+    page.click('#bookRows button')
+    page.fill('#editName','Edited')
+    page.once('dialog',lambda d:d.accept())
+    page.click('#contactEditor button[type=submit]')
+    page.wait_for_selector('#contactEditor',state='hidden')
+    assert tools_seen.count('editContact')==1
+    page.click('#bookClose')
+    page.click('[data-page=recentsPane]')
     page.click('#callHistory .missed')
     page.select_option('#voiceLine','line2')
     assert page.input_value('#dialNumber')=='+12025550123'
@@ -574,6 +608,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert page.locator('#draft').bounding_box()['y'] > page.locator('article').last.bounding_box()['y']
     # A tall bubble must scroll naturally, even after pulling past both ends.
     page.evaluate("""() => {
+        // Keep the five-second inbox poll from replacing this temporary tall row mid-gesture.
+        clearTimeout(timer);
+        if(request){request.abort();request=null;}
         window.savedRows=rows;
         rows=[{...rows[1],body:'پیام بلند '.repeat(750)}];
         render();
@@ -654,6 +691,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
          $('inbox').classList.contains('shortChat'))throw Error('keyboard layout did not reset');
       rows=original;
       render();
+      timer=setTimeout(refresh,5000);
     }""")
     page.evaluate('''() => {
         const node = document.getElementById("messages");

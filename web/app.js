@@ -318,6 +318,7 @@ function labelFor(sender) {
   return aliases.get(key) || names.get(key) || '';
 }
 function clearDirectory() {
+  window.closeContactBook?.();
   portraits.disconnect();pendingPhotos.clear();photos.clear();
   for(const c of photoRequests)c.abort();
   lookupRequest?.abort();
@@ -641,6 +642,11 @@ async function refresh() {
     if (jump) { jump = false; $('messages').scrollTop = $('messages').scrollHeight; }
   } catch (error) {
     if (current !== request || !session) return;
+    if(initialized&&session.key&&!responseStatus&&!failures&&error.message!=='revoked'){
+      failures=1;
+      $('live').textContent=tr('تلاش دوباره');
+      return;
+    }
     if (remembered && responseStatus !== 503) session = {url:remembered.url};
     leaveGallery();
     clearDirectory();
@@ -1113,7 +1119,7 @@ function fitViewport() {
   // Rubber-banding also emits visualViewport.scroll. Never treat it as
   // keyboard movement or write scrollTop during a native swipe.
   const room=Math.max(0,Math.max(innerHeight,root.clientHeight)-height);
-  const top=view ? Math.min(room,Math.max(0,view.offsetTop)) : 0;
+  const top=view && (chat||room>80) ? Math.min(room,Math.max(0,view.offsetTop)) : 0;
   root.classList.toggle('editingMessage',typing);
   if(root.style.getPropertyValue('--top')!==top+'px')root.style.setProperty('--top',top+'px');
   if(root.style.getPropertyValue('--height')===height+'px')return;
@@ -1171,6 +1177,7 @@ if(!CSS.supports('overscroll-behavior-y','none')){
     edge={x:t.clientX,y:t.clientY,containers};
   },{passive:true});
   document.addEventListener('touchmove',e=>{
+    if(edge&&edge.containers[0]?.id==='hub')return;
     if(!edge || !e.cancelable || e.touches.length!==1)return;
     const t=e.touches[0], dy=t.clientY-edge.y;
     if(Math.abs(dy)<=Math.abs(t.clientX-edge.x))return;
@@ -1345,6 +1352,8 @@ for(const id of ['hub','callsPage','accessPanel']){
   };
   scroller.addEventListener('touchend',release,{passive:true});
   scroller.addEventListener('touchcancel',release,{passive:true});
+  scroller.addEventListener('scroll',()=>{if(press?.moved)release();},{passive:true});
+  window.addEventListener('pageshow',()=>{press=null;release();});
   scroller.addEventListener('click',e=>{
     if(press?.moved && e.detail && press.control.contains(e.target) && performance.now()<press.until){
       e.preventDefault();e.stopPropagation();

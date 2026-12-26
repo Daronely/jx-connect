@@ -168,6 +168,11 @@ extra='Authorization: Bearer '+fresh+'\r\n'
 tools=payload(post('/tools',{'op':'list'},extra))
 assert tools['status']=='ok' and not any(tools[k] for k in ('files','notes','screen','controls','dial','flash'))
 assert tools['tree']==''
+assert payload(post('/tools',{'op':'directory'},extra))['status']=='off'
+assert payload(post('/tools',{'op':'editContact','key':'invalid'},extra))['status']=='off'
+assert payload(post('/tools',{'op':'deleteContact','key':'invalid'},extra))['status']=='off'
+assert payload(post('/tools',{'op':'fileTrash','tree':'','id':'invalid'},extra))['status']=='blocked'
+assert payload(post('/tools',{'op':'touch','ticket':'invalid'},extra))['status']=='blocked'
 assert b' 403 ' in request(endpoint,'/portrait?id=unknown','GET',ctx,auth)[:30]
 assert payload(post('/tools',{'op':'callControl','action':'answer','token':'invalid'},extra))['status']=='off'
 assert payload(post('/tools',{'op':'trash','id':'invalid'},extra))['status']=='off'

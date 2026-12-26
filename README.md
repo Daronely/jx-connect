@@ -1,8 +1,10 @@
 # JX Connect
 
-[0.18 setup in Persian](docs/SMS-FA.md) · [Android and Windows downloads](https://github.com/Daronely/jx-connect/releases/tag/v0.18.0) · [Optional Worker](relay/worker.mjs)
+[0.19 setup in Persian](docs/SMS-FA.md) · [Android and Windows downloads](https://github.com/Daronely/jx-connect/releases/tag/v0.19.0) · [Optional Worker](relay/worker.mjs)
 
-Lite 0.18 adds optional remote call controls (audio stays on Android), contact pictures, video posters and remote trash. For direct trash, opt in on Android and grant special access. Android may still require a system prompt. A separate, session-only action exposes shared storage for read-only browsing with downloads up to 64 MiB. Use the folder picker for narrower access. No root or custom ROM required.
+Lite 0.19 adds an Android permissions dashboard, persistent shared storage by opt-in, contact editing, 500 recent calls, foreground text clipboard sync and optional remote touch during full-display projection on Android 14+. See the Persian guide for setup and limitations. Gesture access requires the user to enable Accessibility and approve Android screen sharing. No USB debugging is used at runtime.
+
+Lite 0.18 introduced optional remote call controls (audio stays on Android), contact pictures, video posters and remote trash. For direct trash, opt in on Android and grant special access. Android may still require a system prompt. A separate, session-only action exposes shared storage for read-only browsing with downloads up to 64 MiB. Use the folder picker for narrower access. No root or custom ROM required.
 
 Lite 0.16 introduced SIM selection, a folder browser, shared text autosave and local verification-code copying. It retains confirmed Android calls, screen preview, selected-file download, text exchange and quick controls. Cellular audio stays on Android.
 

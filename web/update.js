@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const version = '0.18.0';
+  const version = '0.19.0';
   const sw = navigator.serviceWorker;
   const status = $('updateStatus');
   let checking = false, loading = false, queued = false;

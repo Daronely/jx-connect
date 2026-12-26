@@ -16,6 +16,20 @@ public final class MirrorService extends Service {
     private volatile String session;
     private volatile byte[] latest;
     private volatile long demand;
+    private volatile int screenW,screenH;
+    private String ticket="",previous="";
+    private long issued;
+    static boolean controllable(String key,Rect bounds){
+        MirrorService s=current;
+        return s!=null&&key.equals(s.session)&&s.screenW==bounds.width()&&s.screenH==bounds.height()&&
+            s.getSharedPreferences("trusted-v1",0).getBoolean("touch",false)&&RemoteTouch.ready();
+    }
+    static synchronized boolean consume(String key,String value){
+        MirrorService s=current;
+        if(s==null||!key.equals(s.session)||value.isEmpty()||SystemClock.elapsedRealtime()-s.issued>3000||
+            !(value.equals(s.ticket)||value.equals(s.previous)))return false;
+        s.previous=s.ticket="";return true;
+    }
     private long captured;
     private Handler frames;
     private boolean scheduled;
@@ -33,13 +47,18 @@ public final class MirrorService extends Service {
         MirrorService s=current;
         if(s!=null&&key.equals(s.session)){s.session=null;s.stopSelf();}
     }
-    static JSONObject frame(String key)throws JSONException{
+    static synchronized JSONObject frame(String key)throws JSONException{
         MirrorService s=current;
         if(s==null||!key.equals(s.session))return new JSONObject().put("status","off");
         s.demand=SystemClock.elapsedRealtime();
         byte[] bytes=s.latest;
         if(bytes==null)return new JSONObject().put("status","waiting");
-        return new JSONObject().put("status","ok").put("jpeg",android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP));
+        JSONObject result=new JSONObject();
+        if(RemoteTouch.ready()&&controllable(key,s.getSystemService(android.view.WindowManager.class).getMaximumWindowMetrics().getBounds())){
+            s.previous=s.ticket;s.ticket=java.util.UUID.randomUUID().toString();s.issued=s.demand;
+            result.put("ticket",s.ticket);
+        }
+        return result.put("status","ok").put("jpeg",android.util.Base64.encodeToString(bytes,android.util.Base64.NO_WRAP));
     }
     private void check(){
         LocalTools tools=LocalTools.active();
@@ -64,9 +83,14 @@ public final class MirrorService extends Service {
             Intent consent=intent.getParcelableExtra("consent");
             projection=getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK,consent);
             projection.registerCallback(new MediaProjection.Callback(){
+                @Override public void onCapturedContentResize(int w,int h){screenW=w;screenH=h;}
                 @Override public void onStop(){session=null;stopSelf();}
             },main);
-            android.util.DisplayMetrics metrics=getResources().getDisplayMetrics();
+            android.util.DisplayMetrics metrics=new android.util.DisplayMetrics();metrics.setTo(getResources().getDisplayMetrics());
+            if(Build.VERSION.SDK_INT>=30){
+                android.graphics.Rect bounds=getSystemService(android.view.WindowManager.class).getMaximumWindowMetrics().getBounds();
+                metrics.widthPixels=bounds.width();metrics.heightPixels=bounds.height();
+            }
             float ratio=Math.min(1f,960f/Math.max(metrics.widthPixels,metrics.heightPixels));
             int w=Math.round(metrics.widthPixels*ratio),h=Math.round(metrics.heightPixels*ratio);
             worker=new HandlerThread("preview");worker.start();

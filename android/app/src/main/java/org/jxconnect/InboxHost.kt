@@ -52,7 +52,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
         verified=true
         return json(JSONObject().put("key",secret))
     }
-    @Synchronized fun revoke() { stop(); pairing.forget(); prefs.edit().remove("contacts").remove("send").remove("media").apply() }
+    @Synchronized fun revoke() { stop(); pairing.forget(); prefs.edit().remove("edit").remove("storage").remove("touch").remove("clip").remove("contacts").remove("send").remove("media").apply() }
     @Volatile private var lastRead = -60000L
     fun connected() = SystemClock.elapsedRealtime() - lastRead < 16000
     @Volatile private var contactsAllowed = false
@@ -160,7 +160,8 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
 
     private fun body(request: IHTTPSession): JSONObject {
         val size = request.headers["content-length"]?.toIntOrNull() ?: 0
-        require(size in 1..4096 && !request.headers.containsKey("transfer-encoding"))
+        val maxSize=if(request.uri=="/tools"&&approvedSession()) 98304 else 4096
+        require(size in 1..maxSize && !request.headers.containsKey("transfer-encoding"))
         val bytes = ByteArray(size)
         DataInputStream(request.inputStream).readFully(bytes)
         return JSONObject(String(bytes, Charsets.UTF_8))
@@ -346,6 +347,11 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     }
 
     private val portraits=java.util.concurrent.ConcurrentHashMap<String,Long>()
+    fun issuePortrait(id:Long,photo:Long):String {
+        val key="$id-$photo"
+        portraits[key]=id
+        return key
+    }
     private fun portrait(request:IHTTPSession):Response {
         if(!contactsEnabled()||!approvedSession())return denied()
         val id=portraits[request.parameters["id"]?.firstOrNull().orEmpty()]?:return denied()

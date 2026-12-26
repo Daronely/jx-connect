@@ -21,10 +21,17 @@
       return data;
     }finally{clearTimeout(timer);}
   }
+  const mediaRows=new MutationObserver(records=>{
+    for(const record of records)for(const node of record.removedNodes)for(const audio of node.querySelectorAll?.('audio')||[]){
+      audio.pause();if(audio.dataset.url)URL.revokeObjectURL(audio.dataset.url);
+    }
+  });
+  for(const key of ['folderRows','sharedFiles','clipFiles'])mediaRows.observe($(key),{childList:true});
   window.closePhonePanel=()=>{
     if(noteChanged&&!saving)saveText();
     clearTimeout(saveTimer);saving=false;waitingScreen=0;
-    folderKey='';folderNames=[];folderRequest++;nextOffset=null;
+    folderKey='';folderNames=[];folderRequest++;nextOffset=null;folderScroll=[];
+    cancelScreenWait();closeBook();
     $('folderRows').replaceChildren();$('voiceLine').replaceChildren();
     $('linePicker').hidden=true;
     linesRevision++;historyRevision++;lastHistory='';
@@ -109,7 +116,11 @@
   };
   $('device').onclick=()=>open('device');
   $('noticeApp').onclick=()=>open('notices');
-  $('panelBack').onclick=home;
+  function goBack(){
+    if(active==='files'&&folderKey&&folderNames.length)browse('up');
+    else home();
+  }
+  $('panelBack').onclick=goBack;
   $('panelSync').onclick=()=>active==='files'&&folderKey?browse('',0):window.syncPhone();
   function pair(label,value,icon){
     const node=element('div','','metric');
@@ -300,6 +311,7 @@
     $('callTabs').style.setProperty('--selection',english?index:2-index);
   }
   function selectCallPage(id){
+    if(id!=="peoplePane"&&!$("book").hidden)closeBook();
     positionSelection(callTabs.findIndex(tab=>tab.dataset.page===id));
     if(document.activeElement.matches('#callsPage input,#callsPage select'))document.activeElement.blur();
     document.querySelector("#callsPage .callCard").hidden=id!=="recentsPane";
@@ -386,6 +398,86 @@
     }
     more();
   }
+  let bookRevision=0,offset=0,person,editing=false;
+  const editor=$('contactEditor'),bookState=$('bookState');
+  function closeBook(){
+    bookRevision++;offset=0;person=null;
+    $('bookRows').replaceChildren();editor.reset();
+    $('book').hidden=editor.hidden=true;
+    $('bookOpen').hidden=$('callPeople').hidden=$('callSearch').hidden=false;
+    bookState.textContent='';
+  }
+  window.closeContactBook=closeBook;
+  $('bookClose').onclick=closeBook;
+  $('cancelPerson').onclick=()=>{editor.hidden=true;person=null;editor.reset();};
+  function choosePerson(c){
+    if(editing)return;
+    person=c;editor.hidden=false;editor.reset();
+    $('editName').value=c.name||'';
+    $('editNumber').value=c.numbers[0]||'';
+    $('editNumber').disabled=c.numbers.length>1;
+    editor.scrollIntoView({block:'center'});
+  }
+  async function directory(reset=false){
+    if(reset){closeBook();$('bookOpen').hidden=$('callPeople').hidden=$('callSearch').hidden=true;$('book').hidden=false;}
+    const rev=++bookRevision;
+    $('bookMore').disabled=true;
+    bookState.textContent=tr('در حال دریافت…');
+    try{
+      const d=await tool('directory',{offset});
+      if(rev!==bookRevision)return;
+      if(d.status!=='ok')throw Error();
+      for(const c of d.rows){
+        const row=element(c.key?'button':'div','','glass personLine');
+        const label=element('b',c.name||tr('ناشناس'));
+        const icon=avatar(c.name||'?');
+        if(c.photo){icon.dataset.photo=c.photo;portraits.observe(icon);}
+        const nums=element('small',c.numbers.join(' · '));nums.dir='ltr';
+        row.append(icon,label,nums);
+        if(c.key)row.onclick=()=>choosePerson(c);
+        $('bookRows').append(row);
+      }
+      offset+=d.rows.length;
+      $('bookMore').hidden=!d.more;
+      bookState.textContent=digits(offset)+' · '+tr(d.edit?'برای ویرایش روی نام بزن.':'ویرایش مخاطبین را در اندروید فعال کن.');
+    }catch{if(rev===bookRevision)bookState.textContent=tr('دسترسی مخاطبین و نسخهٔ اندروید را بررسی کن.');}
+    finally{if(rev===bookRevision)$('bookMore').disabled=false;}
+  }
+  $('bookOpen').onclick=()=>directory(true);
+  $('bookMore').onclick=()=>directory();
+  async function picture(file){
+    const img=new Image(),url=URL.createObjectURL(file);
+    try{
+      img.src=url;await img.decode();
+      const side=Math.min(img.naturalWidth,img.naturalHeight);
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=320;
+      canvas.getContext('2d').drawImage(img,(img.naturalWidth-side)/2,(img.naturalHeight-side)/2,side,side,0,0,320,320);
+      return canvas.toDataURL('image/jpeg',.72).split(',')[1];
+    }finally{URL.revokeObjectURL(url);}
+  }
+  async function savePerson(remove){
+    if(editing||!person)return;
+    const c=person;
+    if(!confirm(tr(remove?'این مخاطب از اندروید و حساب همگام‌شده حذف شود؟':'تغییرات روی اندروید ذخیره شود؟')+'\n'+(c.name||'')))return;
+    editing=true;
+    try{
+      const fields={key:c.key};
+      if(!remove){
+        if($('editName').value!==c.name)fields.name=$('editName').value;
+        const input=$('editNumber');
+        if(!input.disabled&&input.value!==(c.numbers[0]||''))fields.number=ascii(input.value).replace(/[ ()-]/g,'');
+        if($('editPhoto').files[0])fields.image=await picture($('editPhoto').files[0]);
+        if(Object.keys(fields).length===1)return;
+      }
+      if(person!==c)return;
+      const result=await tool(remove?'deleteContact':'editContact',fields);
+      if(result.status!=='ok')throw Error();
+      if(person===c){directory(true);contactsDue=0;loadContacts();}
+    }catch{if(person===c)bookState.textContent=tr('تغییر تأیید نشد. فهرست را دوباره باز کن.');}
+    finally{editing=false;}
+  }
+  editor.onsubmit=e=>{e.preventDefault();savePerson(false);};
+  $('deletePerson').onclick=()=>savePerson(true);
   window.syncCallContacts=showPeople;
   $('callSearch').oninput=showPeople;
   for(const [i,key] of [...'1234567890'].entries()){
@@ -403,6 +495,8 @@
   window.requestMediaTrash=fields=>tool('trash',fields);
   let shownToken;
   window.showCallActions=({status,token})=>{
+    $('ongoing').hidden=!['ringing','active'].includes(status);
+    $('callPhase').textContent=tr(status==='ringing'?'تماس ورودی':'تماس روی اندروید');
     const bar=$('callActions'),result=$('controlResult');
     if(token===shownToken)return;
     shownToken=token;
@@ -459,17 +553,70 @@
     node.addEventListener('error',()=>URL.revokeObjectURL(url),{once:true});
     node.src=url;
   }
+  let screenTimer,screenRev=0,lastTicket='',gesture,interactive=false,resumeFrames=false;
+  const image=$('castFrame'),touch=$('touchSwitch');
+  function cancelScreenWait(){clearTimeout(screenTimer);screenRev++;waitingScreen=0;resumeFrames=false;}
+  function setTouch(on){
+    interactive=on;gesture=null;
+    touch.setAttribute('aria-pressed',String(on));
+    image.classList.toggle('interactive',on);
+  }
+  touch.onclick=()=>setTouch(!interactive);
+  image.onpointerdown=e=>{
+    if(!interactive||!e.isPrimary||!watching||!lastTicket)return;
+    image.setPointerCapture(e.pointerId);
+    gesture={id:e.pointerId,x:e.clientX,y:e.clientY,start:performance.now()};
+  };
+  image.onpointercancel=()=>gesture=null;
+  image.onpointerup=async e=>{
+    const g=gesture;gesture=null;
+    if(!interactive||!watching||!lastTicket||g?.id!==e.pointerId)return;
+    const r=image.getBoundingClientRect(),clamp=n=>Math.min(1,Math.max(0,n));
+    const point=(x,y)=>[clamp((x-r.left)/r.width),clamp((y-r.top)/r.height)];
+    const [x,y]=point(g.x,g.y),[toX,toY]=point(e.clientX,e.clientY);
+    try{
+      const d=await tool('touch',{x,y,toX,toY,ticket:lastTicket,duration:Math.round(performance.now()-g.start)});
+      if(d.status!=='submitted')throw Error();
+    }catch{if(watching)$('screenState').textContent=tr('لمس انجام نشد. اشتراک کل صفحه را بررسی کن.');}
+  };
   function stopPreview(){
+    setTouch(false);lastTicket='';touch.hidden=true;
     stream++;watching=false;clearTimeout(frameTimer);
     $('castFrame').hidden=true;$('castFrame').removeAttribute('src');
     $('viewScreen').replaceChildren(glyph('displayIcon'),tr('مشاهدهٔ زنده'));
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopPreview();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){resumeFrames=watching;stopPreview();}
+    else if(active==='device'&&(resumeFrames||waitingScreen>Date.now()))waitForScreen();
+  });
+  function startFrames(){
+    if(watching||document.hidden||active!=='device')return;
+    cancelScreenWait();watching=true;
+    $('viewScreen').replaceChildren(glyph('pauseIcon'),tr('مکث'));
+    frame(++stream);
+  }
+  async function waitForScreen(){
+    const revision=++screenRev;
+    clearTimeout(screenTimer);
+    if(resumeFrames)waitingScreen=Date.now()+12000;
+    resumeFrames=false;
+    if(document.hidden||active!=='device')return;
+    try{
+      const d=await tool('list');
+      if(revision!==screenRev)return;
+      if(d.screen){displayTools(d);startFrames();return;}
+    }catch{}
+    if(revision!==screenRev)return;
+    if(waitingScreen>Date.now())screenTimer=setTimeout(waitForScreen,850);
+    else $('screenState').textContent=tr('اشتراک صفحه شروع نشد.');
+  }
   async function frame(id){
     try{
       const data=await tool('frame');
       if(id!==stream)return;
       if(data.jpeg){
+        lastTicket=data.ticket||'';touch.hidden=!lastTicket;
+        if(!lastTicket)setTouch(false);
         showImage($('castFrame'),data.jpeg,'image/jpeg');
         $('castFrame').hidden=false;
       }else if(data.status!=='waiting')throw Error();
@@ -478,7 +625,7 @@
   }
   $('viewScreen').onclick=()=>{
     if(watching)return stopPreview();
-    watching=true;$('viewScreen').replaceChildren(glyph('pauseIcon'),tr('مکث'));frame(++stream);
+    startFrames();
   };
   function fileRow(f){
     const title=f.name||tr('ناشناس');
@@ -509,10 +656,33 @@
       meta.append(state);
       get.onclick=()=>downloadFile(f,get,state);
       row.append(get);
+      if(type==='music'&&!get.disabled){
+        const play=element('button',tr('پخش موسیقی'));
+        const audio=document.createElement('audio');audio.controls=true;audio.hidden=true;
+        play.onclick=()=>audio.src?audio.play().catch(()=>{}):downloadFile(f,play,state,audio);
+        meta.append(play);row.append(audio);
+      }
+      if(f.trash){
+        const remove=element('button',tr('انتقال به سطل زباله'),'removeFile');
+        remove.hidden=true;meta.append(remove);
+        let timer;
+        row.onpointerdown=e=>{if(!e.target.closest('button,audio'))timer=setTimeout(()=>remove.hidden=false,600);};
+        row.onpointerup=row.onpointercancel=row.onpointerleave=()=>clearTimeout(timer);
+        row.oncontextmenu=e=>{e.preventDefault();remove.hidden=false;};
+        remove.onclick=async()=>{
+          if(!confirm(tr('این مورد به سطل زبالهٔ اندروید منتقل شود؟')+'\n'+title))return;
+          remove.disabled=true;
+          try{
+            const d=await tool('fileTrash',{tree:folderKey,id:f.id});
+            if(d.status!=='removed')throw Error();
+            row.remove();
+          }catch{state.textContent=tr('حذف تأیید نشد.');remove.disabled=false;}
+        };
+      }
     }
     return row;
   }
-  async function downloadFile(f,button,state){
+  async function downloadFile(f,button,state,player){
     const peer=session,epoch=generation;
     if(!peer?.key||!confirm(tr('دریافت فایل؟')+'\n'+f.name))return;
     button.disabled=true;
@@ -527,6 +697,13 @@
       if(!r.ok)throw Error();
       const blob=await r.blob();
       if(epoch!==generation||session!==peer||blob.size!==f.size)throw Error();
+      if(player){
+        const url=URL.createObjectURL(blob);
+        player.src=url;player.hidden=false;
+        player.dataset.url=url;
+        player.play().catch(()=>{});state.textContent='';button.replaceChildren(glyph('music'));
+        return;
+      }
       const a=document.createElement('a');
       a.href=URL.createObjectURL(blob);a.download=f.name.replace(/[\\/\u0000-\u001f]/g,'_');
       document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
@@ -555,7 +732,7 @@
     }finally{clearTimeout(timeout);button.disabled=false;button.classList.remove('busy');}
   }
   let folderKey='',folderNames=[],folderOffset=0,folderRequest=0;
-  let nextOffset=null;
+  let nextOffset=null,folderScroll=[],restoreTop=0;
   function moreFiles(){
     if(active==='files'&&nextOffset!==null&&panel.scrollHeight-panel.scrollTop-panel.clientHeight<260)
       browse('',nextOffset,'',true);
@@ -566,13 +743,18 @@
     if(!folderKey||active!=='files')return;
     const revision=++folderRequest,epoch=generation;
     nextOffset=null;
-    if(!append)$('folderRows').replaceChildren();
+    const currentTop=panel.scrollTop;
     status.textContent=tr('در حال دریافت…');
     try{
       const d=await tool('browse',{tree:folderKey,dir,offset});
       if(revision!==folderRequest)return;
       if(d.status!=='ok')throw Error();
       folderOffset=d.offset;
+      if(!append)$('folderRows').replaceChildren();
+      let targetTop=0;
+      if(dir==='root'){folderNames=[];folderScroll=[];}
+      else if(dir==='up')targetTop=folderScroll.pop()||0;
+      else if(dir)folderScroll.push(currentTop);
       if(dir==='root')folderNames=[];
       else if(dir==='up')folderNames.pop();
       else if(dir)folderNames.push(label);
@@ -585,7 +767,12 @@
         requestAnimationFrame(moreFiles);
       }
       status.textContent=d.rows.length?'':tr('پوشه خالی است.');
-      if(!append)panel.scrollTop=0;
+      if(!append)restoreTop=targetTop;
+      if(restoreTop||!append){
+        panel.scrollTop=restoreTop;
+        if(restoreTop>panel.scrollHeight-panel.clientHeight&&nextOffset!==null)requestAnimationFrame(moreFiles);
+        else restoreTop=0;
+      }
     }catch{if(epoch===generation&&revision===folderRequest){folderKey='';status.textContent=tr('دریافت پوشه انجام نشد.');}}
   }
   $('folderUp').onclick=()=>browse('up');
@@ -635,8 +822,9 @@
     }
   }
   $('requestScreen').onclick=async()=>{
-    waitingScreen=Date.now()+45000;
+    cancelScreenWait();waitingScreen=Date.now()+90000;
     await tools('screen',{},'screenState');
+    if(waitingScreen>Date.now())waitForScreen();
   };
   function displayTools(d){
     $('remoteGrid').hidden=false;
@@ -649,12 +837,13 @@
     $('requestScreen').hidden=!!d.screen;
     $('viewScreen').hidden=$('stopScreen').hidden=!d.screen;
     if(waitingScreen>Date.now()){
-      if(d.screen&&active==='device'){waitingScreen=0;if(!watching)$('viewScreen').click();}
+      if(d.screen&&active==='device')startFrames();
       else $('screenState').textContent=tr('اعلان اندروید را لمس و نمایش صفحه را تأیید کن.');
     }
     if(active==='files'){
       $('directory').hidden=!d.tree;
       if(folderKey!==(d.tree||'')){
+        folderNames=[];folderScroll=[];nextOffset=null;
         folderKey=d.tree||'';folderRequest++;
         $('folderRows').replaceChildren();
         if(folderKey)browse('root');
@@ -682,7 +871,7 @@
       const d=await tool(op,extra);
       if(sequence!==toolId)return;
       if(d.status==='prompt'){$(target).textContent=tr(op==='screen'?'اعلان اندروید را لمس و نمایش صفحه را تأیید کن.':'اعلان تنظیمات را روی اندروید لمس کن.');return;}
-      if(op==='screen')waitingScreen=0;
+      if(op==='screen'&&!d.screen)waitingScreen=0;
       if(d.status==='wait'){$(target).textContent=tr('کمی صبر کن و دوباره تلاش کن.');return;}
       if(d.status==='blocked'){$(target).textContent=tr('اعلان‌های JX Connect را در اندروید فعال کن.');return;}
       if(d.status!=='ok')throw Error();
@@ -816,11 +1005,11 @@
     finally{if(epoch===generation)loading=false;}
   };
   let start;
-  panel.addEventListener('touchstart',e=>{start=e.touches.length!==1 || e.target.closest('input,button,textarea,select,#levels')?null:e.touches[0];},{passive:true});
+  panel.addEventListener('touchstart',e=>{start=e.touches.length!==1 || e.target.closest('input,button:not(.fileRow),textarea,select,#levels,#castFrame,audio')?null:e.touches[0];},{passive:true});
   panel.addEventListener('touchcancel',()=>{start=null;});
   panel.addEventListener('touchend',e=>{
     const t=e.changedTouches[0];
-    if(start&&t&&t.clientX-start.clientX>90&&Math.abs(start.clientY-t.clientY)<40)home();
+    if(start&&t&&t.clientX-start.clientX>90&&Math.abs(start.clientY-t.clientY)<40)goBack();
     start=null;
   },{passive:true});
 })();

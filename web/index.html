@@ -10,12 +10,14 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
-<script src="boot.js?v=0.18.0"></script>
+<script src="boot.js?v=0.19.0"></script>
+<link rel="apple-touch-startup-image" href="start-dark.png?v=0.19.0" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="start-light.png?v=0.19.0" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:light)">
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png?v=0.18.0">
-<link rel="stylesheet" href="style.css?v=0.18.0">
-<script defer src="language.js?v=0.18.0"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.18.0"></script><script defer src="gallery.js?v=0.18.0"></script><script defer src="app.js?v=0.18.0"></script><script defer src="phone.js?v=0.18.0"></script><script defer src="update.js?v=0.18.0"></script>
+<link rel="apple-touch-icon" href="icon.png?v=0.19.0">
+<link rel="stylesheet" href="style.css?v=0.19.0">
+<script defer src="language.js?v=0.19.0"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.19.0"></script><script defer src="gallery.js?v=0.19.0"></script><script defer src="app.js?v=0.19.0"></script><script defer src="phone.js?v=0.19.0"></script><script defer src="update.js?v=0.19.0"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -85,7 +87,7 @@
 </svg>
 <main>
 <section id="install" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.18.0" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.19.0" alt=""></div>
 <h1>نصب JX Connect</h1>
 <p>پیام‌ها، گالری و هشدار تماس اندروید را روی آیفون ببین.</p>
 <div class="glass steps">
@@ -95,7 +97,7 @@
 <button id="continue" class="primary"><svg aria-hidden="true"><use href="#chevron"/></svg>ادامه در مرورگر</button>
 </section>
 <section id="pair" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.18.0" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.19.0" alt=""></div>
 <h1>اتصال به اندروید</h1>
 <p>هر دو گوشی را به یک وای‌فای وصل کن.</p>
 <details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
@@ -173,7 +175,8 @@
 <p id="screenState">اشتراک صفحه را در تنظیمات اندروید شروع کن.</p>
 <button id="requestScreen" hidden><svg aria-hidden="true"><use href="#displayIcon"/></svg>درخواست نمایش صفحه</button>
 <button id="viewScreen" hidden><svg aria-hidden="true"><use href="#displayIcon"/></svg>مشاهدهٔ زنده</button>
-<img id="castFrame" hidden alt="صفحهٔ اندروید">
+<button id="touchSwitch" hidden aria-pressed="false">کنترل لمسی</button>
+<img draggable="false" id="castFrame" hidden alt="صفحهٔ اندروید">
 <button id="stopScreen" hidden><svg aria-hidden="true"><use href="#stopIcon"/></svg>پایان اشتراک صفحه</button>
 </div>
 </div>
@@ -218,11 +221,25 @@
 
 </section>
 <section id="peoplePane" hidden>
+<button id="bookOpen" class="primary">همهٔ مخاطبین و ویرایش</button>
+<div id="book" hidden>
+<button id="bookClose">بازگشت به شماره‌ها</button>
+<p id="bookState" role="status"></p>
+<form id="contactEditor" class="glass" hidden>
+<label>نام<input id="editName" maxlength="120" required></label>
+<label>شماره<input id="editNumber" type="tel" dir="ltr"></label>
+<label>عکس مخاطب<input id="editPhoto" type="file" accept="image/*"></label>
+<button class="primary" type="submit">ذخیره</button>
+<button type="button" id="deletePerson">حذف مخاطب</button>
+<button type="button" id="cancelPerson">لغو</button></form>
+<div id="bookRows"></div><button id="bookMore">بیشتر</button></div>
 <input type="search" id="callSearch" placeholder="نام یا شماره" autocomplete="off"><div id="callPeople"></div>
 </section>
 <section id="recentsPane">
+<section id="ongoing" hidden class="glass"><h2>تماس فعلی</h2><p id="callPhase"></p>
+<div id="callActions" hidden></div><p id="controlResult" class="callHelp" role="status"></p></section>
+
 <div class="glass callCard"><svg class="appIcon"><use href="#phone"/></svg><b id="callStatus" role="status"></b></div>
-<div id="callActions" hidden></div><p id="controlResult" class="callHelp" role="status"></p>
 <label class="glass">هشدار تماس در این آیفون<input type="checkbox" id="listen"></label>
 <p class="callHelp">برای دریافت هشدار، برنامه را باز نگه دار و به شبکهٔ اندروید وصل بمان.</p>
 <h2>تماس‌های اخیر اندروید</h2>
@@ -330,7 +347,7 @@
 <button id="ping"><svg aria-hidden="true"><use href="#waves"/></svg>آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="newPair"><svg aria-hidden="true"><use href="#qr"/></svg>اسکن QR جدید</button><button id="disconnect"><svg aria-hidden="true"><use href="#unlinkIcon"/></svg>قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
 
-<h3>JX Connect · 0.18.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
+<h3>JX Connect · 0.19.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
 <button id="repair"><svg aria-hidden="true"><use href="#resetIcon"/></svg>تازه‌سازی فایل‌های برنامه</button></div>
 
 <button id="forget"><svg aria-hidden="true"><use href="#trashIcon"/></svg>فراموش کردن دستگاه</button></div></section>

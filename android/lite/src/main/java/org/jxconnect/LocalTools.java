@@ -17,9 +17,11 @@ final class LocalTools {
     final String session=UUID.randomUUID().toString();
     private final Map<String,Uri> files=new LinkedHashMap<>();
     private JSONArray listing=new JSONArray();
+    final ContactBook directory=new ContactBook();
     final SharedTree tree=new SharedTree();
     final CallLines lines;
-    String note="";
+    volatile String note="";
+    private boolean restored;
     private String torchId, ticket, phone;
     private long expires,lastCall=-30000,lastPrompt=-3000;
     private int calls;
@@ -163,6 +165,9 @@ final class LocalTools {
         boolean flash=permitted("flash",android.Manifest.permission.CAMERA);
         boolean controls=prefs.getBoolean("controls",false);
         switch(op){
+            case "touch":return result(RemoteTouch.send(session,d)?"submitted":"blocked");
+            case "fileTrash":return tree.trash(service,d);
+            case "directory":case "editContact":case "deleteContact":return directory.handle(service,d);
             case "callControl":return service.callControl(d);
             case "trash":return trash(d);
             case "browse":return tree.browse(service.getContentResolver(),d);
@@ -200,6 +205,10 @@ final class LocalTools {
             case "stopScreen":MirrorService.finish(session);break;
             case "list":break;
             default:return result("invalid");
+        }
+        if(!restored&&Build.VERSION.SDK_INT>=30&&service.host!=null&&service.host.approvedSession()){
+            restored=true;
+            if(tree.stamp().isEmpty()&&service.getSharedPreferences("trusted-v1",0).getBoolean("storage",false)&&Environment.isExternalStorageManager())tree.shareStorage();
         }
         boolean notes=prefs.getBoolean("notes",false);
         return result("ok").put("dial",dial).put("controls",controls).put("flash",flash)

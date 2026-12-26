@@ -86,7 +86,7 @@ final class PhoneActions implements InboxHost.CompanionActions {
         try(Cursor c=service.getContentResolver().query(Calls.CONTENT_URI,
             new String[]{Calls.DATE,Calls.TYPE,Calls.DURATION,Calls.NUMBER,Calls.CACHED_NAME,Calls.NUMBER_PRESENTATION},null,null,Calls.DATE+" DESC")){
             if(c==null)return out.put("status","failed");
-            while(rows.length()<50 && c.moveToNext()){
+            while(rows.length()<500 && c.moveToNext()){
                 JSONObject row=new JSONObject().put("date",c.getLong(0)).put("type",c.getInt(1)).put("duration",c.getLong(2));
                 if(c.getInt(5)==Calls.PRESENTATION_ALLOWED){
                     String number=c.getString(3),name=c.getString(4);

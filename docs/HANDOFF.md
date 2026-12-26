@@ -1,5 +1,14 @@
 # Project handoff
 
+## Lite 0.19 (19) and hosted 0.19.0
+
+Base b645990. Owner confirmed folder browsing and gallery trash on 0.18. The 0.19 APK uses the same signer. Verify upgrade, QR and signed resume via Android 16 CI. Never infer physical gesture, projection, clipboard, contact mutation or call behavior from mock tests.
+
+- The top Android batch action requests normal runtime grants. Notification listener, special file access, contact writing and accessibility are distinct. RemoteTouch only dispatches a gesture with a recent frame ticket, an approved session, a matching full-display capture size (API 34+) and unlocked screen. No window content retrieval. Lock, idle timeout and Stop end capture. Keep projection consent. See https://developer.android.com/media/grow/media-projection and https://developer.android.com/reference/android/accessibilityservice/AccessibilityService#dispatchGesture(android.accessibilityservice.GestureDescription,android.accessibilityservice.AccessibilityService.GestureResultCallback,android.os.Handler) .
+- ContactBook pages 60 contacts per directory query. Session keys bind single raw contacts and a version assertion protects writes. Test synced and read-only providers with disposable fixtures. Portrait uploads use 320px JPEG. Only approved tools requests allow up to 96 KiB. Other request limits stay unchanged.
+- SharedTree resumes primary shared storage by opt-in with fresh IDs. Only indexed files can be trashed. No permanent deletion fallback. SAF remains read-only. Clipboard sampling requires focus, a connected approved phone, opt-in and text under the limit. No background clipboard capture.
+- Verify device controls on a physical iPhone 7. Test screen prompt → first frame, portrait and landscape touch alignment, settings sliders, home edge flings, cold launcher, nested folders, long filenames and cancel/stop paths. Carrier audio stays on Android. No native Swift or Worker change.
+
 ## Lite 0.18 (18) and hosted 0.18.0
 
 Based on c9e84cd. Use the 0.16 signing identity. Upgrade without clearing storage. The signed web session is still required for phone tools. No credentials or personal test data belong in this repo.
