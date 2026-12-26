@@ -2,7 +2,7 @@
 
 ![JX Connect — Android and iPhone on one local network](docs/images/banner-en.webp)
 
-<p align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk"><strong>Download Android Lite</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>Open on iPhone</strong></a>　·　<a href="docs/RELEASES.md">Releases</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">Suggest an idea</a></p>
+<p align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-SMS-Inbox-0.20.apk"><strong>Download Android Lite</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>Open on iPhone</strong></a>　·　<a href="docs/RELEASES.md">Releases</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">Suggest an idea</a></p>
 
 # JX Connect
 
@@ -16,11 +16,11 @@ The Android phone runs a local HTTPS server. The iPhone uses an installable web 
 
 | Get the software | Where it runs |
 | --- | --- |
-| [Android Lite 0.20](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk) | Signed APK for the phone with the SIM. [Check the SHA-256 digest](docs/RELEASES.md). |
+| [Android Lite 0.20](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-SMS-Inbox-0.20.apk) | Signed APK for the phone with the SIM. [Check the SHA-256 digest](docs/RELEASES.md). |
 | [iPhone web app 0.20.0](https://jx3.ir/connect/) | Open in Safari. Add to the Home Screen for a separate app window. |
-| [Windows USB installer](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup-0.20-Windows.zip) | Optional utility for installing the APK from a PC. Disable USB debugging afterwards. |
-| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup.exe) | Windows x64 · Android + Windows |
-| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Connect.exe) | Rust · WebView2 · [Setup](docs/RELEASES.md) |
+| [Windows USB installer](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-Setup-0.20-Windows.zip) | Optional utility for installing the APK from a PC. Disable USB debugging afterwards. |
+| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-Setup.exe) | Windows x64 · Android + Windows |
+| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-Connect.exe) | Rust · WebView2 · [Setup](docs/RELEASES.md) |
 
 1. **Start sharing.** Install Lite on Android, grant SMS read access and start sharing. Connect both phones to one network. For a hotspot, enter the **Router** address shown in the iPhone’s Wi-Fi details.
 2. **Verify your Android phone.** Scan **QR 1** with the iPhone Camera. The initial setup page uses HTTP. Compare the certificate fingerprint with the value displayed on Android. Stop if they differ. Install the matching profile under Settings → General → VPN & Device Management. Enable trust under General → About → Certificate Trust Settings.

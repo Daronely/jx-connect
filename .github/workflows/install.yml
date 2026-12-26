@@ -15,7 +15,7 @@ jobs:
         run: |
           curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk -o inbox.apk
           echo "a418057bcaa27d41c9a2c4b564e1c6dfb6bbc6f3d803076f727e1d3de9af8e3c  inbox.apk" | sha256sum --check
-          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk -o update.apk
+          curl -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-SMS-Inbox-0.20.apk -o update.apk
           echo "da12998b1584d00080d1f1875cad360b44c2194468c47ee331d7702b0b99ce9e  update.apk" | sha256sum --check
       - run: python3 -m pip install zxing-cpp Pillow cryptography
       - name: Enable emulator acceleration

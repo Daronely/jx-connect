@@ -2,6 +2,8 @@
 
 ## Lite 20, web 0.20.0, Rust desktop preview
 
+Use the **v0.20.1 distribution**. The installer from [run 51941032741](https://github.com/Daronely/jx-connect/actions/runs/51941032741) supersedes the first installer, whose navigation guard could block NavigateToString. The Windows runner launches the actual installer and checks the embedded button before packaging. Keep the 0.20.0 client and APK unchanged. Emulator 51940482538 passed on the release APK including PC enrollment and revocation and screen-off HTTP over TLS. Production site 0.20.0 matched 14 local files, fresh Chromium and cached offline load passed, WebKit online restart passed.
+
 The signed APK has the same certificate as 19. The two Rust MSVC builds are from e6e93c8, Actions run 51939410566. Run cargo build --release --locked in windows/rust on Windows. The GNU cross build needs WebView2Loader.dll and is excluded from releases. Use the MSVC artifacts. The companion loads the hosted PWA with its own WebView2 profile and no native script interface. Setup only accepts fixed install modes. Keep the GitHub asset names stable and require SHA-256 metadata.
 
 Invite a PC for 120 seconds after the phone is saved. /pc-offer, /pc-challenge and /pc-resume use independent SPKI storage, challenges and a session bearer. Both share feature grants and server-side browsing state. Concurrent navigation may invalidate a previous selection. Test revocation and two active clients. The foreground camera requires tapping the Android notification. Stopping and screen locking should close it. Never synthesize projection consent. Check device-specific TelecomManager behavior with both SIMs. An explicit Send tap with the inline tariff notice now confirms SMS. Do not add send-on-enter or automatic retries.

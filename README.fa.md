@@ -2,7 +2,7 @@
 
 ![اتصال اندروید و آیفون روی یک شبکه با JX Connect](docs/images/banner-fa.webp)
 
-<p dir="rtl" align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk"><strong>دانلود برنامهٔ اندروید</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>باز کردن روی آیفون</strong></a>　·　<a href="docs/SMS-FA.md">راهنمای نصب</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">پیشنهاد قابلیت</a></p>
+<p dir="rtl" align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-SMS-Inbox-0.20.apk"><strong>دانلود برنامهٔ اندروید</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>باز کردن روی آیفون</strong></a>　·　<a href="docs/SMS-FA.md">راهنمای نصب</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">پیشنهاد قابلیت</a></p>
 
 <div dir="rtl">
 
@@ -18,11 +18,11 @@
 
 | دریافت | کاربرد |
 | --- | --- |
-| [اندروید لایت ۰٫۲۰](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk) | فایل امضاشدهٔ APK را روی گوشی سیم‌کارت‌دار نصب کن. [بررسی اصالت فایل](docs/RELEASES.md) |
+| [اندروید لایت ۰٫۲۰](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-SMS-Inbox-0.20.apk) | فایل امضاشدهٔ APK را روی گوشی سیم‌کارت‌دار نصب کن. [بررسی اصالت فایل](docs/RELEASES.md) |
 | [وب‌اپ آیفون ۰٫۲۰٫۰](https://jx3.ir/connect/) | با سافاری باز کن و روی صفحهٔ اصلی بگذار. |
-| [نصب‌کنندهٔ ویندوز](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup-0.20-Windows.zip) | گزینهٔ کمکی برای نصب APK با کابل USB است. بعد از نصب، اشکال‌زدایی USB را خاموش کن. |
-| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup.exe) | Windows x64 · Android + Windows |
-| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Connect.exe) | Rust · WebView2 · [Setup](docs/RELEASES.md) |
+| [نصب‌کنندهٔ ویندوز](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-Setup-0.20-Windows.zip) | گزینهٔ کمکی برای نصب APK با کابل USB است. بعد از نصب، اشکال‌زدایی USB را خاموش کن. |
+| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-Setup.exe) | Windows x64 · Android + Windows |
+| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-Connect.exe) | Rust · WebView2 · [Setup](docs/RELEASES.md) |
 
 ۱. **اشتراک را شروع کن.** در اندروید مجوز خواندن پیامک را بده و اشتراک را روشن کن. هر دو گوشی را به یک شبکه وصل کن. اگر از هات‌اسپات اندروید استفاده می‌کنی، نشانی **Router** را از جزئیات وای‌فای آیفون بردار و در برنامهٔ اندروید وارد کن.
 
