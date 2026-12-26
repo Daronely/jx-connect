@@ -30,6 +30,10 @@ jobs:
             if ($LASTEXITCODE -or ($dll -match 'WebView2Loader.dll')) { throw "Unexpected dependencies" }
             Get-FileHash $file
           }
+      - name: Launch setup and verify its embedded installer controls
+        working-directory: windows/rust/target/release
+        shell: powershell
+        run: '& ../../check-ui.ps1 -file JX-Setup.exe'
       - uses: actions/upload-artifact@v4
         with:
           name: JX-Windows-x64

@@ -39,9 +39,13 @@ fn main() {
     let proxy = events.create_proxy();
     let busy = Arc::new(AtomicBool::new(false));
     let guard = busy.clone();
+    // WebView2 NavigateToString can report a data: URL even though
+    // Source later becomes about:blank. Only accept the first embedded
+    // document. No second navigation may reach the installer IPC.
+    let initial = std::cell::Cell::new(true);
     let view = wry::WebViewBuilder::new()
         .with_html(include_str!("../../setup.html"))
-        .with_navigation_handler(|s| s == "about:blank")
+        .with_navigation_handler(move |_| initial.replace(false))
         .with_new_window_req_handler(|_, _| wry::NewWindowResponse::Deny)
         .with_ipc_handler(move |request| {
             let mode = request.into_body();
