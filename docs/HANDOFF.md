@@ -1,5 +1,16 @@
 # Project handoff
 
+## Post-0.19 field report and next work
+
+No runtime changes in this documentation update. [History](../history.md)
+records successful automatic preview after Android consent and successful
+touch after enabling the iPhone switch. The Android checkmark mismatch needs
+diagnosis. [Next work](../future.md) covers Android polish first, then screen
+modes, the camera shutter, calls, contacts, files, clipboard and the proposed
+Rust Windows client. Treat Windows carrier audio as unverified. The owner
+confirmed folder browsing and gallery trash on 0.18. The signed 0.18 → 0.19
+upgrade passed [Android 16 CI](https://github.com/Daronely/jx-connect/actions/runs/51916787576).
+
 ## Lite 0.19 (19) and hosted 0.19.0
 
 Base b645990. Owner confirmed folder browsing and gallery trash on 0.18. The 0.19 APK uses the same signer. Verify upgrade, QR and signed resume via Android 16 CI. Never infer physical gesture, projection, clipboard, contact mutation or call behavior from mock tests.

@@ -1,5 +1,32 @@
 # Working on JX Connect
 
+## Resume from Lite 0.19 and web 0.19.0
+
+Before editing, check the branch, GitHub release and hosted version. The last verified
+application baseline is [e0a7d00](https://github.com/Daronely/jx-connect/commit/e0a7d009dd1f4b48b24bfccca91a5910698fe4ab).
+A later documentation commit does not indicate a new APK or site deployment.
+
+1. Read [history.md](history.md) for the owner's latest device results, then
+   [future.md](future.md) for the prioritized backlog and acceptance checks.
+   A backlog entry is a plan. Only implement the scope requested in the active task.
+2. When asked to resume the next update, start with the Android launcher icon,
+   system bar insets and stale permission indicators. The exact unchecked
+   permission is ambiguous. Compare Android grants, saved preferences, live
+   service state and UI after returning from Settings before choosing a fix.
+3. Preserve the working automatic first frame and optional touch switch.
+   The owner confirmed both after approving full-screen capture. Improve
+   view-only quality and interactive latency separately. Keep projection consent,
+   the approved-session gate, gesture tickets and the visible stop control.
+4. The proposed Rust Windows companion is separate from the current USB installer.
+   Treat bidirectional carrier audio over Windows as a feasibility test.
+   A successful VoIP call does not demonstrate access to SIM audio.
+5. For each shipped milestone, update [history.md](history.md), [technical handoff](docs/HANDOFF.md)
+   and completed items in [future.md](future.md). Keep Persian setup and README
+   links current. Record tests, device reports and deployment state separately.
+   Documentation-only work should not trigger a new app version or deployment.
+6. Preserve [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY.md).
+   This is a custom source-available license. Do not label it MIT or Apache-2.0.
+
 ## Navigation preference
 
 Swipe right (finger moves from left to right, increasing clientX) to go back in both Persian and English, including messages, calls, gallery, device and notifications. Never reverse this for RTL. Preserve vertical scrolling, sliders, pinch zoom and draft confirmation.
@@ -19,7 +46,7 @@ Defer VPN, files, gallery and calls unless the user reopens that scope.
 
 ## 0.12 owner-approved changes
 
-Start with the 0.12 handoff. Keep the approved browser and signed-resume gates for phone APIs. The owner requested persistent feature choices for that browser. Clear its grants on forget, keep session credentials ephemeral, and check runtime permissions. Lite supports optional recent calls, audio controls and active notifications from selected apps or an explicitly enabled all-apps mode. Never auto-grant listener access. Telegram text mirroring is an explicit exception to the older privacy defaults below, only when separately enabled for the paired personal bot. Keep filtering, confirmation and email privacy intact. Never put real payloads into tests or logs. Run the Lite unit suite and node protocol/tests/relay.mjs too.
+Consult the historical 0.12 handoff for these gates. Keep the approved browser and signed-resume gates for phone APIs. The owner requested persistent feature choices for that browser. Clear its grants on forget, keep session credentials ephemeral, and check runtime permissions. Lite supports optional recent calls, audio controls and active notifications from selected apps or an explicitly enabled all-apps mode. Never auto-grant listener access. Telegram text mirroring is an explicit exception to the older privacy defaults below, only when separately enabled for the paired personal bot. Keep filtering, confirmation and email privacy intact. Never put real payloads into tests or logs. Run the Lite unit suite and node protocol/tests/relay.mjs too.
 
 ## 0.5 changes
 
@@ -30,7 +57,7 @@ the direct fallback. Run python protocol/tests/hosted.py for Chromium with synth
 Keep sw.js, update.js, version.json and index.html versions synchronized. The owner
 reported a successful real SMS send on 0.4. Recheck new versions separately.
 
-## Known working baseline
+## Historical 0.4 baseline
 
 - The user reported a successful connection over the Android 16 phone's hotspot
   after enabling certificate trust on the iPhone. They also received an email alert.
@@ -47,6 +74,8 @@ reported a successful real SMS send on 0.4. Recheck new versions separately.
 | Change | Start here |
 | --- | --- |
 | Standalone APK, permissions, QR and sharing controls | `android/lite/src/main/java/org/jxconnect/SmsInboxActivity.java` and sibling `HotspotAddress.java` |
+| Screen preview and optional gestures | Lite `MirrorService.java`, `ScreenConsent.java`, `RemoteTouch.java`, `web/phone.js` |
+| Calls, contact writes and file browsing | Lite `PhoneActions.java`, `CallLines.java`, `ContactBook.java`, `SharedTree.java`, `LocalTools.java` |
 | Compose launcher | `android/app/src/main/java/org/jxconnect/InboxActivity.kt` |
 | Shared Android HTTPS server and certificate | `android/app/src/main/java/org/jxconnect/InboxHost.kt` and sibling `InboxIdentity.kt` |
 | Direct read-only Safari fallback | `android/app/src/main/assets/inbox.html` |
@@ -72,7 +101,8 @@ implementation once and build both variants. Check Lite separately for UI change
 3. Scan the current QR 2. It carries a private local URL in the fragment of
    `https://jx3.ir/connect/`. The hosted client contacts Android directly over
    HTTPS. Restarting sharing changes session credentials and can change the port.
-   Rescan QR 2 after restart. A new session alone does not require reinstalling the CA.
+   Try signed resume from the same saved browser first. Rescan QR 2 only when
+   pairing is needed. A new session alone does not require reinstalling the CA.
 4. For connection failures test the direct Android inbox. If it works, inspect
    hosted client version, origin, preflight and Safari behavior. Otherwise check
    reachability, full trust and certificate IP SAN. HTTP 403 suggests stale or
@@ -112,7 +142,9 @@ Use JDK 17, Gradle 8.9, Android SDK 35 and build-tools 34.0.0 as in
 
 ```sh
 node protocol/tests/inbox-web.cjs
-gradle -p android :lite:assembleDebug
+node protocol/tests/relay.mjs
+python protocol/tests/hosted.py
+gradle -p android :lite:testDebugUnitTest :lite:assembleDebug
 gradle -p android :app:testDebugUnitTest :app:assembleDebug
 git diff --check
 ```

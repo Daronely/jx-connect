@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 326" width="1120" height="326" role="img" aria-labelledby="name desc">
+<title id="name">JX Connect</title>
+<desc id="desc">Android and iPhone exchange messages directly over local Wi-Fi.</desc>
+<defs>
+  <linearGradient id="base" x2="1" y2=".55"><stop stop-color="#081528"/><stop offset=".68" stop-color="#10284b"/><stop offset="1" stop-color="#132047"/></linearGradient>
+  <radialGradient id="b"><stop stop-color="#2475fb" stop-opacity=".55"/><stop offset="1" stop-color="#2868ff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="a"><stop stop-color="#12ddc9" stop-opacity=".25"/><stop offset="1" stop-color="#24dbc2" stop-opacity="0"/></radialGradient>
+  <linearGradient id="panel" x2=".6" y2="1"><stop stop-color="#305176"/><stop offset="1" stop-color="#0c1c39"/></linearGradient>
+  <linearGradient id="ink"><stop stop-color="#65f6d1"/><stop offset="1" stop-color="#70c6ff"/></linearGradient>
+  <clipPath id="canvas"><rect width="1120" height="326" rx="28"/></clipPath>
+  <g id="phone">
+    <rect x="-70" y="-119" width="140" height="238" rx="26" fill="#07152d" stroke="#a6cef7" stroke-width="2"/>
+    <rect x="-64" y="-113" width="128" height="226" rx="21" fill="url(#panel)"/>
+    <rect x="-21" y="-104" width="42" height="6" rx="3" fill="#081731"/>
+    <rect x="-19" y="101" width="38" height="4" rx="2" fill="#a7c4db"/>
+  </g>
+  <g id="message">
+    <path d="M0 14Q0 0 14 0H71Q85 0 85 14V29Q85 43 71 43H19L6 51V41Q0 38 0 29Z"/>
+    <path d="M15 16H66M15 27H49" fill="none" stroke="#143254" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</defs>
+<g clip-path="url(#canvas)">
+  <rect width="1120" height="326" fill="url(#base)"/>
+  <ellipse cx="989" cy="230" rx="380" ry="344" fill="url(#b)"/>
+  <ellipse cx="640" cy="31" rx="350" ry="260" fill="url(#a)"/>
+  <g fill="none" stroke="#91c8ff" opacity=".12">
+    <circle cx="812" cy="163" r="232"/><circle cx="812" cy="163" r="266"/><circle cx="812" cy="163" r="316"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <circle cx="67" cy="74" r="6" fill="#64ecc8"/>
+    <text x="86" y="81" font-size="19" font-weight="700" fill="#9bdcef" letter-spacing="3">ANDROID + iPHONE</text>
+    <text x="55" y="176" font-size="79" letter-spacing="-4" font-weight="700" fill="#f3f8ff">JX <tspan fill="url(#ink)">Connect</tspan></text>
+    <text x="61" y="237" font-size="27" fill="#d4e4fa">Two phones. One local network.</text>
+  </g>
+  <g transform="translate(663 163) rotate(-7)">
+    <use href="#phone"/><use href="#message" x="-51" y="-68" fill="#62edcb"/>
+    <use href="#message" transform="translate(51 1) scale(-1 1)" fill="#b7d8fb"/>
+  </g>
+  <path d="M750 163H874" stroke="#9dedfb" stroke-width="4" stroke-dasharray="1 11" stroke-linecap="round"/>
+  <circle cx="812" cy="163" r="35" fill="#11365a" stroke="url(#ink)" stroke-width="2"/>
+  <path d="M792 158Q812 140 832 158M800 166Q812 155 824 166M808 174Q812 170 816 174" stroke="#94f5e6" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <g transform="translate(961 163) rotate(7)">
+    <use href="#phone"/><use href="#message" transform="translate(51 -68) scale(-1 1)" fill="#88c9ff"/>
+    <use href="#message" x="-51" y="1" fill="#65edcd"/>
+  </g>
+</g>
+</svg>

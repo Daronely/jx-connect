@@ -1,0 +1,24 @@
+# Third-party notices
+
+The [JX Connect License](LICENSE) covers the original project code to the extent the contributors hold the rights. It does not replace any license below.
+
+## Bundled with the web app
+
+| Component | Purpose | License text |
+| --- | --- | --- |
+| [jsQR](https://github.com/cozmo/jsQR) | Decode QR codes on the device | [Apache 2.0](web/LICENSE-jsQR.txt) |
+| [Vazirmatn](https://github.com/rastikerdar/vazirmatn) | Persian typeface | [SIL Open Font License 1.1](web/LICENSE-Vazirmatn.txt) |
+
+Keep the original notices with these files when redistributing the web app.
+
+## Android dependencies
+
+| Component | Role | Upstream license information |
+| --- | --- | --- |
+| ZXing Core | QR generation | [Apache 2.0](https://github.com/zxing/zxing/blob/master/LICENSE) |
+| NanoHTTPD | Local HTTP and HTTPS server | [BSD 3-Clause](https://github.com/NanoHttpd/nanohttpd/blob/master/LICENSE.md) |
+| JmDNS | LAN service discovery | [Apache 2.0](https://github.com/jmdns/jmdns/blob/main/LICENSE) |
+| Bouncy Castle Java | Certificates and cryptography | [Bouncy Castle license](https://www.bouncycastle.org/about/license/) |
+| Kotlin and AndroidX | Android runtime and Compose UI | [Kotlin](https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt) · [AndroidX](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/LICENSE.txt) |
+
+Check [Lite](android/lite/build.gradle.kts) and [Compose](android/app/build.gradle.kts) for pinned dependencies. This is a guide to direct dependencies. Before redistributing a build, review the resolved dependency tree and include applicable transitive licenses and notices.

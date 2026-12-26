@@ -1,0 +1,47 @@
+JX Connect License 1.0
+
+Copyright (c) 2026 Daronely and the respective JX Connect contributors
+
+1. Permission
+
+Each copyright holder grants you permission, free of charge, to use,
+copy, study, modify, build, test and distribute the JX Connect code
+that they license under these terms, in source or binary form, for any
+purpose, including commercial use, subject to the conditions below.
+
+2. Attribution and changes
+
+Keep this license and the applicable copyright notices with distributed
+copies. For binaries, they may appear in the accompanying documentation
+or an accessible notices screen. Clearly identify modified distributions
+as such and credit the original JX Connect project at
+https://github.com/Daronely/jx-connect.
+
+3. No rebranding of the same product
+
+You may not publish, distribute, sell or offer JX Connect, unchanged or
+with only superficial changes, as your own product under a different
+name or brand. Changing only the name, logo, colors, wording, packaging
+or similar presentation is superficial. Attribution alone does not
+permit such a release.
+
+You may maintain clearly identified forks, share builds for testing,
+submit contributions, and distribute the original project with its
+identity and attribution intact. You may publish a substantially modified
+derivative under a different name if you comply with section 2 and do
+not imply endorsement. This license does not restrict independently
+written software that implements similar ideas.
+
+4. Scope
+
+This license covers only material its copyright holders have authority
+to license. Third-party material remains under its own terms. No rights
+to claim affiliation with or endorsement by the project are granted.
+
+5. Disclaimer
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. TO THE EXTENT PERMITTED BY LAW,
+THE AUTHORS AND COPYRIGHT HOLDERS ARE NOT LIABLE FOR CLAIMS, DAMAGES
+OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
