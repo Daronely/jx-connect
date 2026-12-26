@@ -1,5 +1,11 @@
 # Project handoff
 
+## Next work after distribution 0.20.1
+
+Start with the [owner report](../history.md) and [ordered acceptance checks](../future.md#next-windows). The Android-only setup path opens but returns the generic failure. No root cause is established. Trace the phase across `windows/rust/setup.html`, `src/bin/JX-Setup.rs` under the same directory and `install.ps1`. Return sanitized stage codes. Verify a real cable upgrade and compare with the accepted ZIP/CMD fallback. Opening the UI in CI does not exercise USB installation.
+
+Keep client installation independent from Android setup. Plan USB-assisted certificate enrollment and LAN discovery, then a desktop-specific Android client and a separately permissioned Windows host. iPhone needs a single two-device header and device-specific controls. Carrier audio depends on proving bidirectional HFP access first. This entry records plans only.
+
 ## Lite 20, web 0.20.0, Rust desktop preview
 
 Use the **v0.20.1 distribution**. The installer from [run 51941032741](https://github.com/Daronely/jx-connect/actions/runs/51941032741) supersedes the first installer, whose navigation guard could block NavigateToString. The Windows runner launches the actual installer and checks the embedded button before packaging. Keep the 0.20.0 client and APK unchanged. Emulator 51940482538 passed on the release APK including PC enrollment and revocation and screen-off HTTP over TLS. Production site 0.20.0 matched 14 local files, fresh Chromium and cached offline load passed, WebKit online restart passed.
