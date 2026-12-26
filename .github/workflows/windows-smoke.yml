@@ -17,6 +17,8 @@ jobs:
           Add-Type -AssemblyName UIAutomationClient
           Add-Type -AssemblyName UIAutomationTypes
           $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/Daronely/jx-connect/releases/tags/v0.20.0'
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--force-renderer-accessibility --disable-gpu'
+          $failures = @()
           foreach ($file in 'JX-Setup.exe','JX-Connect.exe') {
             $asset = @($release.assets | Where-Object name -eq $file)
             if ($asset.Count -ne 1) { throw 'Missing release file' }
@@ -31,7 +33,7 @@ jobs:
             $process = Start-Process -FilePath (Resolve-Path $file).Path -PassThru
             try {
               $found = $false
-              for ($i=0; $i -lt 35; $i++) {
+              for ($i=0; $i -lt 18; $i++) {
                 Start-Sleep 1
                 $process.Refresh()
                 if ($process.HasExited) { throw "Early exit $file" }
@@ -39,6 +41,10 @@ jobs:
                 try {
                   $root = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
                   $nodes = $root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+                  if ($i -eq 12) {
+                    Write-Output "Root $($root.Current.ClassName) $($nodes.Count) controls for $file"
+                    $nodes | Group-Object { $_.Current.ControlType.ProgrammaticName } | Format-Table Name, Count
+                  }
                   foreach ($node in $nodes) {
                     $label = $node.Current.Name
                     if (($file -eq 'JX-Setup.exe' -and $label -match '\u0641\u0642\u0637 \u0648\u06cc\u0646\u062f\u0648\u0632') -or
@@ -47,12 +53,20 @@ jobs:
                       break
                     }
                   }
-                } catch { continue }
+                } catch {
+                  if ($i -eq 12) { Write-Output $_.Exception.GetType().Name }
+                  continue
+                }
                 if ($found) { break }
               }
-              if (!$found) { throw "Window opened but expected UI inaccessible for $file" }
+              if (!$found) {
+                $failures += $file
+                Write-Output "No matching element. Window handle $($process.MainWindowHandle)"
+                continue
+              }
               Write-Output "Verified $file startup and expected controls"
             } finally {
               if (!$process.HasExited) { Stop-Process -Id $process.Id -Force }
             }
           }
+          if ($failures.Count) { throw "UI not visible in $failures" }
