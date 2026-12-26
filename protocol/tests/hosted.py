@@ -47,8 +47,18 @@ def phone(url, options):
             tools_seen.append(op)
             if op=='lines':
                 return {'data':dict(status='ok',lines=[dict(id='line2',label='SIM 2')])}
+            if op=='trash':
+                assert req.get('id')=='0'
+                return {'data':{'status':'cancelled'}}
+            if op=='callControl':
+                assert req.get('token')=='synthetic' and req.get('action')=='answer'
+                return {'data':{'status':'submitted'}}
             if op=='browse':
                 assert req['tree']=='folder'
+                if req.get('offset')==1:
+                    return {'data':dict(status='ok',append=True,depth=1,offset=1,more=False,rows=[dict(id='na',name='unavailable.pdf',size=-1,folder=False,available=False)])}
+                if req.get('dir')=='docs':
+                    return {'data':dict(status='ok',append=True,depth=1,offset=0,more=True,rows=[dict(id='abc',name='example.txt',size=3,folder=False,available=True)])}
                 root=req.get('dir') in ('root','up')
                 return {'data':dict(status='ok',depth=0 if root else 1,offset=0,more=False,rows=[dict(id='docs',folder=True,name='Docs')] if root else [dict(id='abc',name='example.txt',size=3,folder=False,available=True),dict(id='na',name='unavailable.pdf',size=-1,folder=False,available=False)])}
             if op=='prepare':
@@ -93,12 +103,17 @@ def phone(url, options):
         if path=='history':
             return {'data':dict(status='ok',rows=[dict(type=3,date=1234,duration=0,name='Caller',number='+12025550123'),dict(type=2,date=2345,duration=464,name='Outbound'),dict(type=1,date=3456,duration=9,name='Inbound')])}
         if path == 'call':
-            return {'data':{'status':call_status}}
+            return {'data':{'status':call_status,'token':'synthetic' if call_status=='ringing' else None}}
+        if path=='portrait':
+            assert parse_qs(urlsplit(url).query)['id']==['contact-photo']
+            return {'image':True}
         if path == 'gallery':
             offset = int(parse_qs(urlsplit(url).query)['offset'][0])
-            return {'data':[str(i) for i in range(offset, min(offset+48,144))]}
+            assert parse_qs(urlsplit(url).query)['details']==['1']
+            return {'data':[dict(id='0',video=True,trash=True) if i==0 else str(i) for i in range(offset, min(offset+48,144))]}
         if path == 'media':
             params = parse_qs(urlsplit(url).query)
+            if params['id']==['0'] and 'thumb' not in params:return {'video':True}
             if 'thumb' in params:
                 thumbs.append(int(params['id'][0]))
             return {'image': True}
@@ -112,7 +127,7 @@ def phone(url, options):
             public = serialization.load_der_public_key(b64decode(options['body']['key']))
             data = {'status':'pending'}
         elif path == 'contacts':
-            data = [{'name':'مخاطب آزمایشی', 'number':'+989120000000'}, {'name':'Fixture', 'number':'+12025550123'}]
+            data = [{'photo':'contact-photo','name':'مخاطب آزمایشی', 'number':'+989120000000'}, {'name':'Fixture', 'number':'+12025550123'}]
         else:
             assert path == 'inbox'
             headers.update({'X-JX-Local':'jx-12345678-123.local','X-JX-Trusted':'yes' if approved else 'no',
@@ -152,6 +167,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         if (!String(input).startsWith('https://')) return original(input,options);
         const result = await mockPhone(String(input),{headers:options.headers,body:options.body && JSON.parse(options.body)});
         if (!result) throw Error('unavailable');
+        if (result.video) return new Response(new Blob([],{type:'video/mp4'}));
         if (result.image) {
           const canvas = document.createElement('canvas');
           canvas.width = 160;
@@ -346,6 +362,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert not page.is_visible('#castFrame')
     page.click('#panelBack')
     page.click('#notesApp')
+    page.wait_for_selector('#clipFiles .fileDownload')
     page.fill('#noteText','sample')
     page.locator('#noteState',has_text='ذخیره شد').wait_for()
     assert tools_seen.count('write')==1
@@ -353,7 +370,8 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#filesApp')
     page.click('#folderRows .fileRow')
     page.locator('#folderRows',has_text='example.txt').wait_for()
-    assert page.locator('#folderRows .pdf').count()==1
+    page.wait_for_selector('#folderRows .pdf')
+    assert page.locator('#folderRows .fileRow').count()==2
     assert page.locator('#folderRows .fileDownload').last.is_disabled()
     for root in ['#folderRows','#sharedFiles']:
         button=page.locator(root+' .fileDownload').first
@@ -452,6 +470,10 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('[data-page=recentsPane]')
     page.check('#listen')
     page.wait_for_selector('#ring')
+    page.once('dialog',lambda d:d.accept())
+    page.locator('#callActions button').first.click()
+    expect(page.locator('#controlResult')).to_contain_text('ارسال شد')
+    assert tools_seen.count('callControl')==1
     page.evaluate('pollCalls()')
     assert page.locator('#recent li').count() == 1
     call_status = 'idle'
@@ -464,6 +486,14 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.wait_for_selector('#tiles img')
     expect(page.locator('#tiles img')).to_have_count(page.locator('#tiles button').count())
     assert 0 < len(thumbs) <= 18 and max(thumbs)<18, thumbs
+    page.locator('#tiles .videoTile').click()
+    page.wait_for_selector('#trashMedia')
+    page.once('dialog',lambda dialog:dialog.accept())
+    page.click('#trashMedia')
+    expect(page.locator('#progress')).to_contain_text('لغو')
+    assert tools_seen.count('trash')==1
+    page.click('#leave')
+    page.wait_for_selector('#tiles img')
     for loaded in ['۹۶','۱۴۴']:
         page.eval_on_selector('#tiles','node=>node.scrollTop=node.scrollHeight')
         expect(page.locator('#progress')).to_contain_text(loaded)
@@ -656,7 +686,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#identity')
     page.fill('#nickname','نام تازه')
     expect(page.locator('#profileName')).to_have_text('نام تازه')
-    assert page.locator('#profileAvatar .avatar').count()==1
+    page.wait_for_selector('#profileAvatar .avatar img')
     page.click('#saveName')
     expect(page.locator('#heading')).to_have_text('نام تازه')
     page.locator('article').first.click(delay=620)

@@ -57,7 +57,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     fun connected() = SystemClock.elapsedRealtime() - lastRead < 16000
     @Volatile private var contactsAllowed = false
     fun contactsEnabled() = contactsAllowed && context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-    fun allowContacts(value: Boolean) { contactsAllowed = value }
+    fun allowContacts(value: Boolean) { contactsAllowed = value; if(!value) portraits.clear() }
 
     private val secret = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
     val link get() = "https://$ip:$listeningPort/#$secret"
@@ -246,7 +246,10 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
                     else android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,cursor.getLong(0))
                 val id=UUID.randomUUID().toString()
                 media[id]=uri
-                out.put(id)
+                if(request.parameters.containsKey("details")){
+                    out.put(JSONObject().put("id",id).put("video",cursor.getInt(1)==3)
+                        .put("trash",android.os.Build.VERSION.SDK_INT>=30 && approvedSession() && actions!=null))
+                }else out.put(id)
             } while(out.length()<48 && cursor.moveToNext())
         }
         return json(out)
@@ -271,7 +274,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     override fun serve(request: IHTTPSession): Response {
         val route = request.uri
         val webClient = request.headers["origin"] == "https://jx3.ir" &&
-            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call", "/history", "/device", "/audio", "/notices", "/notice-action", "/tools", "/shared-file")
+            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call", "/history", "/device", "/audio", "/notices", "/notice-action", "/tools", "/shared-file", "/portrait")
         val authorized = MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray())
         val authority = request.headers["host"].orEmpty()
         val knownHost = authority == "$ip:$listeningPort" || authority == "$localName:$listeningPort"
@@ -293,14 +296,16 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
                 (request.method==Method.POST && route in setOf("/audio","/notice-action","/tools"))) ->
                 json(actions!!.handle(route,if(request.method==Method.POST) body(request) else JSONObject()))
             webClient && knownHost && request.method==Method.GET && route=="/call" ->
-                result(if (!context.getSharedPreferences("network",0).getBoolean("callsLocal",false)) "off" else if(ringing) "ringing" else "idle")
+                if(approvedSession()&&actions!=null)json(actions!!.handle("/call",JSONObject()))
+                else result(if (!context.getSharedPreferences("network",0).getBoolean("callsLocal",false)) "off" else if(ringing) "ringing" else "idle")
             webClient && knownHost && request.method == Method.GET && route == "/gallery" ->
                 gallery(request)
             webClient && knownHost && request.method == Method.GET && route == "/media" ->
                 mediaResponse(request)
             webClient && route == "/pair" && request.method == Method.POST -> result(pairing.offer(body(request).getString("key")))
             webClient && route == "/reply" && request.method == Method.POST -> reply(request)
-            webClient && route == "/contacts" && request.method == Method.GET && contactsEnabled() -> json(contacts())
+            webClient && route == "/contacts" && request.method == Method.GET && contactsEnabled() -> json(contacts(knownHost&&approvedSession()))
+            webClient && knownHost && route=="/portrait" && request.method==Method.GET -> portrait(request)
             route == "/inbox" && request.method == Method.GET -> {
                 val rows = inbox(webClient && request.headers["x-jx-history"] == "1")
                 lastRead = SystemClock.elapsedRealtime()
@@ -340,14 +345,38 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
         return response
     }
 
-    private fun contacts(): JSONArray {
+    private val portraits=java.util.concurrent.ConcurrentHashMap<String,Long>()
+    private fun portrait(request:IHTTPSession):Response {
+        if(!contactsEnabled()||!approvedSession())return denied()
+        val id=portraits[request.parameters["id"]?.firstOrNull().orEmpty()]?:return denied()
+        val uri=android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI,id)
+        val input=android.provider.ContactsContract.Contacts.openContactPhotoInputStream(context.contentResolver,uri,false)?:return denied()
+        val bitmap=input.use { android.graphics.BitmapFactory.decodeStream(it) }?:return denied()
+        val out=java.io.ByteArrayOutputStream()
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,85,out)
+        bitmap.recycle()
+        val data=out.toByteArray()
+        return newFixedLengthResponse(Response.Status.OK,"image/jpeg",data.inputStream(),data.size.toLong())
+    }
+    fun sharedMedia(key:String):android.net.Uri? = if(galleryAllowed&&approvedSession())media[key] else null
+
+    private fun contacts(includePhotos:Boolean=false): JSONArray {
         val phone = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
         val list = JSONArray()
-        context.contentResolver.query(phone, arrayOf("display_name", "data1"), null, null, "display_name ASC")?.use {
+        context.contentResolver.query(phone, arrayOf("display_name", "data1","contact_id","photo_id"), null, null, "display_name ASC")?.use {
             while (it.moveToNext() && list.length() < 2000) {
                 val number = it.getString(1).orEmpty().replace(Regex("[ ()-]"), "")
                 if (number.matches(Regex("[+]?[0-9]{8,15}")))
-                    list.put(JSONObject().put("name", it.getString(0).orEmpty()).put("number", number))
+                {
+                    val entry=JSONObject().put("name",it.getString(0).orEmpty()).put("number",number)
+                    if(includePhotos&&!it.isNull(3)){
+                        val contact=it.getLong(2)
+                        val key=contact.toString()+"-"+it.getLong(3)
+                        portraits[key]=contact
+                        entry.put("photo",key)
+                    }
+                    list.put(entry)
+                }
             }
         }
         return list

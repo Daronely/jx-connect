@@ -42,7 +42,7 @@ public final class SmsInboxActivity extends Activity {
     }
     private void disconnect(boolean forget) {
         settings().edit().remove("auto").apply();
-        if(forget)settings().edit().remove("dial").remove("flash").remove("notes").remove("controls").apply();
+        if(forget)settings().edit().remove("remoteTrash").remove("callControl").remove("dial").remove("flash").remove("notes").remove("controls").apply();
         if (forget && host != null) host.revoke();
         if(forget || host==null || !host.hasBrowser())java.util.Arrays.fill(grantsNext,false);
         stopHost();
@@ -134,6 +134,19 @@ public final class SmsInboxActivity extends Activity {
           new String[]{Manifest.permission.READ_MEDIA_IMAGES,Manifest.permission.READ_MEDIA_VIDEO,Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED}:
           android.os.Build.VERSION.SDK_INT>=33?new String[]{Manifest.permission.READ_MEDIA_IMAGES,Manifest.permission.READ_MEDIA_VIDEO}:
           new String[]{Manifest.permission.READ_EXTERNAL_STORAGE});
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            boolean direct=settings().getBoolean("remoteTrash",false);
+            button((direct?"✓ ":"○ ")+"انتقال به سطل زباله فقط با تأیید آیفون",()->{
+                settings().edit().putBoolean("remoteTrash",!direct).apply();render(false);
+            });
+            if(direct){
+                label("دسترسی همهٔ فایل‌ها امکان تغییر مستقیم رسانه را می‌دهد. در صورت محدودیت سیستم، درخواست اندروید نمایش داده می‌شود. این مجوز به‌تنهایی مرور پوشه‌ها را فعال نمی‌کند.",14);
+                if(!android.os.Environment.isExternalStorageManager())
+                    button("اجازهٔ مدیریت فایل‌ها",()->specialAccess(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION));
+                if(android.os.Build.VERSION.SDK_INT>=31&&!android.provider.MediaStore.canManageMedia(this))
+                    button("اجازهٔ مدیریت رسانه",()->specialAccess(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA));
+            }
+        }
         label("گوشی و اعلان‌ها",19);
         boolean history=settings().getBoolean("history",false)&&checkSelfPermission(Manifest.permission.READ_CALL_LOG)==0;
         button((history?"✓ ":"○ ")+"۵۰ تماس اخیر",()->{
@@ -164,6 +177,13 @@ public final class SmsInboxActivity extends Activity {
             if(!local)requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},23);
             else setCall(false);
         });
+        if(local){
+            boolean control=settings().getBoolean("callControl",false)&&checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS)==0;
+            button((control?"✓ ":"○ ")+"پاسخ، رد و قطع تماس از آیفون · صدا روی اندروید",()->{
+                if(!control)requestPermissions(new String[]{Manifest.permission.ANSWER_PHONE_CALLS},41);
+                else{settings().edit().remove("remoteTrash").remove("callControl").apply();render(false);}
+            });
+        }
         botLine=new TextView(this);
         botLine.setTextColor(dark?0xffc7dcff:0xff254676);
         panel.addView(botLine);
@@ -173,6 +193,13 @@ public final class SmsInboxActivity extends Activity {
         button((auto?"✓ ":"○ ")+"شروع خودکار برای آیفون ذخیره‌شده",()->{
             settings().edit().putBoolean("auto",!auto).apply();render(false);});
     }
+    private void specialAccess(String action){
+        try{startActivityForResult(new Intent(action,android.net.Uri.parse("package:"+getPackageName())),43);}
+        catch(RuntimeException e){android.widget.Toast.makeText(this,"این تنظیم در دستگاه موجود نیست",1).show();}
+    }
+    @Override protected void onResume(){super.onResume();foreground=this;}
+    @Override protected void onPause(){foreground=null;super.onPause();}
+    static volatile SmsInboxActivity foreground;
     private void setCall(boolean on){
         settings().edit().putBoolean("callsLocal",on).apply();
         SharingService active=SharingService.current;
@@ -433,6 +460,12 @@ public final class SmsInboxActivity extends Activity {
     }
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==43){render(false);return;}
+        if(request==42){
+            LocalTools tools=LocalTools.active();
+            if(tools!=null&&tools.session.equals(pendingSession)&&android.os.Environment.isExternalStorageManager())tools.tree.shareStorage();
+            pendingSession=null;render(false);return;
+        }
         if(request==35){
             LocalTools tools=LocalTools.active();
             if(tools!=null&&tools.session.equals(pendingSession)&&result==RESULT_OK&&data!=null&&data.getData()!=null&&android.provider.DocumentsContract.isTreeUri(data.getData())){
@@ -481,6 +514,10 @@ public final class SmsInboxActivity extends Activity {
             if (service != null) service.restartBot();
             telegram();
             return;
+        }
+        if(code==41){
+            settings().edit().putBoolean("callControl",grants.length>0&&grants[0]==0).apply();
+            render(false);return;
         }
         if(code==36){render(false);return;}
         if(code==31||code==32){
@@ -548,6 +585,16 @@ public final class SmsInboxActivity extends Activity {
             startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class).createScreenCaptureIntent(),34);
         });
         label("دیدن صفحه با مجوز هر بار اندروید است. پس از یک دقیقه بدون درخواست یا هنگام قفل متوقف می‌شود.",14);
+        if(android.os.Build.VERSION.SDK_INT>=30)button("مرور حافظهٔ مشترک تا پایان نشست",()->
+            new android.app.AlertDialog.Builder(this).setTitle("دسترسی به همهٔ فایل‌ها")
+            .setMessage("این مجوز در اندروید می‌ماند. آیفون تأییدشده تا توقف اشتراک می‌تواند پوشه‌ها و فایل‌های حافظهٔ مشترک را بخواند. برای دسترسی محدود، یک پوشه انتخاب کن.")
+            .setNegativeButton("لغو",null).setPositiveButton("اشتراک در این نشست",(dialog,which)->{
+                if(tools!=LocalTools.active())return;
+                if(android.os.Environment.isExternalStorageManager()){tools.tree.shareStorage();render(false);return;}
+                pendingSession=tools.session;
+                try{startActivityForResult(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,android.net.Uri.parse("package:"+getPackageName())),42);}
+                catch(RuntimeException e){pendingSession=null;android.widget.Toast.makeText(this,"از انتخاب پوشه استفاده کن",1).show();}
+            }).show());
         button(tools.tree.stamp().isEmpty()?"اشتراک پوشه با آیفون":"تغییر پوشهٔ مشترک",()->{
             pendingSession=tools.session;
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)

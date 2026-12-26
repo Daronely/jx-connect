@@ -31,6 +31,7 @@ final class PhoneActions implements InboxHost.CompanionActions {
         try {
             if(closed||service.stopped)return new JSONObject().put("status","off");
             switch(route){
+                case "/call":return service.callControl(null);
                 case "/tools":return tools.handle(data);
                 case "/device":return device();
                 case "/history":return history();

@@ -61,7 +61,38 @@ public final class SharingService extends Service {
     }
     private android.telephony.PhoneStateListener calls;
     private volatile boolean ringing;
+    private int callState;
+    private String callToken="";
+    private synchronized void updateCall(int state){
+        if(callState!=state){
+            callState=state;
+            callToken=state==0?"":java.util.UUID.randomUUID().toString();
+        }
+    }
+    synchronized org.json.JSONObject callControl(org.json.JSONObject data)throws Exception{
+        org.json.JSONObject result=new org.json.JSONObject();
+        android.content.SharedPreferences p=getSharedPreferences("network",0);
+        if(stopped||!p.getBoolean("callsLocal",false)||checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE)!=0)
+            return result.put("status","off");
+        boolean allowed=!callToken.isEmpty()&&p.getBoolean("callControl",false)&&checkSelfPermission(android.Manifest.permission.ANSWER_PHONE_CALLS)==0;
+        if(data==null){
+            if(allowed)result.put("token",callToken);
+            return result.put("status",callState==1?"ringing":callState==2?"active":"idle");
+        }
+        result.put("status","blocked");
+        if(!allowed||!callToken.equals(data.optString("token"))||
+            getSystemService(android.telephony.TelephonyManager.class).getCallState()!=callState)return result;
+        String action=data.optString("action");
+        android.telecom.TelecomManager telecom=getSystemService(android.telecom.TelecomManager.class);
+        callToken=java.util.UUID.randomUUID().toString();
+        if(callState==1&&"answer".equals(action))telecom.acceptRingingCall();
+        else if(android.os.Build.VERSION.SDK_INT>=28&&((callState==1&&"reject".equals(action))||(callState==2&&"end".equals(action)))){
+            if(!telecom.endCall())return result;
+        }else return result;
+        return result.put("status","submitted");
+    }
     void monitorCalls(){
+        updateCall(0);
         android.telephony.TelephonyManager tm=getSystemService(android.telephony.TelephonyManager.class);
         ringing=false;
         if(host!=null)host.setRinging(false);
@@ -73,6 +104,7 @@ public final class SharingService extends Service {
             calls=new android.telephony.PhoneStateListener(){
                 public void onCallStateChanged(int state,String number){
                     if(stopped || this!=calls)return;
+                    updateCall(state);
                     ringing=state==android.telephony.TelephonyManager.CALL_STATE_RINGING;
                     InboxHost currentHost=host;
                     if(currentHost!=null)currentHost.setRinging(ringing);

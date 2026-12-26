@@ -24,7 +24,7 @@
   window.closePhonePanel=()=>{
     if(noteChanged&&!saving)saveText();
     clearTimeout(saveTimer);saving=false;waitingScreen=0;
-    folderKey='';folderNames=[];folderRequest++;
+    folderKey='';folderNames=[];folderRequest++;nextOffset=null;
     $('folderRows').replaceChildren();$('voiceLine').replaceChildren();
     $('linePicker').hidden=true;
     linesRevision++;historyRevision++;lastHistory='';
@@ -36,7 +36,7 @@
     stopPreview();
     noteChanged=false;filesKey='';pendingTool=0;toolId++;
     for(const id of ['noteText','dialNumber','callSearch'])$(id).value='';
-    for(const id of ['toolsInfo','noteState','sharedFiles','dialResult','callPeople'])$(id).replaceChildren();
+    for(const id of ['toolsInfo','noteState','clipFiles','sharedFiles','dialResult','callPeople'])$(id).replaceChildren();
     $('noteArea').hidden=$('remoteGrid').hidden=$('viewScreen').hidden=$('stopScreen').hidden=true;
     selectCallPage('recentsPane');
     resetAudio();
@@ -110,7 +110,7 @@
   $('device').onclick=()=>open('device');
   $('noticeApp').onclick=()=>open('notices');
   $('panelBack').onclick=home;
-  $('panelSync').onclick=()=>active==='files'&&folderKey?browse('',folderOffset):window.syncPhone();
+  $('panelSync').onclick=()=>active==='files'&&folderKey?browse('',0):window.syncPhone();
   function pair(label,value,icon){
     const node=element('div','','metric');
     const text=element('span',label);
@@ -374,7 +374,7 @@
         const button=element('button','','glass personLine');
         const label=element('b',c.name||c.number), num=element('small',c.number);
         button.dir=document.documentElement.dir;
-        num.dir='ltr';label.dir='auto';button.append(avatar(c.name||'?'),label,num);
+        num.dir='ltr';label.dir='auto';button.append(avatar(c.name||'?',c.number),label,num);
         button.onclick=()=>pickNumber(c.number);list.append(button);
       }
       start+=50;
@@ -400,6 +400,29 @@
   };
   $('eraseKey').onclick=()=>{number.value=number.value.slice(0,-1);$('dialResult').textContent='';};
   const tool=(op,extra={})=>api('/tools',{op,...extra});
+  window.requestMediaTrash=fields=>tool('trash',fields);
+  let shownToken;
+  window.showCallActions=({status,token})=>{
+    const bar=$('callActions'),result=$('controlResult');
+    if(token===shownToken)return;
+    shownToken=token;
+    bar.replaceChildren();bar.hidden=!token;result.textContent='';
+    if(!token)return;
+    const options=status==='ringing'?[['answer','پاسخ'],['reject','رد تماس']]:[['end','قطع تماس']];
+    for(const [action,label] of options){
+      const b=element('button',tr(label),'primary');
+      b.onclick=async()=>{
+        if(token!==shownToken||!confirm(tr(label)+' · '+tr('صدا روی اندروید می‌ماند.')))return;
+        for(const item of bar.children)item.disabled=true;
+        try{
+          const response=await tool('callControl',{token,action});
+          if(response.status!=='submitted')throw Error();
+          if(shownToken===token)result.textContent=tr('درخواست به اندروید ارسال شد.');
+        }catch{if(shownToken===token)result.textContent=tr('وضعیت تماس را روی اندروید بررسی کن.');}
+      };
+      bar.append(b);
+    }
+  };
   $('dialSubmit').onclick=async()=>{
     const n=ascii(number.value), info=$('dialResult'), epoch=generation;
     const line=$('voiceLine').value, lineName=$('voiceLine').selectedOptions[0]?.textContent||'';
@@ -510,6 +533,20 @@
       button.classList.add('received');
       button.replaceChildren(glyph('tick'));
       state.textContent=tr('دریافت شد');
+      if(navigator.canShare&&navigator.share){
+        const ext=a.download.split('.').pop().toLowerCase();
+        const type=({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',pdf:'application/pdf',txt:'text/plain',mp4:'video/mp4'})[ext]||blob.type;
+        const files=[new File([blob],a.download,{type})];
+        if(navigator.canShare({files})){
+          button.replaceChildren(glyph('share'));
+          button.setAttribute('aria-label',tr('اشتراک فایل')+' '+a.download);
+          button.onclick=async()=>{
+            if(session!==peer||epoch!==generation)return;
+            try{await navigator.share({files});}
+            catch(e){if(e.name!=='AbortError')state.textContent=tr('اشتراک فایل ممکن نشد.');}
+          };
+        }
+      }
     }catch{
       if(epoch===generation){
         state.textContent=tr('دریافت ناموفق بود. دوباره تلاش کن.');
@@ -518,11 +555,19 @@
     }finally{clearTimeout(timeout);button.disabled=false;button.classList.remove('busy');}
   }
   let folderKey='',folderNames=[],folderOffset=0,folderRequest=0;
+  let nextOffset=null;
+  function moreFiles(){
+    if(active==='files'&&nextOffset!==null&&panel.scrollHeight-panel.scrollTop-panel.clientHeight<260)
+      browse('',nextOffset,'',true);
+  }
+  panel.addEventListener('scroll',moreFiles,{passive:true});
   let saveTimer,saving=false,waitingScreen=0;
-  async function browse(dir='',offset=0,label=''){
+  async function browse(dir='',offset=0,label='',append=false){
     if(!folderKey||active!=='files')return;
     const revision=++folderRequest,epoch=generation;
-    $('folderRows').replaceChildren();status.textContent=tr('در حال دریافت…');
+    nextOffset=null;
+    if(!append)$('folderRows').replaceChildren();
+    status.textContent=tr('در حال دریافت…');
     try{
       const d=await tool('browse',{tree:folderKey,dir,offset});
       if(revision!==folderRequest)return;
@@ -533,15 +578,19 @@
       else if(dir)folderNames.push(label);
       $('folderPath').textContent=folderNames.join(' / ')||tr('پوشهٔ مشترک');
       $('folderUp').hidden=!d.depth;
-      $('prevFolder').hidden=!d.offset;$('nextFolder').hidden=!d.more;
-      $('folderRows').replaceChildren(...d.rows.map(fileRow));
+      $('prevFolder').hidden=!!d.append||!d.offset;$('nextFolder').hidden=!d.more;
+      $('folderRows').append(...d.rows.map(fileRow));
+      if(d.append&&d.more&&d.rows.length){
+        nextOffset=d.offset+d.rows.length;
+        requestAnimationFrame(moreFiles);
+      }
       status.textContent=d.rows.length?'':tr('پوشه خالی است.');
-      panel.scrollTop=0;
+      if(!append)panel.scrollTop=0;
     }catch{if(epoch===generation&&revision===folderRequest){folderKey='';status.textContent=tr('دریافت پوشه انجام نشد.');}}
   }
   $('folderUp').onclick=()=>browse('up');
   $('prevFolder').onclick=()=>browse('',Math.max(0,folderOffset-80));
-  $('nextFolder').onclick=()=>browse('',folderOffset+80);
+  $('nextFolder').onclick=()=>nextOffset===null?browse('',folderOffset+80):browse('',nextOffset,'',true);
   $('filesApp').onclick=()=>open('files');
   $('notesApp').onclick=()=>open('notes');
   async function saveText(){
@@ -615,7 +664,8 @@
     const key=JSON.stringify(d.files||[]);
     if(key!==filesKey){
       filesKey=key;
-      $('sharedFiles').replaceChildren(...(d.files||[]).map(fileRow));
+      $('noteAttachments').hidden=!d.files?.length;
+      $(active==='notes'?'clipFiles':'sharedFiles').replaceChildren(...(d.files||[]).map(fileRow));
     }
     $('noteArea').hidden=!d.notes;
     if(!d.notes){clearTimeout(saveTimer);noteChanged=false;$('noteText').value='';$('noteState').textContent=tr('متن مشترک را در تنظیمات اندروید فعال کن.');}
@@ -675,7 +725,7 @@
       const d=await api('/history');
       if($('callsPage').hidden || revision!==historyRevision)return;
       $('historyState').textContent=d.status==='off'?tr('اجازهٔ تماس‌های اخیر را در اندروید فعال کن.'):d.rows?.length?'':tr('تماسی ثبت نشده است.');
-      const signature=JSON.stringify([d.rows,(d.rows||[]).map(r=>r.number&&labelFor(r.number))]);
+      const signature=JSON.stringify([d.rows,(d.rows||[]).map(r=>r.number&&[labelFor(r.number),photos.get(phoneKey(r.number))])]);
       if(signature===lastHistory)return;
       lastHistory=signature;
       const kinds=['',tr('ورودی'),tr('خروجی'),tr('از دست رفته'),tr('پیام صوتی'),tr('ردشده'),tr('مسدود'),tr('پاسخ در دستگاه دیگر')];
@@ -692,6 +742,7 @@
           r.type===3?'M4 5l8 9 8-9M4 12V5h7':'M5 12h14';
         arrow.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>';
         arrow.setAttribute('aria-hidden','true');
+        if(r.number&&photos.has(phoneKey(r.number)))arrow.replaceChildren(avatar(r.name||r.number,r.number));
         item.append(arrow,element('b',(r.number&&labelFor(r.number))||r.name||r.number||tr('ناشناس')),element('small',time(r.date)),
           element('span',[kinds[r.type]||tr('تماس'),duration].filter(Boolean).join(' · ')));
         if(r.type===3)item.classList.add('missed');

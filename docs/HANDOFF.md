@@ -1,5 +1,15 @@
 # Project handoff
 
+## Lite 0.18 (18) and hosted 0.18.0
+
+Based on c9e84cd. Use the 0.16 signing identity. Upgrade without clearing storage. The signed web session is still required for phone tools. No credentials or personal test data belong in this repo.
+
+- GET /gallery?offset=0&details=1 returns id/video/trash records. Older clients keep string IDs. The web viewer reuses the grid blob as a poster, loads the full original to play, and releases URLs on close. No transcoding. Contact photo thumbnails via /portrait require approved contact access. The app keeps photo blobs out of persistent storage.
+- POST /tools trash takes one issued media ID. A separate Android remoteTrash preference allows an IS_TRASHED update with broad storage or media management access. MANAGE_MEDIA alone does not imply write access. Fallback uses MediaStore.createTrashRequest via an activity or notification, with a 90-second request ID for polling. Never hard-delete. Check physical OEM behavior. See https://developer.android.com/training/data-storage/shared/media and https://developer.android.com/training/data-storage/manage-all-files .
+- All-files permission is broad and persists in Android. It does not enable remote browsing by itself. SharedTree requires explicit session sharing, restricts paths to primary shared storage, excludes Android/data and obb, and retains page IDs until navigation. SAF remains available. File size limit 64 MiB. Clipboard lists selected files and uses browser sharing when available.
+- GET /call reports off, idle, ringing or active (off-hook includes dialing). A token only appears with callControl enabled and permission. POST /tools callControl checks state and rotates the token. Android TelecomManager answer/end APIs are deprecated and device-dependent. Test on a single non-emergency call. No support promised for concurrent calls, call waiting, audio relay or background iOS polling.
+- Run both hosted browser suites, Android LAN CI and the tests listed in AGENTS.md. Verify on-device dark cold launch, contact photos, reachability, gallery trash/restore with disposable media, videos, file permission revocation and calls separately. Release outcomes are tracked in the private handoff.
+
 ## Hosted 0.17.3 with Lite 0.16
 
 Keep root scrolling locked in the inbox and scroll within native panels. Ignore bounce offsets, never rewrite the message position for a viewport scroll, and guard outward edge drags on older Safari. Check tall bubbles, both boundaries, glass sliders and the SIM sheet after keyboard dismissal on a real iPhone.

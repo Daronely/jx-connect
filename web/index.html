@@ -9,11 +9,13 @@
 <meta name="theme-color" content="#0d1930" media="(prefers-color-scheme:dark)">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<script src="boot.js?v=0.18.0"></script>
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png?v=0.17.3">
-<link rel="stylesheet" href="style.css?v=0.17.3">
-<script defer src="language.js?v=0.17.3"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.17.3"></script><script defer src="gallery.js?v=0.17.3"></script><script defer src="app.js?v=0.17.3"></script><script defer src="phone.js?v=0.17.3"></script><script defer src="update.js?v=0.17.3"></script>
+<link rel="apple-touch-icon" href="icon.png?v=0.18.0">
+<link rel="stylesheet" href="style.css?v=0.18.0">
+<script defer src="language.js?v=0.18.0"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.18.0"></script><script defer src="gallery.js?v=0.18.0"></script><script defer src="app.js?v=0.18.0"></script><script defer src="phone.js?v=0.18.0"></script><script defer src="update.js?v=0.18.0"></script>
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="symbols">
@@ -83,7 +85,7 @@
 </svg>
 <main>
 <section id="install" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.17.3" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.18.0" alt=""></div>
 <h1>نصب JX Connect</h1>
 <p>پیام‌ها، گالری و هشدار تماس اندروید را روی آیفون ببین.</p>
 <div class="glass steps">
@@ -93,7 +95,7 @@
 <button id="continue" class="primary"><svg aria-hidden="true"><use href="#chevron"/></svg>ادامه در مرورگر</button>
 </section>
 <section id="pair" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.17.3" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.18.0" alt=""></div>
 <h1>اتصال به اندروید</h1>
 <p>هر دو گوشی را به یک وای‌فای وصل کن.</p>
 <details class="glass"><summary>اولین اتصال و نصب گواهی</summary>
@@ -176,7 +178,7 @@
 </div>
 </div>
 <section id="filesPanel" class="transfer" hidden>
-<p id="folderHelp"><svg aria-hidden="true"><use href="#infoIcon"/></svg>در صفحهٔ اصلی اندروید یک پوشه به اشتراک بگذار. هر فایل حداکثر ۶۴ مگابایت.</p>
+<p id="folderHelp"><svg aria-hidden="true"><use href="#infoIcon"/></svg>در اندروید یک پوشه یا حافظهٔ مشترک را انتخاب کن. سقف دانلود هر فایل ۶۴ مگابایت است.</p>
 <div id="directory" hidden>
 <button id="folderUp"><svg aria-hidden="true"><use href="#folder"/></svg>پوشهٔ بالاتر</button>
 <h2 id="folderPath" dir="auto"></h2>
@@ -188,6 +190,7 @@
 </section>
 <section id="notesPanel" class="transfer" hidden>
 <div class="glass"><p id="noteState" role="status"></p>
+<div id="noteAttachments" hidden><h2>فایل‌های انتخابی</h2><div id="clipFiles"></div></div>
 <div id="noteArea" hidden>
 <h2><svg aria-hidden="true"><use href="#keyboardIcon"/></svg>متن مشترک</h2>
 <textarea maxlength="900" rows="7" dir="auto" id="noteText" aria-label="متن مشترک" placeholder="اینجا بنویس یا بچسبان"></textarea>
@@ -219,6 +222,7 @@
 </section>
 <section id="recentsPane">
 <div class="glass callCard"><svg class="appIcon"><use href="#phone"/></svg><b id="callStatus" role="status"></b></div>
+<div id="callActions" hidden></div><p id="controlResult" class="callHelp" role="status"></p>
 <label class="glass">هشدار تماس در این آیفون<input type="checkbox" id="listen"></label>
 <p class="callHelp">برای دریافت هشدار، برنامه را باز نگه دار و به شبکهٔ اندروید وصل بمان.</p>
 <h2>تماس‌های اخیر اندروید</h2>
@@ -261,6 +265,7 @@
 <div class="bar">
 <button class="round" id="leave" aria-label="بازگشت"><svg><use href="#chevron"/></svg></button>
 <div><h2 id="mediaTitle">گالری</h2><p id="progress" role="status"></p></div>
+<button id="trashMedia" hidden class="round" aria-label="انتقال به سطل زباله"><svg><use href="#trashIcon"/></svg></button>
 <button id="reloadMedia" class="round" aria-label="تازه‌سازی گالری"><svg><use href="#refresh"/></svg></button></div>
 <div id="galleryHint" role="status" hidden></div>
 <div id="tiles"><div id="grid"></div></div><div id="preview" hidden></div></section>
@@ -325,7 +330,7 @@
 <button id="ping"><svg aria-hidden="true"><use href="#waves"/></svg>آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="newPair"><svg aria-hidden="true"><use href="#qr"/></svg>اسکن QR جدید</button><button id="disconnect"><svg aria-hidden="true"><use href="#unlinkIcon"/></svg>قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
 
-<h3>JX Connect · 0.17.3</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
+<h3>JX Connect · 0.18.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
 <button id="repair"><svg aria-hidden="true"><use href="#resetIcon"/></svg>تازه‌سازی فایل‌های برنامه</button></div>
 
 <button id="forget"><svg aria-hidden="true"><use href="#trashIcon"/></svg>فراموش کردن دستگاه</button></div></section>

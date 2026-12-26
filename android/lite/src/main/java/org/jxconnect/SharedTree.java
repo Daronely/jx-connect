@@ -6,9 +6,11 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import java.util.*;
+import java.io.File;
+import android.os.Environment;
 import org.json.*;
 
-/** Only IDs issued from a user-selected SAF tree in this session may be opened. */
+/** Only IDs issued from an explicitly shared directory in this session may be opened. */
 final class SharedTree {
     private Uri tree;
     private final Map<String,Uri> files=new HashMap<>();
@@ -16,15 +18,39 @@ final class SharedTree {
     private final ArrayList<String> stack=new ArrayList<>();
     private String stamp="";
     synchronized void set(Uri uri){
-        tree=uri;
+        root=null;tree=uri;
         files.clear();children.clear();stack.clear();
         stamp=uri==null?"":UUID.randomUUID().toString();
         if(uri!=null)stack.add(DocumentsContract.getTreeDocumentId(uri));
     }
     synchronized String stamp(){return stamp;}
-    synchronized Uri file(String id){return files.get(id);}
+    private File root;
+    synchronized void shareStorage(){
+        set(null);
+        if(!Environment.isExternalStorageManager())return;
+        root=Environment.getExternalStorageDirectory();
+        stack.add(root.getAbsolutePath());
+        stamp=UUID.randomUUID().toString();
+    }
+    private boolean visible(File f){
+        if(root==null||!Environment.isExternalStorageManager())return false;
+        try{
+            String path=f.getAbsolutePath(), base=root.getAbsolutePath();
+            if(!path.equals(f.getCanonicalPath())||!f.canRead())return false;
+            if(path.equals(base))return true;
+            if(!path.startsWith(base+"/"))return false;
+            String relative=path.substring(base.length()+1).toLowerCase(Locale.ROOT)+"/";
+            return !relative.startsWith("android/data/")&&!relative.startsWith("android/obb/");
+        }catch(Exception e){return false;}
+    }
+    synchronized Uri file(String id){
+        Uri uri=files.get(id);
+        if(root==null||uri==null)return uri;
+        File f=new File(uri.getPath());
+        return visible(f)&&f.isFile()&&f.length()<=64L*1024*1024?uri:null;
+    }
     synchronized JSONObject browse(ContentResolver resolver,JSONObject data)throws Exception{
-        if(tree==null||!stamp.equals(data.optString("tree")))return new JSONObject().put("status","expired");
+        if((root==null&&tree==null)||stamp.isEmpty()||!stamp.equals(data.optString("tree")))return new JSONObject().put("status","expired");
         ArrayList<String> path=new ArrayList<>(stack);
         String action=data.optString("dir");
         if("root".equals(action))path.subList(1,path.size()).clear();
@@ -35,13 +61,32 @@ final class SharedTree {
             path.add(next);
         }
         int offset=Math.max(0,data.optInt("offset"));
-        Uri directory=DocumentsContract.buildChildDocumentsUriUsingTree(tree,path.get(path.size()-1));
+        Uri directory=root!=null?null:DocumentsContract.buildChildDocumentsUriUsingTree(tree,path.get(path.size()-1));
         String[] columns={Document.COLUMN_DOCUMENT_ID,Document.COLUMN_DISPLAY_NAME,Document.COLUMN_MIME_TYPE,Document.COLUMN_SIZE};
         JSONArray rows=new JSONArray();
         boolean more=false;
         Map<String,Uri> nextFiles=new HashMap<>();
         Map<String,String> dirs=new HashMap<>();
-        try(Cursor c=resolver.query(directory,columns,null,null,null)){
+        if(root!=null){
+            File dir=new File(path.get(path.size()-1));
+            String[] names=visible(dir)?dir.list():null;
+            if(names==null)return new JSONObject().put("status","expired");
+            Arrays.sort(names);
+            int index=0;
+            for(String name:names){
+                File f=new File(dir,name);
+                if(!visible(f))continue;
+                if(index++<offset)continue;
+                if(rows.length()==80){more=true;break;}
+                String id=UUID.randomUUID().toString();
+                boolean folder=f.isDirectory();
+                long size=folder?0:f.length();
+                boolean allowed=f.isFile()&&size<=64L*1024*1024;
+                if(folder)dirs.put(id,f.getAbsolutePath());
+                else if(allowed)nextFiles.put(id,Uri.fromFile(f));
+                rows.put(new JSONObject().put("id",id).put("name",name).put("folder",folder).put("size",size).put("available",allowed));
+            }
+        }else try(Cursor c=resolver.query(directory,columns,null,null,null)){
             if(c==null)throw new IllegalStateException();
             if(offset>0)c.moveToPosition(offset-1);
             while(c.moveToNext()){
@@ -55,8 +100,9 @@ final class SharedTree {
                 rows.put(new JSONObject().put("id",id).put("name",c.getString(1)).put("folder",folder).put("size",size).put("available",allowed));
             }
         }
-        stack.clear();stack.addAll(path);children.clear();children.putAll(dirs);
-        files.clear();files.putAll(nextFiles);
-        return new JSONObject().put("status","ok").put("rows",rows).put("offset",offset).put("more",more).put("depth",stack.size()-1);
+        stack.clear();stack.addAll(path);
+        if(offset==0||!action.isEmpty()){children.clear();files.clear();}
+        children.putAll(dirs);files.putAll(nextFiles);
+        return new JSONObject().put("status","ok").put("append",true).put("rows",rows).put("offset",offset).put("more",more).put("depth",stack.size()-1);
     }
 }

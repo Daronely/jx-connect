@@ -102,6 +102,59 @@ final class LocalTools {
             .setTimeoutAfter(45000).setContentIntent(open).build());
         lastPrompt=now;return result("prompt");
     }
+    // Only act on a session-issued gallery ID. Never fall back to permanent deletion.
+    private String trashRequest="",trashItem="",trashState="expired";
+    private long trashUntil;
+    synchronized Uri consumeTrash(String request){
+        if(closed||!trashRequest.equals(request)||!"prompt".equals(trashState)||SystemClock.elapsedRealtime()>trashUntil)return null;
+        trashState="waiting";
+        InboxHost host=service.host;
+        return host==null?null:host.sharedMedia(trashItem);
+    }
+    synchronized void trashResult(String request,boolean accepted){
+        if(trashRequest.equals(request))trashState=accepted?"removed":"cancelled";
+    }
+    private JSONObject trash(JSONObject data)throws Exception{
+        long now=SystemClock.elapsedRealtime();
+        if(data.has("request")){
+            if(!trashRequest.equals(data.optString("request"))||now>trashUntil)return result("expired");
+            return result(trashState);
+        }
+        String id=data.getString("id");
+        InboxHost host=service.host;
+        if(Build.VERSION.SDK_INT<30||host==null||host.sharedMedia(id)==null)return result("off");
+        boolean direct=prefs.getBoolean("remoteTrash",false);
+        boolean manage=Build.VERSION.SDK_INT>=31&&android.provider.MediaStore.canManageMedia(service);
+        if(direct&&(Environment.isExternalStorageManager()||manage)){
+            android.content.ContentValues changes=new android.content.ContentValues();
+            changes.put(android.provider.MediaStore.MediaColumns.IS_TRASHED,1);
+            Uri target=host.sharedMedia(id);
+            if(target==null)return result("expired");
+            try{
+                int count=service.getContentResolver().update(target,changes,null,null);
+                if(count==1)return result("removed");
+            }catch(SecurityException denied){ /* MediaStore consent below */ }
+        }
+        if(now-lastPrompt<3000)return result("wait");
+        lastPrompt=now;
+        trashRequest=UUID.randomUUID().toString();trashItem=id;trashUntil=now+90000;trashState="prompt";
+        Intent i=new Intent(service,TrashConsent.class).putExtra("session",session).putExtra("request",trashRequest);
+        SmsInboxActivity activity=SmsInboxActivity.foreground;
+        if(activity!=null){
+            activity.runOnUiThread(()->{
+                try{activity.startActivity(i);}catch(RuntimeException e){trashResult(i.getStringExtra("request"),false);}
+            });
+            return result("prompt").put("request",trashRequest);
+        }
+        NotificationManager m=service.getSystemService(NotificationManager.class);
+        m.createNotificationChannel(new NotificationChannel("controls","درخواست آیفون",NotificationManager.IMPORTANCE_HIGH));
+        if(!m.areNotificationsEnabled()||m.getNotificationChannel("controls").getImportance()==0)return result("blocked");
+        PendingIntent open=PendingIntent.getActivity(service,81,i,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_CANCEL_CURRENT);
+        m.notify(81,new Notification.Builder(service,"controls").setContentTitle("JX Connect")
+                .setContentText("برای بررسی انتقال یک مورد به سطل زباله لمس کن")
+                .setSmallIcon(android.R.drawable.ic_menu_delete).setAutoCancel(true).setTimeoutAfter(90000).setContentIntent(open).build());
+        return result("prompt").put("request",trashRequest);
+    }
     synchronized JSONObject handle(JSONObject d)throws Exception{
         if(closed||service.stopped)return result("off");
         String op=d.optString("op");
@@ -110,6 +163,8 @@ final class LocalTools {
         boolean flash=permitted("flash",android.Manifest.permission.CAMERA);
         boolean controls=prefs.getBoolean("controls",false);
         switch(op){
+            case "callControl":return service.callControl(d);
+            case "trash":return trash(d);
             case "browse":return tree.browse(service.getContentResolver(),d);
             case "screen":return settings(op);
             case "lines":return result("ok").put("lines",dial?lines.list():new JSONArray()).put("dial",dial);
@@ -155,6 +210,7 @@ final class LocalTools {
         closed=true;tree.set(null);files.clear();note="";ticket=null;phone=null;
         MirrorService.finish(session);
         service.getSystemService(NotificationManager.class).cancel(75);
+        service.getSystemService(NotificationManager.class).cancel(81);
         try{torch(false);}catch(Exception ignored){}
     }
 }

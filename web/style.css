@@ -139,7 +139,7 @@ button svg,button svg *{pointer-events:none}
 }
 .dark #device{background:radial-gradient(ellipse at 16% 80%,#0bafffb8,transparent 55%),radial-gradient(ellipse at 90% 0,#6554de85,transparent 65%),linear-gradient(110deg,#144cd0a3,#142563bb)}
 .deviceArt{position:absolute;inset:0 auto 0 0;width:38%;pointer-events:none}
-.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.17.3) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
+.handset{position:absolute;inset:4% 5% 2% 2%;background:url(device.svg?v=0.18.0) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
 .orb,.orb:after{position:absolute;border-radius:50%;transform:rotate(-28deg);border:1px solid #dcffff78;border-top-color:#fff2}
 .orb{left:-25%;width:150%;top:19%;height:66%;background:linear-gradient(25deg,#9affff44,transparent 48%);box-shadow:0 0 12px #54edff4a}
 .orb:after{content:"";inset:-15% -8%;transform:rotate(2deg);opacity:.55}
@@ -1094,3 +1094,21 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
 #simChoices button[aria-pressed=true]{background:var(--action);color:white;box-shadow:var(--shadow)}
 #simChoices svg{width:21px;height:21px}
 #simChoices svg+span+svg{margin-inline-start:auto}
+
+.avatar img{display:block;width:100%;height:100%;border-radius:inherit;object-fit:cover}
+#grid .videoTile:after{content:'▶';position:absolute;bottom:6px;left:6px;padding:2px 8px;background:#000b;color:white;font:14px/22px system-ui;border-radius:12px;pointer-events:none}
+#trashMedia{color:#ff6579;background:#161927b5}
+.loadingPoster{width:100%;min-height:0;flex:1;object-fit:contain}
+.stage video{background:#050506}
+#callActions{display:flex;gap:10px}
+#callActions button{flex:1;background:#c52c45;color:white}
+#callActions button:first-child:not(:only-child){background:#08764a}
+#pad :is(#erase,#smsPlus){display:grid;place-items:center;background:var(--frost);color:var(--blue);box-shadow:inset 0 0 0 1px var(--line)}
+#pad #smsPlus{font:32px/1 system-ui}
+#folderRows .fileRow{content-visibility:auto;contain-intrinsic-size:auto 68px}
+#hub,#contacts,#callsPage,#accessPanel{overflow-anchor:none;transition:box-shadow .2s ease}
+:is(#hub,#contacts,#callsPage,#accessPanel).topEdge{box-shadow:inset 0 22px 24px -23px var(--blue)}
+:is(#hub,#contacts,#callsPage,#accessPanel).bottomEdge{box-shadow:inset 0 -22px 24px -23px var(--blue)}
+.flow .home #hub.ready .apps,.flow .home #hub .deviceCard{animation:fadeIn .2s ease-out}
+@media(prefers-reduced-motion:reduce){.flow .home #hub.ready .apps,.flow .home #hub .deviceCard{animation:none}}
+.callItem i .avatar{width:37px;height:37px;overflow:hidden}

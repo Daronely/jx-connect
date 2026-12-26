@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="16" android:versionName="0.16">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="18" android:versionName="0.18">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
@@ -23,6 +23,9 @@
  <uses-permission android:name="android.permission.CAMERA"/>
  <uses-feature android:name="android.hardware.camera" android:required="false"/>
  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+ <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS"/>
+ <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
+ <uses-permission android:name="android.permission.MANAGE_MEDIA"/>
  <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
  <application android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="JX Connect">
   <service android:name="org.jxconnect.MirrorService" android:foregroundServiceType="mediaProjection" android:exported="false"/>
@@ -33,6 +36,7 @@
   <receiver android:name="org.jxconnect.AlertReceiver" android:permission="android.permission.BROADCAST_SMS" android:exported="true">
    <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED"/></intent-filter>
   </receiver>
+  <activity android:name="org.jxconnect.TrashConsent" android:exported="false" android:excludeFromRecents="true"/>
   <activity android:name="org.jxconnect.ScreenConsent" android:exported="false" android:excludeFromRecents="true"/>
   <activity android:name="org.jxconnect.SmsInboxActivity" android:exported="true">
    <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>

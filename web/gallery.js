@@ -1,12 +1,31 @@
 'use strict';
 
-// Android returns pages of opaque IDs, without a total or media metadata.
+// Android returns pages of opaque IDs, with optional media flags.
 // Only attach buttons and thumbnail blobs for rows intersecting the viewport.
 function setupGallery() {
   const panel = $('library'), tiles = $('tiles'), grid = $('grid'), box = $('preview');
   const progress = $('progress'), hint = $('galleryHint');
   const visible = new Map();
-  const ids = [];
+  const ids = [], details=new Map(), trash=$('trashMedia');
+  let trashPoll;
+  async function remove(id,owner,request){
+    if(owner!==viewer)return;
+    if(!request&&!confirm(tr('این مورد به سطل زبالهٔ اندروید منتقل شود؟')))return;
+    trash.disabled=true;
+    try{
+      const d=await window.requestMediaTrash(request?{request}:{id});
+      if(owner!==viewer)return;
+      if(d.status==='removed'){showLibrary();return;}
+      if(d.status==='prompt'||d.status==='waiting'){
+        progress.textContent=tr('منتظر تأیید اندروید؛ اعلان را باز کن.');
+        trashPoll=setTimeout(()=>remove(id,owner,request||d.request),1600);
+        return;
+      }
+      if(d.status!=='cancelled')throw Error();
+      progress.textContent=tr('درخواست لغو شد.');
+    }catch{if(owner===viewer)progress.textContent=tr('حذف تأیید نشد. گالری را تازه کن.');}
+    if(owner===viewer)trash.disabled=false;
+  }
   let listing, viewer, frame, complete, reading, failed, scrollPosition = 0;
   let stride = 0, columns = 3, scrolling;
   const gap = 4;
@@ -37,10 +56,13 @@ function setupGallery() {
     status();
     const timeout = setTimeout(()=>owner.abort(),15000);
     try {
-      const page = await (await media('/gallery?offset='+ids.length,owner)).json();
+      const page = await (await media('/gallery?offset='+ids.length+'&details=1',owner)).json();
       if (listing !== owner) return;
-      if (!Array.isArray(page) || page.length > 48 || page.some(id=>typeof id !== 'string')) throw Error();
-      ids.push(...page);
+      if (!Array.isArray(page) || page.length > 48 || page.some(d=>typeof d!=='string'&&typeof d?.id!=='string')) throw Error();
+      for(const d of page){
+        if(typeof d==='string')ids.push(d);
+        else{details.set(d.id,d);ids.push(d.id);}
+      }
       complete = page.length < 48;
     } catch {
       if (listing === owner) failed = true;
@@ -112,6 +134,10 @@ function setupGallery() {
       if (!visible.has(i)) {
         const button = element('button','');
         button.setAttribute('aria-label',tr('باز کردن مورد ')+number(i+1));
+        if(details.get(ids[i])?.video){
+          button.classList.add('videoTile');
+          button.setAttribute('aria-label',tr('ویدیو ')+number(i+1));
+        }
         button.onclick = ()=>open(i);
         grid.append(button);
         visible.set(i,{button});
@@ -129,6 +155,7 @@ function setupGallery() {
     if (bottom >= grid.offsetHeight - stride) nextPage();
   }
   function closeFile() {
+    clearTimeout(trashPoll);trash.hidden=true;trash.onclick=null;
     if (viewer) {
       viewer.abort();
       viewer = null;
@@ -151,7 +178,7 @@ function setupGallery() {
     cancelAnimationFrame(frame);
     frame = 0;
     clearTiles();
-    ids.length = 0;
+    ids.length = 0;details.clear();
     scrollPosition = stride = 0;
     complete = reading = failed = false;
     closeFile();
@@ -171,6 +198,14 @@ function setupGallery() {
   async function open(index) {
     if (viewer || !listing) return;
     const controller = viewer = new AbortController();
+    const id=ids[index],info=details.get(id);
+    trash.disabled=false;trash.hidden=!info?.trash;trash.onclick=()=>remove(id,controller);
+    const preview=visible.get(index)?.url;
+    let poster;
+    if(info?.video&&preview){
+      poster=preview;visible.get(index).url=null;
+      controller.signal.addEventListener('abort',()=>URL.revokeObjectURL(poster));
+    }
     scrollPosition = tiles.scrollTop;
     clearTiles();
     tiles.hidden = $('reloadMedia').hidden = hint.hidden = true;
@@ -179,6 +214,10 @@ function setupGallery() {
     $('mediaTitle').textContent = tr('مورد ')+number(index+1);
     progress.textContent = '';
     box.textContent = tr('در حال دریافت فایل…');
+    if(poster){
+      const img=new Image();img.src=poster;img.className='loadingPoster';img.alt='';
+      box.prepend(img);
+    }
     try {
       const blob = await (await media('/media?id='+encodeURIComponent(ids[index]),controller)).blob();
       if (controller.signal.aborted) return;
@@ -194,7 +233,16 @@ function setupGallery() {
       $('mediaTitle').textContent = (video?tr('ویدیو '):tr('عکس '))+number(index+1);
       progress.textContent = blob.size < 1048576 ? number(Math.ceil(blob.size/1024))+tr(' کیلوبایت') :
         (blob.size/1048576).toLocaleString(locale,{maximumFractionDigits:1})+tr(' مگابایت');
-      if (video) file.controls = file.playsInline = true;
+      if (video){
+        file.controls=file.playsInline=true;
+        file.preload='metadata';
+        if(poster)file.poster=poster;
+        else media('/media?thumb=1&id='+encodeURIComponent(id),controller).then(r=>r.blob()).then(b=>{
+          if(controller.signal.aborted)return;
+          file.poster=URL.createObjectURL(b);
+          controller.signal.addEventListener('abort',()=>URL.revokeObjectURL(file.poster));
+        }).catch(()=>{});
+      }
       else {
         file.alt = $('mediaTitle').textContent;
         file.onload = () => {
@@ -251,6 +299,20 @@ function setupGallery() {
     control(tr('چرخش ۹۰ درجه'),'rotateIcon',()=>{ turns = (turns+1)%4; change(); });
     control(tr('قرینهٔ افقی'),'flipIcon',()=>{ mirror = !mirror; change(); });
     const undo = control(tr('بازنشانی تصویر'),'refresh',()=>{ turns=0; mirror=false; change(); });
+    if(window.ClipboardItem&&navigator.clipboard?.write)control(tr('کپی تصویر'),'copy',async()=>{
+      try{
+        const png=new Promise((resolve,reject)=>{
+          const canvas=document.createElement('canvas');
+          const ratio=Math.min(1,2048/Math.max(img.naturalWidth,img.naturalHeight));
+          canvas.width=Math.max(1,Math.round(img.naturalWidth*ratio));
+          canvas.height=Math.max(1,Math.round(img.naturalHeight*ratio));
+          canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+          canvas.toBlob(b=>b?resolve(b):reject(),'image/png');
+        });
+        await navigator.clipboard.write([new ClipboardItem({'image/png':png})]);
+        message.textContent=tr('تصویر کپی شد.');
+      }catch{message.textContent=tr('کپی تصویر ممکن نشد.');}
+    });
     function draw() {
       const w = stage.clientWidth, h = stage.clientHeight;
       const width = turns%2 ? img.naturalHeight : img.naturalWidth;
