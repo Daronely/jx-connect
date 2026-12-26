@@ -59,7 +59,9 @@ with ThreadingHTTPServer(('127.0.0.1',0),Quiet) as server, sync_playwright() as 
         };
         """)
         url=f'http://127.0.0.1:{server.server_port}/web/'+('?desktop=1' if pc else '?laptop=1')
-        page.goto(url+'#https://192.168.1.9:43871/#'+'a'*43)
+        # Load the optional peer mode before a QR hash clears the URL query.
+        page.goto(url)
+        page.evaluate("link=>location.hash=link",'https://192.168.1.9:43871/#'+'a'*43)
         page.wait_for_selector('#hub.ready')
         if pc:
             page.click('#laptopTab')
