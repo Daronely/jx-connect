@@ -1,0 +1,58 @@
+name: Windows release smoke
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  start-apps:
+    runs-on: windows-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify published files and check both windows without installing or pairing
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName UIAutomationClient
+          Add-Type -AssemblyName UIAutomationTypes
+          $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/Daronely/jx-connect/releases/tags/v0.20.0'
+          foreach ($file in 'JX-Setup.exe','JX-Connect.exe') {
+            $asset = @($release.assets | Where-Object name -eq $file)
+            if ($asset.Count -ne 1) { throw 'Missing release file' }
+            $url = "https://github.com/Daronely/jx-connect/releases/download/v0.20.0/$file"
+            if ($asset[0].browser_download_url -cne $url) { throw 'Unexpected URL' }
+            curl.exe -fsSL --retry 2 $url -o $file
+            if ($LASTEXITCODE) { throw 'Download failed' }
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ("sha256:$hash" -ne $asset[0].digest -or !(Select-String docs/RELEASES.md -SimpleMatch "$hash  $file" -Quiet)) {
+              throw 'Digest mismatch'
+            }
+            $process = Start-Process -FilePath (Resolve-Path $file).Path -PassThru
+            try {
+              $found = $false
+              for ($i=0; $i -lt 35; $i++) {
+                Start-Sleep 1
+                $process.Refresh()
+                if ($process.HasExited) { throw "Early exit $file" }
+                if ($process.MainWindowHandle -eq 0) { continue }
+                try {
+                  $root = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+                  $nodes = $root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+                  foreach ($node in $nodes) {
+                    $label = $node.Current.Name
+                    if (($file -eq 'JX-Setup.exe' -and $label -match 'فقط ویندوز') -or
+                        ($file -eq 'JX-Connect.exe' -and $label -match 'درخواست اتصال|Request pairing|Android IP')) {
+                      $found = $true
+                      break
+                    }
+                  }
+                } catch { continue }
+                if ($found) { break }
+              }
+              if (!$found) { throw "Window opened but expected UI inaccessible for $file" }
+              Write-Output "Verified $file startup and expected controls"
+            } finally {
+              if (!$process.HasExited) { Stop-Process -Id $process.Id -Force }
+            }
+          }
