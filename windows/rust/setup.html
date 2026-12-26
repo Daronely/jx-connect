@@ -1,9 +1,41 @@
-<!doctype html><html lang="fa" dir="rtl"><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
-<style>body{margin:0;background:radial-gradient(ellipse at top left,#244453,transparent 65%),#0c1322;color:#effaff;font:16px/1.9 'Segoe UI';padding:8%}b{color:#7fe5da;letter-spacing:3px}p{color:#becede}button{display:block;width:100%;border:none;border-radius:16px;padding:12px;margin:10px 0;background:#ffffff12;color:inherit;font:inherit;cursor:pointer}button:first-of-type{background:#75ecdc;color:#0c2330;font-weight:bold}button:hover{filter:brightness(1.2)}button:disabled{opacity:.5}output{color:#86ece6}</style>
-<b>JX  /  CONNECT</b><h1>راه‌اندازی دستگاه‌ها</h1><p>برنامهٔ ویندوز را ببند. برای نصب روی گوشی، فقط یک اندروید را با کابل وصل کن و مجوز USB debugging را به این رایانه بده. فایل‌ها از GitHub و گوگل دریافت می‌شوند.</p>
-<button onclick="run('both')">نصب یا به‌روزرسانی هر دو</button><button onclick="run('desktop')">فقط ویندوز</button><button onclick="run('android')">فقط اندروید</button><output role=status></output>
+<!doctype html><html lang="fa" dir="rtl"><meta charset=utf-8>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top left,#214658,transparent 70%),#0b1423;color:#effaff;font:15px/1.75 'Segoe UI';padding:28px 7%;min-height:100vh}b{color:#7fe5da;letter-spacing:3px}h1{margin:12px 0 0;font-size:25px}p{color:#ced9e7;margin:6px 0 17px}button{border:1px solid #ffffff22;border-radius:12px;padding:11px 6px;background:#ffffff10;color:inherit;font:inherit;cursor:pointer}button:hover{background:#ffffff20}button:disabled{opacity:.55}section{display:grid;grid-template-columns:1fr 1fr;gap:9px}section :first-child,section :last-child{grid-column:1/-1}section :first-child{background:#78ead8;color:#102331;font-weight:bold}output{display:block;margin-top:17px;color:#a9f8ea;white-space:pre-wrap;user-select:text}output.bad{color:#ffc89e}progress{width:100%;height:4px}small{display:block;color:#b5c6d9;margin-top:12px}[hidden]{display:none}
+</style>
+<b dir=ltr>JX CONNECT　 /　 0.21</b>
+<h1>راه‌اندازی دستگاه‌ها</h1>
+<p>برنامهٔ ویندوز را ببند. برای اندروید، یک گوشی را با کابل داده وصل کن و USB debugging را تأیید کن. اولین اتصال ابزار USB را از گوگل می‌گیرد.</p>
+<section>
+<button onclick="run('both')">نصب یا به‌روزرسانی هر دو و اتصال</button>
+<button onclick="run('desktop')">فقط ویندوز</button>
+<button onclick="run('android')">فقط اندروید</button>
+<button onclick="run('usb')">اتصال با USB</button>
+</section>
+<button hidden id="remove" onclick="run('remove')">حذف برنامه و میان‌برهای ویندوز</button>
+<small>برای جفت‌سازی، پس از نصب، اشتراک اندروید را شروع کن و «اتصال ویندوز» را بزن. اگر اثر انگشت گواهی یکسان است، اعتماد برای حساب ویندوز را تأیید کن.</small>
+<progress hidden></progress><output role=status></output>
 <script>
-const statusLine=document.querySelector('output'),lock=v=>document.querySelectorAll('button').forEach(b=>b.disabled=v);
-function run(m){lock(true);statusLine.textContent='در حال دریافت، بررسی و نصب… کابل را جدا نکن.';window.ipc.postMessage(m)}
-function done(c){lock(false);statusLine.textContent=['انجام شد. اشکال‌زدایی USB را خاموش کن.','دریافت یا نصب کامل نشد. اینترنت و دسترسی پوشه‌ها را بررسی کن.','فایل معتبر در انتشار پیدا نشد.','اتصال و مجوز USB یک گوشی را بررسی کن.','اندروید نصب را نپذیرفت. نسخه و امضا را بررسی کن. برنامه را حذف نکن.','ابتدا JX Connect را ببند.'][c]||'نصب کامل نشد.'}
+const line=document.querySelector('output'), progress=document.querySelector('progress');
+let mode;
+if(window.removing){
+ document.querySelector('section').hidden=true;
+ document.querySelector('small').hidden=true;
+ document.querySelector('h1').textContent='حذف JX Connect';
+ document.querySelector('p').textContent='برنامهٔ همراه را ببند. پروندهٔ کاربر، ابزار USB و گواهی برای نصب بعدی حفظ می‌شوند.';
+ document.querySelector('#remove').hidden=false;
+}
+function busy(state){progress.hidden=!state;document.querySelectorAll('button').forEach(b=>b.disabled=state)}
+function run(m){
+ mode=m;busy(true);line.className='';
+ line.textContent=m==='usb'||m==='both'?'پس از باز شدن برنامه در اندروید «اتصال ویندوز» را بزن. تا ۹۵ ثانیه منتظر گوشی می‌مانیم.':'در حال بررسی و اجرا…';
+ window.ipc.postMessage(m)
+}
+function done(c){
+ busy(false);
+ const errors={1:'اجرای PowerShell کامل نشد.',2:'بستهٔ نصب ناقص است. نسخهٔ انتشار را بگیر.',3:'گوشی USB شناسایی نشد. کابل داده و درایور را بررسی کن.',4:'اندروید نصب را نپذیرفت. نسخه و امضا را بررسی کن. برنامه را حذف نکن.',5:'ابتدا JX Connect ویندوز را ببند.',10:'ساخت فایل موقت انجام نشد. فضای خالی را بررسی کن.',11:'دریافت ابزار USB از گوگل انجام نشد. دسترسی به dl.google.com را بررسی کن.',12:'استخراج ابزار USB انجام نشد.',13:'فقط یک گوشی را به رایانه وصل کن.',14:'اجازهٔ اشکال‌زدایی USB را روی گوشی بده.',15:'نسخهٔ ۲۱ روی اندروید تأیید نشد.',16:'کپی برنامه در پوشهٔ کاربر انجام نشد.',17:'ثبت میان‌بر یا نصب ویندوز کامل نشد.',18:'جفت‌سازی کامل نشد. اشتراک را فعال کن، آیفون را ذخیره کن و «اتصال ویندوز» را بزن. سپس فقط اتصال با USB را تکرار کن.',19:'اعتماد به گواهی انجام نشد. فقط در صورت تطابق اثر انگشت ادامه بده.',20:'اجرای برنامهٔ ویندوز کامل نشد.',21:'حذف برنامه کامل نشد.',22:'ابتدا برنامهٔ ویندوز را نصب کن.'};
+ line.className=c?'bad':'';
+ line.textContent=c?'JX-'+c+' · '+(errors[c]||errors[1]):({android:'نسخهٔ ۲۱ روی گوشی تأیید شد.',desktop:'برنامه در منوی Start نصب شد.',remove:'برنامهٔ همراه حذف شد.'}[mode]||'گواهی آماده است. کد رایانه را در اندروید مقایسه و تأیید کن.');
+ if(!['desktop','remove'].includes(mode))line.textContent+=' پس از پایان، USB debugging را خاموش کن.';
+}
 </script></html>

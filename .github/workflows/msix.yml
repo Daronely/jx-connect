@@ -1,0 +1,17 @@
+name: Validate Windows package
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          curl.exe -fsSL --retry 3 https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Connect.exe -o JX-Connect.exe
+          if ((Get-FileHash JX-Connect.exe).Hash -ne '65790f5a6861801ac45c52b298b04320004a2b58356e15d5464f2e9a030e67ea') {throw 'Client digest mismatch'}
+          ./windows/msix/build.ps1 -Client JX-Connect.exe

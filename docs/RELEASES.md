@@ -6,32 +6,38 @@
 
 | Channel | Current version | Installation |
 | --- | --- | --- |
-| [Android Lite](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-SMS-Inbox-0.20.apk) | [0.20](https://github.com/Daronely/jx-connect/releases/tag/v0.20.1) | Install the signed APK on the phone with the SIM. Update in place from 0.19. |
-| [iPhone web app](https://jx3.ir/connect/) | [0.20.0](https://jx3.ir/connect/version.json) | Check for updates and relaunch from the same Home Screen icon. Update Android for the new controls. |
-| [Windows USB setup](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-Setup-0.20-Windows.zip) | 0.20 | Install Lite from a trusted Windows computer over USB. Turn off USB debugging afterwards. |
-| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-Setup.exe) | 0.20 | Install or update Windows, Android over USB, or both. |
-| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.1/JX-Connect.exe) | 0.20 | Standalone desktop companion. |
+| [Android Lite](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-SMS-Inbox-0.21.apk) | [0.21](https://github.com/Daronely/jx-connect/releases/tag/v0.21.0) | Install the signed APK on the phone with the SIM. Update in place from 0.20. |
+| [iPhone web app](https://jx3.ir/connect/) | [0.21.0](https://jx3.ir/connect/version.json) | Check for updates and relaunch from the same Home Screen icon. Update Android for the new controls. |
+| [Windows USB setup](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Setup-0.21-Windows.zip) | 0.21 | Install Lite from a trusted Windows computer over USB. Turn off USB debugging afterwards. |
+| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Setup.exe) | 0.21 | Install or update Windows, Android over USB, or both. |
+| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Connect.exe) | 0.21 | Standalone desktop companion. |
 
 Windows x64 needs WebView2. Both executables are unsigned previews. The SwiftUI and Compose projects are development prototypes. Use the signed Android release for everyday use. Debug builds from Actions can have a different signing certificate.
 
-## Verify 0.20 downloads
+## Verify 0.21 downloads
 
-Compare the SHA-256 output for your downloaded file with its entry below. On Windows run `Get-FileHash .\JX-Setup-0.20-Windows.zip -Algorithm SHA256`. On macOS run `shasum -a 256 JX-SMS-Inbox-0.20.apk`. On Linux use `sha256sum JX-SMS-Inbox-0.20.apk`. Stop if the value differs.
+Compare the SHA-256 output for your downloaded file with its entry below. On Windows run `Get-FileHash .\JX-Setup-0.21-Windows.zip -Algorithm SHA256`. On macOS run `shasum -a 256 JX-SMS-Inbox-0.21.apk`. On Linux use `sha256sum JX-SMS-Inbox-0.21.apk`. Stop if the value differs.
 
 ```text
-da12998b1584d00080d1f1875cad360b44c2194468c47ee331d7702b0b99ce9e  JX-SMS-Inbox-0.20.apk
-ec7053dc222cf127f5756059014189505e8c96a3e88191149f68e654cb17d9dc  JX-Setup-0.20-Windows.zip
-e0561a3aa90dd04116a56282de8f59b1f7d839eac4ad6ece7fd46132194e6d5a  JX-Connect.exe
-b8b70a8357eb16f33f7f774bc603f3d4769a7e9b0e11b0f14c3dd52a294cfce2  JX-Setup.exe
+9362ea5fdf822244facf55be9c86e211d34c79f69285a07d595b456aeabf8890  JX-SMS-Inbox-0.21.apk
+172b45e1cc44ed05abf11464a7a08f9ad7f2095b091da2a13deaec6da7cb7208  JX-Setup-0.21-Windows.zip
+65790f5a6861801ac45c52b298b04320004a2b58356e15d5464f2e9a030e67ea  JX-Connect.exe
+8bff4cb9540221b143f198c27b8543213ef9dac129a066472dd4ea1ecb06c205  JX-Setup.exe
 ```
 
 ## Windows pairing
 
-Close the client before updating. Setup checks release digests, installs to the current user's LocalAppData, and downloads Google platform tools for Android. Connect one authorized USB phone. Disable USB debugging afterwards. To run without USB, choose Windows only.
+Use the latest JX-Setup.exe to install or update. Both application binaries are embedded. The first Android install needs Google platform tools over HTTPS. Choose Android only to leave the PC untouched, or use the ZIP with JX-Update.cmd. The Windows app still loads its dashboard from jx3.ir. Close it before updating. Removing it through Windows Settings retains the user profile, tools and certificate.
 
-Save the iPhone first. In Android sharing tap **اتصال ویندوز**. Download the .cer shown. Compare its SHA-256 with the Android display using Get-FileHash before importing it into Current User → Trusted Root Certification Authorities. Trust only your device. Remove that root when retiring the pairing. Enter the private IP in the companion. If two minutes have elapsed reopen the invitation. Confirm matching codes on Android, then finish on the PC. Both clients use the same enabled Android features. Revoke the PC separately in Android. Forgetting the phone also removes the PC.
+1. Save the iPhone on Android. Use one authorized USB phone, with the computer on its local network. Select both devices in Setup, or USB pairing if both are installed.
+2. Start Android sharing and tap **اتصال ویندوز**. Within 95 seconds Setup reads the public CA and private IP over USB. Compare the displayed SHA-256 with Android. Approve only a match. The import affects all applications using your Windows account’s trusted root store. Remove that specific root through certmgr.msc when retiring the device.
+3. Compare and approve the independent PC code on Android. Disable USB debugging. For manual setup import the matching public CA into Current User → Trusted Root Certification Authorities and pick the advertised phone or enter its private IP. Discovery requires multicast support.
+4. Open Laptop on Windows and invite the iPhone. On iPhone select Laptop and connect within two minutes. Both signed clients need the same active Android host. Text and optional screen media travel directly over WebRTC. No cloud relay. Use Stop or Disconnect to end the session.
 
 ## Changes by channel
+
+**0.21** includes an embedded installer, USB certificate transfer, device discovery, independent views and a local screen and text session. Native media control requires PC approval and expires after two minutes. Windows notifications require package identity and permission. The ordinary EXE may lack this capability. SIM audio and system-wide mouse control remain unavailable.
+
 
 **Distribution 0.20.1** fixes an empty Windows setup window. Use the new installer even if you already have Lite 0.20. The standalone companion, web shell and Android package are unchanged.
 

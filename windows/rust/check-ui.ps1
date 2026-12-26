@@ -1,4 +1,4 @@
-param([string]$file)
+param([string]$file,[switch]$InstallDesktop)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -35,6 +35,19 @@ try {
   if (!$found) {
     throw "No expected UI for $file"
 
+  }
+  if ($InstallDesktop) {
+    if ($env:GITHUB_ACTIONS -ne 'true' -or $file -ne 'JX-Setup.exe') { throw 'Requires a disposable runner' }
+    $node.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $exe=Join-Path $env:LOCALAPPDATA 'JX Connect\JX-Connect.exe'
+    for ($i=0;$i -lt 25;$i++) {
+      if ((Test-Path $exe) -and (Get-Process -Name JX-Connect -ErrorAction SilentlyContinue)) {break}
+      Start-Sleep 1
+    }
+    if (!(Test-Path $exe) -or (Get-FileHash $exe).Hash -ne (Get-FileHash ./JX-Connect.exe).Hash) {throw 'Desktop installation failed'}
+    if (!(Test-Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'JX Connect.lnk'))) {throw 'Start shortcut missing'}
+    Get-Process -Name JX-Connect | Stop-Process -Force
+    Write-Output 'Installed bundled desktop app and verified shortcut'
   }
   Write-Output "Verified $file startup and expected controls"
 } finally {

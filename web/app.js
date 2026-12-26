@@ -159,6 +159,7 @@ $('imageFile').onchange = async event => {
 };
 $('join').onclick = () => connect($('address').value);
 function connect(raw) {
+  window.closeBridge?.();
   leaveGallery();
   stopCamera();
   $('address').value = '';
@@ -178,6 +179,7 @@ function connect(raw) {
   beginLink();
 }
 function reset(reason = '') {
+  window.closeBridge?.();
   finishLink();
   resetChat();
   window.resetDevice?.();
@@ -1179,6 +1181,12 @@ async function restore(manual) {
   stopCamera();
   hideSheet();
   remembered = device;
+  const usb=desktop&&window.__jxUSB&&parseLink('https://'+window.__jxUSB+':43871/#'+'a'.repeat(43));
+  if (usb&&device.desktop&&device.url!==usb.url) {
+    remembered.previous=device.url;
+    remembered.url=usb.url;
+    remembered.changed=true;
+  }
   session = {url:device.url};
   show('inbox');
   $('status').textContent = tr('در جستجوی اندروید…');
@@ -1195,6 +1203,7 @@ $('pcRequest').onclick=async()=>{
     const code=await pairing.enroll({url:addr.url},'',ctrl.signal,true);
     msg.textContent=tr('فقط اگر کد یکی است در اندروید تأیید کن')+' · '+code;
     $('pcFinish').hidden=false;
+    if(window.__jxDesktop)window.waitPcApproval?.(addr.url);
   }catch{msg.textContent=tr('گواهی، IP و مهلت اتصال ویندوز را بررسی کن.');}
   finally{clearTimeout(timer);$('pcRequest').disabled=false;}
 };
@@ -1297,7 +1306,7 @@ if(!CSS.supports('overscroll-behavior-y','none')){
 }
 inbox.addEventListener('touchstart',e=>{
   swipe = null;
-  if ($('inbox').classList.contains('home') && $('callsPage').hidden || !$('veil').hidden || e.touches.length!==1 ||
+  if ($('inbox').classList.contains('home') && $('callsPage').hidden && $('winPanel').hidden || !$('veil').hidden || e.touches.length!==1 ||
       e.target.closest('button:not(.row),input,textarea,select,#callTabs') || window.getSelection()?.toString()) return;
   const t = e.touches[0];
   swipe = {x:t.clientX,y:t.clientY,time:Date.now()};
@@ -1311,7 +1320,7 @@ inbox.addEventListener('touchend',e=>{
   swipe = null;
   if (!$('veil').hidden || !start || Date.now()-start.time > 800 || !e.changedTouches.length) return;
   const dx = e.changedTouches[0].clientX-start.x;
-  if (dx > Math.min(85,innerWidth*.19) && dx>2.5*Math.abs(start.y-e.changedTouches[0].clientY)) { if(thread!==null) $('back').click(); else if (inbox.classList.contains('searching')) cancelSearch(); else home(); }
+  if (dx > Math.min(85,innerWidth*.19) && dx>2.5*Math.abs(start.y-e.changedTouches[0].clientY)) { if(window.backFromLaptop?.())return; if(thread!==null) $('back').click(); else if (inbox.classList.contains('searching')) cancelSearch(); else home(); }
 },{passive:true});
 
 $('rescan').onclick=$('newPair').onclick=()=>{

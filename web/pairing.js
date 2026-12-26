@@ -53,7 +53,7 @@ const pairing = (() => {
     return result.status === 'pending' ? device.code : '';
   }
   async function resume(device, signal) {
-    const urls = [...new Set([device.url,'https://'+device.name+':43871/inbox'])];
+    const urls = [...new Set([device.url,device.previous||device.url,'https://'+device.name+':43871/inbox'])];
     for (let i=0; i<urls.length; i++) {
       const url = urls[i];
       const abort = new AbortController();

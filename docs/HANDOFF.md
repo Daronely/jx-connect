@@ -1,6 +1,16 @@
 # Project handoff
 
-## Next work after distribution 0.20.1
+## 0.21 • installer, paired devices and LAN session
+
+The user reported the generic Android-only failure on 0.20.1. The cause on that PC is unconfirmed. Use windows/rust/package.ps1 with the verified signed APK in an x64 MSVC build environment. A plain cargo build lacks bundled files. Update the version assertion and digest for the next release. The Rust binary uses compiled-in payloads and phase errors. Do not assume the USB fixture tests physical drivers. Test the USB-only retry and CurrentUser trust dialog with one real phone. The exported provider requires DUMP and checks shell UID, a saved phone and a valid invitation or saved PC. It exports public CA and IP only. Keep the comparison, native trust prompt and independent signed PC identity.
+
+The Windows desktop app discovers Android HTTPS services with mDNS. Manual IP remains available. web/bridge.js posts ephemeral SDP to /screen-link on the existing Android TLS server. Only the approved PC offers and only the approved phone answers. Phone and PC must share a host. Connect via WebRTC with no STUN/TURN or relay. A restricted browser with no ICE candidates shows a network error. Test via protocol/tests/bridge.py on a runner allowing local WebRTC. Neither Android nor a remote server receives the screen frames. Display capture starts from the Windows picker. Media controls are a small allowlist with a second native approval. No general input injection.
+
+The [Windows notification listener](https://learn.microsoft.com/windows/apps/develop/notifications/app-notifications/notification-listener) needs a declared capability. windows/msix/build.ps1 validates a package and optionally signs with an existing developer certificate. It never creates a trusted root. The ordinary installer has no MSIX identity. RequestAccess and an opt-in snapshot of 30 toasts are experimental. Do not claim continuous forwarding, replies or notification permission on an unpackaged PC.
+
+[Microsoft HFP documentation](https://learn.microsoft.com/windows-hardware/drivers/bluetooth/bluetooth-classic-audio) and [PhoneCall](https://learn.microsoft.com/uwp/api/windows.applicationmodel.calls.phonecall) describe audio profiles and routing. A selected endpoint alone does not provide both carrier audio directions to an app. Test real HFP downlink and return mic independently before designing any relay. No physical HFP result yet.
+
+## Historical backlog after distribution 0.20.1
 
 Start with the [owner report](../history.md) and [ordered acceptance checks](../future.md#next-windows). The Android-only setup path opens but returns the generic failure. No root cause is established. Trace the phase across `windows/rust/setup.html`, `src/bin/JX-Setup.rs` under the same directory and `install.ps1`. Return sanitized stage codes. Verify a real cable upgrade and compare with the accepted ZIP/CMD fallback. Opening the UI in CI does not exercise USB installation.
 

@@ -593,7 +593,7 @@ public final class SmsInboxActivity extends Activity {
             else button("اتصال ویندوز",()->{
                 target.inviteDesktop();
                 new android.app.AlertDialog.Builder(this).setTitle("اتصال رایانه · دو دقیقه")
-                  .setMessage("روی ویندوز نشانی زیر را باز کن، گواهی را با اثر انگشت مقایسه کن و فقط در صورت تطابق اعتماد کن. سپس IP را در برنامه وارد کن.\n"+
+                  .setMessage("با کابل، در نصاب ویندوز «اتصال با USB» را بزن. برای اتصال دستی، روی ویندوز نشانی زیر را باز کن، گواهی را با اثر انگشت مقایسه کن و فقط در صورت تطابق اعتماد کن. سپس IP را در برنامه وارد کن.\n"+
                     target.getCheckLink().replace("/check","/jx.cer")+"\nSHA-256\n"+target.getFingerprint()+"\nIP   "+target.getIp())
                   .setPositiveButton("بستن",null).show();
             });

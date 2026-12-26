@@ -1,8 +1,8 @@
 # Working on JX Connect
 
-## Resume from Lite 0.20 and web 0.20.0
+## Resume from Lite 0.21 and web 0.21.0
 
-Before editing, check the branch, GitHub release and hosted version. For 0.20 read [release channels](docs/RELEASES.md) and [handoff](docs/HANDOFF.md). Use the same signing identity as 0.19. Run python protocol/tests/desktop.py. The explicit Send tap confirms SMS with an inline charge warning. Keep the PC credential separate. The Rust setup and companion are under windows/rust. Verify real hardware independently.
+Before editing, check the branch, GitHub release and hosted version. For 0.21 read [release channels](docs/RELEASES.md) and [handoff](docs/HANDOFF.md). Use the same signing identity as 0.19. Run python protocol/tests/desktop.py and python protocol/tests/bridge.py on a LAN-capable Chromium runner. Package both Windows binaries with windows/rust/package.ps1. The explicit Send tap confirms SMS with an inline charge warning. Keep the PC credential separate. The Rust setup and companion are under windows/rust. Verify real hardware independently.
 Keep [English](README.md), [Persian](README.fa.md) and [Russian](README.ru.md)
 in sync. Product UI languages remain Persian and English. Check animated SVG
 fallbacks, localized banner typography and synthetic screenshots on narrow screens.

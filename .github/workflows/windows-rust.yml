@@ -1,8 +1,8 @@
 name: Windows Rust
 on:
   workflow_dispatch:
-  push:
-    paths: ['windows/rust/**', '.github/workflows/windows-rust.yml']
+  release:
+    types: [published]
   pull_request:
     paths: ['windows/rust/**', '.github/workflows/windows-rust.yml']
 permissions:
@@ -18,7 +18,15 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo fmt --check
-      - run: cargo build --release --locked
+      - name: Bundle the verified APK and desktop companion
+        run: |
+          if (!(Test-Path ../../JX-SMS-Inbox-0.21.apk)) {
+            curl.exe -fsSL --retry 2 https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-SMS-Inbox-0.21.apk -o ../../JX-SMS-Inbox-0.21.apk
+          }
+          ./package.ps1 -Apk ../../JX-SMS-Inbox-0.21.apk
+      - name: Exercise Android-only installation with an isolated ADB fixture
+        shell: powershell
+        run: ./test-install.ps1
       - name: Check installer syntax and binary imports
         shell: pwsh
         run: |
@@ -33,7 +41,7 @@ jobs:
       - name: Launch setup and verify its embedded installer controls
         working-directory: windows/rust/target/release
         shell: powershell
-        run: '& ../../check-ui.ps1 -file JX-Setup.exe'
+        run: '& ../../check-ui.ps1 -file JX-Setup.exe -InstallDesktop'
       - uses: actions/upload-artifact@v4
         with:
           name: JX-Windows-x64

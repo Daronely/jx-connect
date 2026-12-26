@@ -14,11 +14,11 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/Daronely/jx-connect/releases/tags/v0.20.1'
+          $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/Daronely/jx-connect/releases/tags/v0.21.0'
           foreach ($file in 'JX-Setup.exe','JX-Connect.exe') {
             $asset = @($release.assets | Where-Object name -eq $file)
             if ($asset.Count -ne 1) { throw 'Missing release file' }
-            $url = "https://github.com/Daronely/jx-connect/releases/download/v0.20.1/$file"
+            $url = "https://github.com/Daronely/jx-connect/releases/download/v0.21.0/$file"
             if ($asset[0].browser_download_url -cne $url) { throw 'Unexpected URL' }
             curl.exe -fsSL --retry 2 $url -o $file
             if ($LASTEXITCODE) { throw 'Download failed' }

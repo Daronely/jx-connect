@@ -19,8 +19,16 @@ def adb(*args, data=None):
 
 def tap(text):
     for attempt in range(4):
-        adb('shell', 'uiautomator dump /data/local/tmp/jx.xml')
-        root = ET.fromstring(adb('exec-out', 'cat /data/local/tmp/jx.xml'))
+        for retry in range(4):
+            adb('shell', 'rm -f /data/local/tmp/jx.xml')
+            adb('shell', 'uiautomator dump /data/local/tmp/jx.xml')
+            try:
+                root = ET.fromstring(adb('exec-out', 'cat /data/local/tmp/jx.xml'))
+                break
+            except (ET.ParseError,subprocess.CalledProcessError):
+                if retry == 3:
+                    raise RuntimeError('Android UI hierarchy unavailable') from None
+                time.sleep(1)
         for node in root.iter('node'):
             if text in node.get('text', ''):
                 x, y, right, bottom = map(int, re.findall(r'\d+', node.get('bounds')))
@@ -113,7 +121,7 @@ for route in ['/device','/notices']:
     assert b' 403 ' in request(endpoint,route,'GET',ctx,origin+'Authorization: Bearer '+endpoint.fragment+'\r\n')[:30]
 
 # Use a synthetic browser identity. No carrier operations or real contacts.
-from base64 import b64encode
+from base64 import b64encode, b64decode
 from hashlib import sha256
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -188,7 +196,14 @@ pc = rsa.generate_private_key(public_exponent=65537,key_size=2048)
 spki = pc.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)
 pc_offer = {'key':b64encode(spki).decode()}
 assert b' 403 ' in post('/pc-offer',pc_offer)[:30]
+def usb_info():
+    return adb('shell','content query --uri content://org.jxconnect.inbox.usb/info')
+assert b'ca=' not in usb_info()
 tap('اتصال ویندوز')
+usb=usb_info()
+assert b'address='+endpoint.hostname.encode()+b', ca=' in usb
+assert b64decode(usb.split(b'ca=')[1].strip())==root
+print('USB public certificate available during invitation')
 tap('بستن')
 assert payload(post('/pc-offer',pc_offer))['status']=='pending'
 assert b' 403 ' in request(endpoint,'/pc-challenge','GET',ctx,origin)[:30]
@@ -202,6 +217,13 @@ pc_token = payload(post('/pc-resume',signed))['key']
 assert pc_token!=fresh and b' 403 ' in post('/pc-resume',signed)[:30]
 pc_headers=origin+'Authorization: Bearer '+pc_token+'\r\n'
 assert isinstance(payload(request(endpoint,'/inbox','GET',ctx,pc_headers)),list)
+pc_extra='Authorization: Bearer '+pc_token+'\r\n'
+offer={'action':'offer','id':'f'*32,'sdp':'v=0 test'}
+assert b' 403 ' in post('/screen-link',offer,extra)[:30]
+assert payload(post('/screen-link',offer,pc_extra))['status']=='waiting'
+assert payload(post('/screen-link',{'action':'poll'},extra))['sdp']==offer['sdp']
+assert payload(post('/screen-link',dict(offer,action='answer'),extra))['status']=='connected'
+assert payload(post('/screen-link',{'action':'poll','id':offer['id']},pc_extra))['sdp']==offer['sdp']
 tap('قطع دسترسی رایانه')
 time.sleep(1)
 assert b' 403 ' in request(endpoint,'/inbox','GET',ctx,pc_headers)[:30]

@@ -25,6 +25,55 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     @Volatile private var windowEnd=0L
     @Volatile private var pcSecret:String?=null
     private var attempts=0
+    @Synchronized fun usbInvitation() = !stopped && hasBrowser() &&
+        (hasDesktop() || windowEnd > SystemClock.elapsedRealtime())
+
+    // Ephemeral SDP rendezvous only. Media never enters the HTTPS server.
+    private var offerId = ""
+    private var offerSdp = ""
+    private var answerSdp = ""
+    private var offerUntil = 0L
+
+    private fun clearOffer() {
+        offerId = ""
+        offerSdp = ""
+        answerSdp = ""
+        offerUntil = 0L
+    }
+
+    @Synchronized private fun screenLink(request: IHTTPSession, desktop: Boolean): Response {
+        if (stopped || pcSecret == null || !verified) return result("off")
+        val data = body(request)
+        val id = data.optString("id")
+        val now = SystemClock.elapsedRealtime()
+        if (now >= offerUntil) clearOffer()
+        when (data.optString("action")) {
+            "offer" -> {
+                if (!desktop || !id.matches(Regex("[a-f0-9]{32}"))) return denied()
+                val sdp = data.optString("sdp")
+                if (!sdp.startsWith("v=0") || sdp.length > 48000) return denied()
+                offerSdp = sdp
+                offerId = id
+                answerSdp = ""
+                offerUntil = now + 30000
+            }
+            "answer" -> {
+                if (desktop || id.isEmpty() || id != offerId || answerSdp.isNotEmpty()) return denied()
+                val sdp = data.optString("sdp")
+                if (!sdp.startsWith("v=0") || sdp.length > 48000) return denied()
+                answerSdp = sdp
+            }
+            "end" -> if (id == offerId) clearOffer()
+            "poll" -> if (desktop && id == offerId && id.isNotEmpty()) offerUntil = now + 30000
+            else -> return denied()
+        }
+        if (offerId.isEmpty()) return result("idle")
+        val out = JSONObject().put("id",offerId).put("status",if(answerSdp.isEmpty()) "waiting" else "connected")
+        if (desktop && answerSdp.isNotEmpty() && id == offerId && !data.optBoolean("linked")) out.put("sdp",answerSdp)
+        if (!desktop && answerSdp.isEmpty() && id != offerId) out.put("sdp",offerSdp)
+        return json(out)
+    }
+
     fun hasDesktop()=pc.remembered()
     fun desktopCode()=if(windowEnd>SystemClock.elapsedRealtime())pc.code() else null
     @Synchronized fun inviteDesktop(){
@@ -34,7 +83,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
         }
     }
     @Synchronized fun forgetDesktop(){
-        windowEnd=0;pcSecret=null;pc.forget()
+        clearOffer();windowEnd=0;pcSecret=null;pc.forget()
     }
     @Synchronized fun approveDesktop(code:String):Boolean{
         if(desktopCode()!=code||stopped||!hasBrowser()||!pc.approve(code))return false
@@ -196,7 +245,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
 
     private fun body(request: IHTTPSession): JSONObject {
         val size = request.headers["content-length"]?.toIntOrNull() ?: 0
-        val maxSize=if(request.uri=="/tools"&&approvedSession()) 98304 else 4096
+        val maxSize=if(request.uri in setOf("/tools","/screen-link")&&approvedSession()) 98304 else 4096
         require(size in 1..maxSize && !request.headers.containsKey("transfer-encoding"))
         val bytes = ByteArray(size)
         DataInputStream(request.inputStream).readFully(bytes)
@@ -253,6 +302,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     override fun stop() {
         synchronized(this) {
             stopped = true
+            clearOffer()
             enabled = false
         }
         actions?.close()
@@ -311,7 +361,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     override fun serve(request: IHTTPSession): Response {
         val route = request.uri
         val webClient = request.headers["origin"] == "https://jx3.ir" &&
-            route in setOf("/pc-offer","/pc-challenge","/pc-resume","/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call", "/history", "/device", "/audio", "/notices", "/notice-action", "/tools", "/shared-file", "/portrait")
+            route in setOf("/screen-link","/pc-offer","/pc-challenge","/pc-resume","/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call", "/history", "/device", "/audio", "/notices", "/notice-action", "/tools", "/shared-file", "/portrait")
         val isPc=webClient&&pcSecret?.let { MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(),"Bearer $it".toByteArray()) }==true
         val authorized = isPc || MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray())
         val authority = request.headers["host"].orEmpty()
@@ -329,6 +379,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
             route == "/" && request.method == Method.GET -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page)
             !authorized || (isPc&&!knownHost) -> denied()
             !isPc && !verified && pcSecret!=null && route!="/pair" && route!="/inbox" -> denied()
+            webClient && knownHost && request.method==Method.POST && route=="/screen-link" -> screenLink(request,isPc)
             webClient && knownHost && approvedSession() && request.method==Method.GET && route=="/shared-file" ->
                 actions?.file(request.parameters["id"]?.firstOrNull().orEmpty())?.let {
                     newChunkedResponse(Response.Status.OK,"application/octet-stream",it)

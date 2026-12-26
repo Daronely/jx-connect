@@ -32,3 +32,5 @@ The interface screenshots use synthetic records. The transfer diagram illustrate
 ## Windows client and setup
 
 The Windows builds use [wry](https://github.com/tauri-apps/wry) and [tao](https://github.com/tauri-apps/tao) (Apache-2.0 OR MIT) and their [locked dependencies](windows/rust/Cargo.lock). Microsoft Edge WebView2 uses the [WebView2 SDK license](https://www.nuget.org/packages/Microsoft.Web.WebView2/License). The runtime is provided by Windows or Microsoft. The USB installer downloads [Google SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) directly from Google. Their terms apply separately.
+
+The 0.21 desktop client also uses [mdns-sd](https://crates.io/crates/mdns-sd), [serde_json](https://crates.io/crates/serde_json) and [windows](https://crates.io/crates/windows). See their package metadata for individual licenses.

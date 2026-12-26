@@ -10,14 +10,14 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
-<script src="boot.js?v=0.20.0"></script>
-<link rel="apple-touch-startup-image" href="start-dark.png?v=0.20.0" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:dark)">
-<link rel="apple-touch-startup-image" href="start-light.png?v=0.20.0" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:light)">
+<script src="boot.js?v=0.21.0"></script>
+<link rel="apple-touch-startup-image" href="start-dark.png?v=0.21.0" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:dark)">
+<link rel="apple-touch-startup-image" href="start-light.png?v=0.21.0" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2) and (orientation:portrait) and (prefers-color-scheme:light)">
 <title>JX Connect</title>
 <link rel="manifest" href="app.webmanifest">
-<link rel="apple-touch-icon" href="icon.png?v=0.20.0">
-<link rel="stylesheet" href="style.css?v=0.20.0">
-<script defer src="language.js?v=0.20.0"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.20.0"></script><script defer src="gallery.js?v=0.20.0"></script><script defer src="app.js?v=0.20.0"></script><script defer src="phone.js?v=0.20.0"></script><script defer src="update.js?v=0.20.0"></script>
+<link rel="apple-touch-icon" href="icon.png?v=0.21.0">
+<link rel="stylesheet" href="style.css?v=0.21.0">
+<script defer src="language.js?v=0.21.0"></script><script defer src="jsQR.js"></script><script defer src="pairing.js?v=0.21.0"></script><script defer src="gallery.js?v=0.21.0"></script><script defer src="app.js?v=0.21.0"></script><script defer src="phone.js?v=0.21.0"></script><script defer src="bridge.js?v=0.21.0"></script><script defer src="update.js?v=0.21.0"></script>
 </head>
 <body>
 <div id="linking" role="status" aria-label="در جستجوی اندروید…">
@@ -111,7 +111,7 @@
 </svg>
 <main>
 <section id="install" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.20.0" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.21.0" alt=""></div>
 <h1>نصب JX Connect</h1>
 <p>پیام‌ها، گالری و هشدار تماس اندروید را روی آیفون ببین.</p>
 <div class="glass steps">
@@ -121,10 +121,14 @@
 <button id="continue" class="primary"><svg aria-hidden="true"><use href="#chevron"/></svg>ادامه در مرورگر</button>
 </section>
 <section id="pair" hidden>
-<div class="heroWrap"><img class="hero" src="icon.png?v=0.20.0" alt=""></div>
+<div class="heroWrap"><img class="hero" src="icon.png?v=0.21.0" alt=""></div>
 <h1>اتصال به اندروید</h1>
 <div id="pcPair" class="glass" hidden>
-<p>در اندروید «اتصال ویندوز» را بزن. گواهی را از آدرس نمایش‌داده‌شده بگیر، SHA-256 را تطبیق بده و در Trusted Root Certification Authorities کاربر خودت نصب کن.</p>
+<h2>افزودن گوشی</h2>
+<p>در اندروید اشتراک و «اتصال ویندوز» را روشن کن. در JX Setup گزینهٔ «اتصال با USB» گواهی و آدرس را از گوشی می‌گیرد.</p>
+<button id="scanLan" hidden>جست‌وجوی گوشی در شبکه</button><div id="lanList"></div>
+<details><summary>راه‌اندازی دستی</summary>
+<p>گواهی را از آدرس نمایش‌داده‌شده در اندروید دریافت کن. پس از تطبیق SHA-256 در Trusted Root Certification Authorities حساب خودت نصب کن و IP را وارد کن.</p></details>
 <input id="pcIp" dir="ltr" placeholder="192.168.1.20" aria-label="Android IP">
 <button class="primary" id="pcRequest">درخواست اتصال</button>
 <p role="status" id="pcState"></p><button id="pcFinish" hidden>کد را روی اندروید تأیید کردم</button></div>
@@ -156,7 +160,28 @@
   <span id="lastSync">بررسی اتصال</span>
 </button>
 <button id="refreshPhone" class="round" aria-label="تازه‌سازی گوشی"><svg><use href="#refresh"/></svg></button>
+<div id="devices" hidden>
+<button id="mobileTab" aria-pressed="true"><svg><use href="#displayIcon"/></svg><span>موبایل</span></button>
+<button id="laptopTab" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M2 19h20"/></svg><span>لپ‌تاپ</span><small id="winStatus"></small></button>
+</div></div>
+<section id="winPanel" class="glass" hidden>
+<div class="winBar"><h2 id="winTitle">لپ‌تاپ</h2><button id="endWin" hidden>قطع ارتباط</button></div>
+<p id="winInfo" role="status"></p>
+<button class="primary" id="connectWin">اتصال به لپ‌تاپ</button>
+<div id="linkedWin" hidden>
+<div id="shareBar" hidden>
+<button id="castWin">اشتراک پنجره یا نمایشگر</button>
+<button id="allowMedia">اجازهٔ کنترل صدا</button>
+<button id="winNotices">ارسال اعلان‌های اخیر</button>
 </div>
+<video id="desktopFeed" playsinline muted autoplay hidden></video>
+<div id="mediaKeys" hidden><button data-media="down">−</button><button data-media="mute">بی‌صدا</button><button data-media="up">+</button><button data-media="pause">پخش / مکث</button></div>
+<p id="winHint" role="status"></p>
+<div id="pcAlerts"></div>
+<h3>متن و لینک بین دو دستگاه</h3>
+<div id="peerLog" aria-live="polite"></div>
+<form id="peerForm"><input id="peerText" dir="auto" maxlength="1000" autocomplete="off" aria-label="متن و لینک"><button type="submit">ارسال</button></form>
+</div></section>
 <div class="apps">
 <button id="smsApp"><svg class="appIcon"><use href="#bubble"/></svg><b>پیام‌ها</b><small id="chatCount"></small><svg class="arrow"><use href="#open"/></svg></button>
 <button id="photos"><svg class="appIcon" viewBox="0 0 48 48" stroke="none">
@@ -389,9 +414,10 @@
 <button id="ping"><svg aria-hidden="true"><use href="#waves"/></svg>آزمایش شبکهٔ محلی</button><p id="results" role="status" hidden></p><button id="newPair"><svg aria-hidden="true"><use href="#qr"/></svg>اسکن QR جدید</button><button id="disconnect"><svg aria-hidden="true"><use href="#unlinkIcon"/></svg>قطع اتصال</button></div>
 <details><summary>راهنمای اتصال با VPN</summary><p>روی هر دو گوشی دسترسی شبکهٔ محلی (Allow LAN) را در VPN فعال کن. اگر نام محلی پیدا نشد، در صفحهٔ خطا IP اندروید را وارد کن. اگر مسیر محلی بسته است، در VPN برای آدرس اندروید استثنا بگذار.</p></details>
 
-<h3>JX Connect · 0.20.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
+<h3>JX Connect · 0.21.0</h3><div class="group"><p id="updateStatus" role="status"></p><button id="update"><svg aria-hidden="true"><use href="#downloadIcon"/></svg>بررسی به‌روزرسانی</button>
 <button id="repair"><svg aria-hidden="true"><use href="#resetIcon"/></svg>تازه‌سازی فایل‌های برنامه</button></div>
 
 <button id="forget"><svg aria-hidden="true"><use href="#trashIcon"/></svg>فراموش کردن دستگاه</button></div></section>
 </div>
+<button id="emergencyStop" hidden>قطع اشتراک لپ‌تاپ</button>
 </body></html>

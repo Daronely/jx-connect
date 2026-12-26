@@ -28,6 +28,7 @@ def phone(url, options):
     authority, path = urlsplit(url).netloc, urlsplit(url).path[1:]
     if move and authority.startswith('192.'):
         return None
+    if path == 'screen-link':return {'data':dict(status='off')}
     if path == 'ping':
         assert not options.get('headers')
         return {'data':{'status':'pong'}}

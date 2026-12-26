@@ -2,6 +2,20 @@
 let english=false, locale='fa-IR';
 try { english=localStorage.getItem('jx-language')==='en'; } catch {}
 const translations={
+  "افزودن گوشی": "Add a phone",
+  "در اندروید اشتراک و «اتصال ویندوز» را روشن کن. در JX Setup گزینهٔ «اتصال با USB» گواهی و آدرس را از گوشی می‌گیرد.": "Start sharing and select Connect Windows on Android. Connect via USB in JX Setup retrieves the certificate and address.",
+  "جست‌وجوی گوشی در شبکه": "Find phones on this network",
+  "راه‌اندازی دستی": "Manual setup",
+  "گواهی را از آدرس نمایش‌داده‌شده در اندروید دریافت کن. پس از تطبیق SHA-256 در Trusted Root Certification Authorities حساب خودت نصب کن و IP را وارد کن.": "Download the certificate from the address on Android. Match the SHA-256 fingerprint before importing it into your user’s Trusted Root Certification Authorities and entering the IP address.",
+  "موبایل": "Mobile",
+  "لپ‌تاپ": "Laptop",
+  "قطع ارتباط": "Disconnect",
+  "اشتراک پنجره یا نمایشگر": "Share a window or screen",
+  "اجازهٔ کنترل صدا": "Allow media control",
+  "ارسال اعلان‌های اخیر": "Send recent notifications",
+  "پخش / مکث": "Play / pause",
+  "متن و لینک بین دو دستگاه": "Text and links between devices",
+  "قطع اشتراک لپ‌تاپ": "Stop sharing this computer",
   "درخواست اتصال": "Request pairing",
   "کد را روی اندروید تأیید کردم": "I confirmed the code on Android",
   "فقط اگر کد یکی است در اندروید تأیید کن": "Confirm on Android only if both codes match",
