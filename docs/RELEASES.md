@@ -7,7 +7,7 @@
 | Channel | Current version | Installation |
 | --- | --- | --- |
 | [Android Lite](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-SMS-Inbox-0.21.apk) | [0.21](https://github.com/Daronely/jx-connect/releases/tag/v0.21.0) | Install the signed APK on the phone with the SIM. Update in place from 0.20. |
-| [iPhone web app](https://jx3.ir/connect/) | [0.21.0](https://jx3.ir/connect/version.json) | Check for updates and relaunch from the same Home Screen icon. Update Android for the new controls. |
+| [iPhone web app](https://jx3.ir/connect/) | [0.21.1](https://jx3.ir/connect/version.json) | Check for updates and relaunch from the same Home Screen icon. Keep Lite 0.21. Normal phone sessions skip desktop discovery. |
 | [Windows USB setup](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Setup-0.21-Windows.zip) | 0.21 | Install Lite from a trusted Windows computer over USB. Turn off USB debugging afterwards. |
 | [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Setup.exe) | 0.21 | Install or update Windows, Android over USB, or both. |
 | [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Connect.exe) | 0.21 | Standalone desktop companion. |

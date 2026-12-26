@@ -723,15 +723,19 @@ async function refresh() {
     if (jump) { jump = false; $('messages').scrollTop = $('messages').scrollHeight; }
   } catch (error) {
     if (current !== request || !session) return;
+    // Preserve the open panel during a short LAN interruption. Never retry writes
+    // or defer handling of a rejected credential.
+    if(initialized && session.key && failures<3 && error.message!=='revoked' &&
+       (!responseStatus || responseStatus===503 || current.signal.aborted && responseStatus===200)){
+      failures++;
+      $('live').textContent=tr('تلاش دوباره');
+      if(failures>1)signalLost(true);
+      return;
+    }
     signalLost(true);
     if(linkDeadline && !responseStatus && error.message!=='revoked'){
       if(remembered)session={url:remembered.url};
       failures++;
-      return;
-    }
-    if(initialized&&session.key&&!responseStatus&&!failures&&error.message!=='revoked'){
-      failures=1;
-      $('live').textContent=tr('تلاش دوباره');
       return;
     }
     if (remembered && responseStatus !== 503) session = {url:remembered.url};
@@ -772,7 +776,7 @@ async function refresh() {
     updateComposer();
   } finally {
     clearTimeout(timeout);
-    if (current === request && session && !document.hidden) timer = setTimeout(refresh,failures ? Math.min(30000,1000*2**Math.min(5,failures)) : 5000);
+    if (current === request && session && !document.hidden) timer = setTimeout(refresh,initialized&&failures ? 1500 : failures ? Math.min(30000,1000*2**Math.min(5,failures)) : 5000);
   }
 }
 document.addEventListener('visibilitychange',() => {

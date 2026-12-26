@@ -10,12 +10,12 @@
     const phone=session;
     if(!phone?.key)throw Error();
     const epoch=generation, request=new AbortController();
-    const timer=setTimeout(()=>request.abort(),8000);
+    const timer=setTimeout(()=>request.abort(),body?.op==='browse'||route==='/notices'?15000:8000);
     try{
       const response=await fetch(new URL(route,phone.url),{method:body?'POST':'GET',
         headers:{Authorization:'Bearer '+phone.key},body:body?JSON.stringify(body):undefined,
         signal:request.signal,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
-      if(!response.ok)throw Error();
+      if(!response.ok)throw Object.assign(Error(),{status:response.status});
       const data=await response.json();
       if(phone!==session || epoch!==generation || !data.status)throw Error();
       return data;
@@ -32,7 +32,7 @@
     if(noteChanged&&!saving)saveText();
     clearCopied();
     clearTimeout(saveTimer);saving=false;waitingScreen=0;
-    folderKey='';folderNames=[];folderRequest++;nextOffset=null;folderScroll=[];browsing=false;
+    folderKey='';folderNames=[];folderRequest++;appending=false;queuedFolder=null;nextOffset=null;folderScroll=[];browsing=false;
     cancelScreenWait();closeBook();
     $('folderRows').removeAttribute('aria-busy');
     $('folderRows').replaceChildren();$('voiceLine').replaceChildren();
@@ -595,8 +595,14 @@
   function showImage(node,content,type){
     const bytes=Uint8Array.from(atob(content),ch=>ch.charCodeAt(0));
     const url=URL.createObjectURL(new Blob([bytes],{type}));
-    node.addEventListener('load',()=>URL.revokeObjectURL(url),{once:true});
-    node.addEventListener('error',()=>URL.revokeObjectURL(url),{once:true});
+    // Release both listeners on either outcome, including superseded frames.
+    const release=()=>{
+      node.removeEventListener('load',release);
+      node.removeEventListener('error',release);
+      URL.revokeObjectURL(url);
+    };
+    node.addEventListener('load',release);
+    node.addEventListener('error',release);
     node.src=url;
   }
   let screenTimer,screenRev=0,lastTicket='',gesture,interactive=false,resumeFrames=false;
@@ -718,7 +724,7 @@
     }catch{if(current())$('actionInfo').textContent=tr('مخاطب یکتا و مجوز ویرایش لازم است.');}
     finally{button.disabled=false;}
   };
-  let lensTimer,lensID=0,lensUntil=0;
+  let lensTimer,lensID=0,lensUntil=0,lensMisses=0;
   function endLens(){
     if(!$('stopLens').hidden)tool('camera',{command:'stop'}).catch(()=>{});
     clearTimeout(lensTimer);lensID++;
@@ -728,10 +734,13 @@
   async function readLens(command=''){
     clearTimeout(lensTimer);
     const id=++lensID;
+    if(command)$('snap').disabled=$('flipLens').disabled=true;
     try{
       const d=await tool('camera',{command});
       if(id!==lensID)return;
+      if(!['starting','pending','live','saved','failed','off'].includes(d.status))throw Object.assign(Error(),{status:403});
       if(d.status==='off'&&Date.now()>lensUntil)throw Error();
+      lensMisses=0;
       if(d.jpeg){
         lensUntil=0;
         $('lens').hidden=false;
@@ -739,9 +748,20 @@
         showImage($('lensImage'),d.jpeg,'image/jpeg');
         $('lensState').textContent=tr(({saved:'عکس ذخیره شد.',failed:'ثبت عکس انجام نشد.',pending:'در حال ثبت…'})[d.status]||'دوربین زنده');
       }
-      $('snap').disabled=$('flipLens').disabled=d.status==='pending';
+      $('snap').disabled=$('flipLens').disabled=!d.jpeg||d.status==='pending';
       lensTimer=setTimeout(()=>readLens(),d.jpeg?250:850);
-    }catch{if(id===lensID)endLens();}
+    }catch(error){
+      if(id!==lensID)return;
+      if(error.status!==403 && error.status!==401 && ++lensMisses<=4){
+        $('lensState').textContent=tr('تلاش دوباره');
+        $('snap').disabled=$('flipLens').disabled=true;
+        // Read state only. A lost response must never duplicate a capture.
+        lensTimer=setTimeout(()=>readLens(),1000);
+        return;
+      }
+      endLens();
+      $('lensState').textContent=tr('دریافت تصویر متوقف شد.');
+    }
   }
   $('startLens').onclick=async()=>{
     const id=++lensID;
@@ -752,7 +772,7 @@
       if(d.status!=='prompt')throw Error();
       $('startLens').hidden=true;$('stopLens').hidden=false;
       $('lensState').textContent=tr('اعلان دوربین را در اندروید لمس کن.');
-      lensUntil=Date.now()+60000;readLens();
+      lensMisses=0;lensUntil=Date.now()+60000;readLens();
     }catch{if(id===lensID)$('lensState').textContent=tr('مجوز دوربین و اعلان اندروید را بررسی کن.');}
     finally{$('startLens').disabled=false;}
   };
@@ -801,6 +821,9 @@
       if(get.disabled)state.textContent=tr('دریافت ممکن نیست');
       meta.append(state);
       get.onclick=()=>downloadFile(f,get,state);
+      row.onclick=e=>{
+        if(!e.target.closest('button,audio,a')&&!row.querySelector('.removeFile:not([hidden])'))get.click();
+      };
       row.append(get);
       if(type==='music'&&!get.disabled){
         const play=element('button',tr('پخش موسیقی'),'playTrack');
@@ -889,7 +912,7 @@
     }finally{clearTimeout(timeout);button.disabled=false;button.classList.remove('busy');}
   }
   let folderKey='',folderNames=[],folderOffset=0,folderRequest=0;
-  let nextOffset=null,folderScroll=[],browsing=false;
+  let nextOffset=null,folderScroll=[],browsing=false,appending=false,queuedFolder=null;
   function moreFiles(){
     if(active==='files'&&nextOffset!==null&&panel.scrollHeight-panel.scrollTop-panel.clientHeight<260)
       browse('',nextOffset,'',true);
@@ -898,8 +921,12 @@
   let saveTimer,saving=false,waitingScreen=0;
   async function browse(dir='',offset=0,label='',append=false){
     // Android owns the directory stack. Send one mutation at a time.
-    if(!folderKey||active!=='files'||browsing)return;
-    browsing=true;
+    if(!folderKey||active!=='files')return;
+    if(browsing){
+      if(appending&&dir)queuedFolder={dir,label};
+      return;
+    }
+    browsing=true;appending=append;queuedFolder=null;
     const revision=++folderRequest,epoch=generation;
     nextOffset=null;
     const currentTop=panel.scrollTop;
@@ -948,10 +975,18 @@
         });
       }
     }catch{
-      if(epoch===generation&&revision===folderRequest){folderKey='';status.textContent=tr('دریافت پوشه انجام نشد.');}
+      if(epoch===generation&&revision===folderRequest){
+        if(append)nextOffset=offset;
+        else if(dir)folderKey='';
+        status.textContent=tr('دریافت پوشه انجام نشد.');
+      }
     }finally{
       done();
-      if(revision===folderRequest){browsing=false;rows.removeAttribute('aria-busy');}
+      if(revision===folderRequest){
+        browsing=false;appending=false;rows.removeAttribute('aria-busy');
+        const pending=queuedFolder;queuedFolder=null;
+        if(pending)browse(pending.dir,0,pending.label);
+      }
     }
   }
   $('folderUp').onclick=goBack;
@@ -1025,7 +1060,7 @@
     if(active==='files'){
       $('directory').hidden=!d.tree;
       if(folderKey!==(d.tree||'')){
-        folderNames=[];folderScroll=[];nextOffset=null;browsing=false;
+        folderNames=[];folderScroll=[];nextOffset=null;browsing=false;appending=false;queuedFolder=null;
         folderKey=d.tree||'';folderRequest++;
         $('folderRows').replaceChildren();
         if(folderKey)browse('root');
@@ -1065,7 +1100,7 @@
       if(op!=='list')$(target).textContent=tr('درخواست ثبت شد');
     }catch{
       if(epoch!==generation)return;
-      if(op==='list')$('remoteGrid').hidden=true;
+      if(op==='list'&&$('stopLens').hidden&&!watching)$('remoteGrid').hidden=true;
       if(op==='screen')waitingScreen=0;
       const where=op==='list'&&active!=='device'?status:$(target);
       where.textContent=tr('اتصال و دسترسی‌های JX Connect ۰٫۱۶ را بررسی کن.');
@@ -1193,14 +1228,24 @@
     }));
   }
   window.syncPhone=async()=>{
-    if(loading || document.hidden)return;
+    if(loading || document.hidden || (active==='device'&&!$('stopLens').hidden))return;
     if(!$('callsPage').hidden)return window.fetchHistory();
     if(!active){ if (!$('hub').hidden && inbox.classList.contains('home')) await syncModel(); return; }
     const epoch=generation;
     loading=true;
     try{
-      if(active==='notes'||active==='files')await tools('list');
-      else if(active==='notices')notices(await api('/notices'));
+      if(active==='notes'||active==='files'){if(!browsing)await tools('list');}
+      else if(active==='notices'){
+        let result;
+        try{result=await api('/notices');}
+        catch(error){
+          if(error.status===403||error.status===401||epoch!==generation)throw error;
+          await new Promise(resolve=>setTimeout(resolve,650));
+          if(epoch!==generation||document.hidden)return;
+          result=await api('/notices');
+        }
+        notices(result);
+      }
       else {
         showDevice(await api('/device'));
         tools('list');
@@ -1209,7 +1254,9 @@
           if(!changing && revision===audioRevision)showAudio(d,false);
         }
       }
-    }catch{if(epoch===generation)status.textContent=required();}
+    }catch(error){
+      if(epoch===generation)status.textContent=error.status===403?required():tr('تلاش دوباره');
+    }
     finally{if(epoch===generation)loading=false;}
   };
   let start;

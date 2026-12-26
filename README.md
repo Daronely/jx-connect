@@ -17,7 +17,7 @@ The Android phone runs a local HTTPS server. The iPhone uses an installable web 
 | Get the software | Where it runs |
 | --- | --- |
 | [Android Lite 0.21](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-SMS-Inbox-0.21.apk) | Signed APK for the phone with the SIM. [Check the SHA-256 digest](docs/RELEASES.md). |
-| [iPhone web app 0.21.0](https://jx3.ir/connect/) | Open in Safari. Add to the Home Screen for a separate app window. |
+| [iPhone web app 0.21.1](https://jx3.ir/connect/) | Open in Safari. Add to the Home Screen for a separate app window. |
 | [Windows USB installer](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Setup-0.21-Windows.zip) | Optional utility for installing the APK from a PC. Disable USB debugging afterwards. |
 | [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Setup.exe) | Windows x64 · Android + Windows |
 | [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.21.0/JX-Connect.exe) | Rust · WebView2 · [Setup](docs/RELEASES.md) |
@@ -27,7 +27,7 @@ The Android phone runs a local HTTPS server. The iPhone uses an installable web 
 3. **Pair privately.** Open [JX Connect](https://jx3.ir/connect/) in Safari. Choose Share → Add to Home Screen. Launch it from that icon and scan **QR 2** inside the app. Keep this QR private. To remember this iPhone, compare the pairing code on both devices and approve on Android.
 4. **Try Messages.** Open an existing conversation. To reply, enable SMS sending separately on Android, select a SIM if prompted and confirm the message. Carrier charges can apply to messages and calls.
 
-> Install Lite 0.21 over 0.20, then check for updates in the existing iPhone app. Keep app data and the certificate. Setup bundles Lite and the Windows client. Start sharing on Android, select Connect Windows, then use USB pairing. Open Laptop on both devices to send text or share a screen over a local WebRTC connection.
+> Use the existing iPhone app to check for web 0.21.1. Keep Android Lite 0.21, app data and the certificate. Laptop discovery is paused on mobile.
 
 ## A look inside
 

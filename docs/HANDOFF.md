@@ -1,5 +1,11 @@
 # Project handoff
 
+## Web 0.21.1 • mobile stability
+
+Keep Lite 0.21 and existing credentials. Normal mobile startup skips the bridge before registering timers or handlers. The bridge regression test explicitly selects laptop mode. Keep Windows work paused. Preserve immediate rejection on 403, bounded read retries, single-shot camera commands and Android consent. On physical hardware test folder pagination during loss, notification refresh, camera approval and one saved photo. Avoid reinstalling either app.
+
+Deployed 0.21.1 and compared 15 live files. Tested synthetic Chromium/WebKit, Chromium worker upgrade from 0.21.0, offline reload, production WebKit online reopen, desktop regression, mocked Node relay and inbox, and offline Gradle debug tests/builds. No native release.
+
 ## 0.21 • installer, paired devices and LAN session
 
 The user reported the generic Android-only failure on 0.20.1. The cause on that PC is unconfirmed. Use windows/rust/package.ps1 with the verified signed APK in an x64 MSVC build environment. A plain cargo build lacks bundled files. Update the version assertion and digest for the next release. The Rust binary uses compiled-in payloads and phase errors. Do not assume the USB fixture tests physical drivers. Test the USB-only retry and CurrentUser trust dialog with one real phone. The exported provider requires DUMP and checks shell UID, a saved phone and a valid invitation or saved PC. It exports public CA and IP only. Keep the comparison, native trust prompt and independent signed PC identity.

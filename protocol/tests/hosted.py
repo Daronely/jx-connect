@@ -74,7 +74,7 @@ def phone(url, options):
                 assert req['tree']=='folder'
                 if deep_folders:
                     offset=req['offset']
-                    if req.get('dir')=='dir87':
+                    if req.get('dir') in ('dir79','dir87'):
                         return {'data':dict(status='ok',depth=1,append=True,offset=0,more=False,rows=[])}
                     dirs=[dict(id=f'dir{i}',folder=True,name=f'Project {i}') for i in range(offset,min(offset+80,100))]
                     return {'data':dict(status='ok',depth=0,append=True,offset=offset,more=offset==0,rows=dirs)}
@@ -191,6 +191,21 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
       const original = window.fetch;
       window.fetch = async (input, options) => {
         if (!String(input).startsWith('https://')) return original(input,options);
+        const path=new URL(input).pathname;
+        if(path==='/screen-link')window.unwantedDesktop=true;
+        if(path==='/inbox' && window.dropInbox>0){window.dropInbox--;throw Error('offline');}
+        if(path==='/notices' && window.dropNotice){window.dropNotice=false;throw Error('offline');}
+        if(path==='/tools' && options.body){
+          const req=JSON.parse(options.body);
+          if(req.op==='browse'&&req.offset===80&&window.holdPage){
+            window.holdPage=false;
+            await new Promise(resolve=>window.releasePage=resolve);
+          }
+          if(req.op==='camera'){
+            (window.cameraOps ||= []).push(req.command);
+            if(window.dropFrame&&!req.command){window.dropFrame=false;throw Error('offline');}
+          }
+        }
         if(window.holdLink){
           window.holdLink=false;
           await new Promise(resolve=>window.releaseLink=resolve);
@@ -422,8 +437,15 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert tools_seen.count('touch')==1
     page.click('#expandScreen')
     page.click('#startLens')
+    page.wait_for_selector('#snap')
+    page.evaluate("window.dropFrame=true")
+    expect(page.locator("#snap")).to_be_disabled()
+    expect(page.locator("#snap")).to_be_enabled()
+    assert not page.evaluate("window.dropFrame")
+    assert 'stop' not in page.evaluate('window.cameraOps')
     page.click('#snap')
     expect(page.locator('#lensState')).to_contain_text('ذخیره')
+    assert page.evaluate('window.cameraOps').count('take')==1
     page.click('#stopLens')
     page.click('#panelBack')
     page.click('#notesApp')
@@ -446,6 +468,9 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.evaluate('delete navigator.clipboard')
     page.click('#panelBack')
     page.click('#filesApp')
+    page.wait_for_selector('#folderRows .fileRow')
+    page.evaluate("async()=>{window.dropInbox=2;await refresh();await refresh();await refresh()}")
+    assert page.is_visible('#filesPanel') and not page.evaluate('!!window.unwantedDesktop')
     page.wait_for_selector('#sharedFiles .music')
     assert page.locator('#sharedFiles .music').count()==2
     assert page.locator('#sharedFiles .playTrack').count()==1
@@ -460,7 +485,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
         expect(button).to_have_accessible_name('دانلود example.txt')
         assert button.locator('use').get_attribute('href')=='#downloadIcon'
     page.once('dialog',lambda dialog:dialog.dismiss())
-    page.locator('#folderRows .fileDownload').first.click()
+    page.get_by_text('example.txt',exact=True).first.click()
     assert not page.inner_text('#folderRows .fileRow:first-child .downloadState')
     # The folder listed a three-byte file. Reject the shorter response and restore retry.
     page.once('dialog',lambda dialog:dialog.accept())
@@ -489,6 +514,21 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     swipe_panel(60,220)
     assert not page.is_visible('#panelBack')
     deep_folders=True
+    page.evaluate('window.holdPage=true')
+    page.click('#filesApp')
+    page.wait_for_selector('[data-folder=dir79]')
+    page.locator('#accessPanel').evaluate('el=>el.scrollTop=el.scrollHeight')
+    for _ in range(40):
+        if page.evaluate("typeof window.releasePage==='function'"):break
+        page.wait_for_timeout(100)
+    page.click('[data-folder=dir79]')
+    page.evaluate("window.releasePage()")
+    page.wait_for_selector('#folderUp')
+    assert 'Project 79' in page.inner_text('#folderPath')
+    page.click('#folderUp')
+    page.wait_for_selector('[data-folder=dir79]')
+    page.click('#panelBack')
+    deep_folders=True
     page.click('#filesApp')
     page.wait_for_selector('[data-folder=dir79]')
     page.locator('#accessPanel').evaluate('el=>el.scrollTop=el.scrollHeight')
@@ -505,6 +545,7 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     assert abs(top-page.evaluate("$('accessPanel').scrollTop"))<2
     page.click('#panelBack')
     deep_folders=False
+    page.evaluate('window.dropNotice=true')
     page.click('#noticeApp')
     page.wait_for_selector('.alertItem')
     assert '<b>plain</b>' in page.inner_text('#alertsList')

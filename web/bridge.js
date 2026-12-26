@@ -1,6 +1,8 @@
 'use strict';
 // The Android host exchanges short-lived descriptions only. No TURN, STUN or cloud relay.
 (()=>{
+  // The normal phone session never starts desktop discovery or WebRTC.
+  if(!desktop && new URLSearchParams(location.search).get('laptop')!=='1')return;
   const native=!!(window.__jxDesktop&&window.ipc);
   const sendNative=op=>{if(native)window.ipc.postMessage(op);};
   const label=(fa,en)=>english?en:fa;
