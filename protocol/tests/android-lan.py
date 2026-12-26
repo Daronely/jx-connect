@@ -183,6 +183,30 @@ for op in ('prepare','dial','write','frame','wifi','bluetooth','torch'):
 print('Companion controls default off and unknown file rejected')
 assert payload(post('/audio',{'command':'find'},'Authorization: Bearer '+fresh+'\r\n'))['status']=='off'
 assert b' 403 ' in request(endpoint,'/media?id=unknown','GET',ctx,auth)[:30]
+# PC credentials are independent, and must not evict an approved iPhone.
+pc = rsa.generate_private_key(public_exponent=65537,key_size=2048)
+spki = pc.public_key().public_bytes(serialization.Encoding.DER,serialization.PublicFormat.SubjectPublicKeyInfo)
+pc_offer = {'key':b64encode(spki).decode()}
+assert b' 403 ' in post('/pc-offer',pc_offer)[:30]
+tap('اتصال ویندوز')
+tap('بستن')
+assert payload(post('/pc-offer',pc_offer))['status']=='pending'
+assert b' 403 ' in request(endpoint,'/pc-challenge','GET',ctx,origin)[:30]
+time.sleep(3)
+tap(sha256(spki).hexdigest()[:8])
+tap('تأیید رایانه')
+time.sleep(1)
+nonce = payload(request(endpoint,'/pc-challenge','GET',ctx,origin))['challenge']
+signed = {'challenge':nonce,'signature':b64encode(pc.sign(nonce.encode(),padding.PKCS1v15(),hashes.SHA256())).decode()}
+pc_token = payload(post('/pc-resume',signed))['key']
+assert pc_token!=fresh and b' 403 ' in post('/pc-resume',signed)[:30]
+pc_headers=origin+'Authorization: Bearer '+pc_token+'\r\n'
+assert isinstance(payload(request(endpoint,'/inbox','GET',ctx,pc_headers)),list)
+tap('قطع دسترسی رایانه')
+time.sleep(1)
+assert b' 403 ' in request(endpoint,'/inbox','GET',ctx,pc_headers)[:30]
+assert isinstance(payload(request(endpoint,'/inbox','GET',ctx,auth)),list)
+print('Desktop enrollment, replay protection, independent access and revocation passed')
 print('Ping, contact denial, persistent pairing, expired session and replay rejection passed')
 
 adb('shell','input keyevent KEYCODE_HOME')

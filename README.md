@@ -2,7 +2,7 @@
 
 ![JX Connect — Android and iPhone on one local network](docs/images/banner-en.webp)
 
-<p align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk"><strong>Download Android Lite</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>Open on iPhone</strong></a>　·　<a href="docs/RELEASES.md">Releases</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">Suggest an idea</a></p>
+<p align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk"><strong>Download Android Lite</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>Open on iPhone</strong></a>　·　<a href="docs/RELEASES.md">Releases</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">Suggest an idea</a></p>
 
 # JX Connect
 
@@ -16,16 +16,18 @@ The Android phone runs a local HTTPS server. The iPhone uses an installable web 
 
 | Get the software | Where it runs |
 | --- | --- |
-| [Android Lite 0.19](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk) | Signed APK for the phone with the SIM. [Check the SHA-256 digest](docs/RELEASES.md). |
-| [iPhone web app 0.19.2](https://jx3.ir/connect/) | Open in Safari. Add to the Home Screen for a separate app window. |
-| [Windows USB installer](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-Setup-0.19-Windows.zip) | Optional utility for installing the APK from a PC. Disable USB debugging afterwards. |
+| [Android Lite 0.20](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk) | Signed APK for the phone with the SIM. [Check the SHA-256 digest](docs/RELEASES.md). |
+| [iPhone web app 0.20.0](https://jx3.ir/connect/) | Open in Safari. Add to the Home Screen for a separate app window. |
+| [Windows USB installer](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup-0.20-Windows.zip) | Optional utility for installing the APK from a PC. Disable USB debugging afterwards. |
+| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup.exe) | Windows x64 · Android + Windows |
+| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Connect.exe) | Rust · WebView2 · [Setup](docs/RELEASES.md) |
 
 1. **Start sharing.** Install Lite on Android, grant SMS read access and start sharing. Connect both phones to one network. For a hotspot, enter the **Router** address shown in the iPhone’s Wi-Fi details.
 2. **Verify your Android phone.** Scan **QR 1** with the iPhone Camera. The initial setup page uses HTTP. Compare the certificate fingerprint with the value displayed on Android. Stop if they differ. Install the matching profile under Settings → General → VPN & Device Management. Enable trust under General → About → Certificate Trust Settings.
 3. **Pair privately.** Open [JX Connect](https://jx3.ir/connect/) in Safari. Choose Share → Add to Home Screen. Launch it from that icon and scan **QR 2** inside the app. Keep this QR private. To remember this iPhone, compare the pairing code on both devices and approve on Android.
 4. **Try Messages.** Open an existing conversation. To reply, enable SMS sending separately on Android, select a SIM if prompted and confirm the message. Carrier charges can apply to messages and calls.
 
-> **Already on Lite 0.19?** Use Settings → Check for updates on iPhone, then reopen the app from the same icon. Your APK stays in place. If upgrading Lite from 0.18, install the signed APK over it to preserve the local certificate.
+> Install Lite 0.20 over 0.19, then check for updates in the existing iPhone app. Keep app data and the certificate.
 
 ## A look inside
 
@@ -63,7 +65,7 @@ On iOS 15, keep JX open for live updates. Screen sharing ends on lock or after a
 
 ![Concept art for a planned Windows companion between Android and iPhone](docs/images/vision.webp)
 
-**Roadmap concept.** The current Windows download installs the Android APK. The proposed Rust tray app would pair as a third device with its own permissions, so revoking the laptop would leave the phones connected.
+The Rust client opens the responsive Android dashboard in WebView2 with its own pairing key. The illustration shows future laptop sharing. Carrier audio stays on Android.
 
 - **From iPhone** — choose between Android and a shared PC window. Explore consent-based PC control, camera preview and a remote Android shutter.
 - **From Windows** — bring across Android messages, photos, files and notifications. Exchange clipboard text with the active iPhone web app within iOS permissions.

@@ -36,8 +36,8 @@ internal class InboxPairing(private val prefs: SharedPreferences) {
         return true
     }
     @Synchronized fun forget() {
-        saved = null
         pending = null
+        saved = null
         challenges.clear()
         prefs.edit().remove("browser").apply()
     }

@@ -6,22 +6,35 @@
 
 | Channel | Current version | Installation |
 | --- | --- | --- |
-| [Android Lite](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk) | [0.19](https://github.com/Daronely/jx-connect/releases/tag/v0.19.0) | Install the signed APK on the phone with the SIM. Update in place from 0.18. |
-| [iPhone web app](https://jx3.ir/connect/) | [0.19.2](https://jx3.ir/connect/version.json) | Check for updates and relaunch from the same Home Screen icon. No new Android package is required for this web update. |
-| [Windows USB setup](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-Setup-0.19-Windows.zip) | 0.19 | Install Lite from a trusted Windows computer over USB. Turn off USB debugging afterwards. |
+| [Android Lite](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk) | [0.20](https://github.com/Daronely/jx-connect/releases/tag/v0.20.0) | Install the signed APK on the phone with the SIM. Update in place from 0.19. |
+| [iPhone web app](https://jx3.ir/connect/) | [0.20.0](https://jx3.ir/connect/version.json) | Check for updates and relaunch from the same Home Screen icon. Update Android for the new controls. |
+| [Windows USB setup](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup-0.20-Windows.zip) | 0.20 | Install Lite from a trusted Windows computer over USB. Turn off USB debugging afterwards. |
+| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup.exe) | 0.20 | Install or update Windows, Android over USB, or both. |
+| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Connect.exe) | 0.20 | Standalone desktop companion. |
 
-The Windows companion is [planned](../future.md). The SwiftUI and Compose projects are development prototypes. Use the signed Android release for everyday use. Debug builds from Actions can have a different signing certificate.
+Windows x64 needs WebView2. Both executables are unsigned previews. The SwiftUI and Compose projects are development prototypes. Use the signed Android release for everyday use. Debug builds from Actions can have a different signing certificate.
 
-## Verify 0.19 downloads
+## Verify 0.20 downloads
 
-Compare the SHA-256 output for your downloaded file with its entry below. On Windows run `Get-FileHash .\JX-Setup-0.19-Windows.zip -Algorithm SHA256`. On macOS run `shasum -a 256 JX-SMS-Inbox-0.19.apk`. On Linux use `sha256sum JX-SMS-Inbox-0.19.apk`. Stop if the value differs.
+Compare the SHA-256 output for your downloaded file with its entry below. On Windows run `Get-FileHash .\JX-Setup-0.20-Windows.zip -Algorithm SHA256`. On macOS run `shasum -a 256 JX-SMS-Inbox-0.20.apk`. On Linux use `sha256sum JX-SMS-Inbox-0.20.apk`. Stop if the value differs.
 
 ```text
-a418057bcaa27d41c9a2c4b564e1c6dfb6bbc6f3d803076f727e1d3de9af8e3c  JX-SMS-Inbox-0.19.apk
-623108c3bac7349e4ab3577de9003faa926b923f60c88153de3e4d69c889739d  JX-Setup-0.19-Windows.zip
+da12998b1584d00080d1f1875cad360b44c2194468c47ee331d7702b0b99ce9e  JX-SMS-Inbox-0.20.apk
+ec7053dc222cf127f5756059014189505e8c96a3e88191149f68e654cb17d9dc  JX-Setup-0.20-Windows.zip
+e0561a3aa90dd04116a56282de8f59b1f7d839eac4ad6ece7fd46132194e6d5a  JX-Connect.exe
+c803ecd7ffdc5834a65a815cb6b2f736fe47c0850f9d6ce81ce6fa0e4b544c7e  JX-Setup.exe
 ```
 
+## Windows pairing
+
+Close the client before updating. Setup checks release digests, installs to the current user's LocalAppData, and downloads Google platform tools for Android. Connect one authorized USB phone. Disable USB debugging afterwards. To run without USB, choose Windows only.
+
+Save the iPhone first. In Android sharing tap **اتصال ویندوز**. Download the .cer shown. Compare its SHA-256 with the Android display using Get-FileHash before importing it into Current User → Trusted Root Certification Authorities. Trust only your device. Remove that root when retiring the pairing. Enter the private IP in the companion. If two minutes have elapsed reopen the invitation. Confirm matching codes on Android, then finish on the PC. Both clients use the same enabled Android features. Revoke the PC separately in Android. Forgetting the phone also removes the PC.
+
 ## Changes by channel
+
+**0.20** adds independent desktop enrollment, selected phone accounts, current call volume, optional camera preview and two clipboard views. Tapping Send confirms SMS charges without a second prompt.
+
 
 **Web 0.19.2** blends the connection cubes with the current wallpaper, removes the Wi-Fi badge background and refreshes the keyboard and dial pad icons. Small indicators appear inside sections when a request takes longer than 220 ms.
 

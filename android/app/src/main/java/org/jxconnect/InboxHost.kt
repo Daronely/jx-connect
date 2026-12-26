@@ -21,6 +21,42 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     val localName = prefs.getString("name", null) ?: ("jx-" + UUID.randomUUID().toString().take(12) + ".local").also {
         prefs.edit().putString("name", it).apply()
     }
+    private val pc=InboxPairing(context.getSharedPreferences("desktop-v1",Context.MODE_PRIVATE))
+    @Volatile private var windowEnd=0L
+    @Volatile private var pcSecret:String?=null
+    private var attempts=0
+    fun hasDesktop()=pc.remembered()
+    fun desktopCode()=if(windowEnd>SystemClock.elapsedRealtime())pc.code() else null
+    @Synchronized fun inviteDesktop(){
+        if(!stopped&&hasBrowser()&&!hasDesktop()){
+            windowEnd=SystemClock.elapsedRealtime()+120000
+            attempts=0
+        }
+    }
+    @Synchronized fun forgetDesktop(){
+        windowEnd=0;pcSecret=null;pc.forget()
+    }
+    @Synchronized fun approveDesktop(code:String):Boolean{
+        if(desktopCode()!=code||stopped||!hasBrowser()||!pc.approve(code))return false
+        windowEnd=0
+        return true
+    }
+    @Synchronized private fun offerDesktop(request:IHTTPSession):Response {
+        if(stopped||!hasBrowser()||pc.remembered()||SystemClock.elapsedRealtime()>=windowEnd||attempts++>=6)return denied()
+        val key=body(request).getString("key")
+        return json(JSONObject().put("status",pc.offer(key)).put("name",localName))
+    }
+    @Synchronized private fun resumeDesktop(request:IHTTPSession,authority:String):Response{
+        if(stopped||!hasBrowser()||!pc.verify(body(request),authority))return denied()
+        if(!verified){
+            allowContacts(prefs.getBoolean("contacts",false))
+            allowReplies(prefs.getBoolean("send",false))
+            galleryAllowed=prefs.getBoolean("media",false)
+        }
+        val token=pcSecret?:Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
+        pcSecret=token
+        return json(JSONObject().put("key",token))
+    }
     fun hasBrowser() = pairing.remembered()
     fun pendingCode() = pairing.code()
     interface CompanionActions {
@@ -30,7 +66,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     }
     @Volatile var actions:CompanionActions?=null
     @Volatile private var verified=false
-    fun approvedSession() = verified && !stopped
+    fun approvedSession() = (verified||pcSecret!=null) && !stopped
     fun approve(code:String):Boolean {
         if(!pairing.approve(code))return false
         verified=true
@@ -52,7 +88,7 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
         verified=true
         return json(JSONObject().put("key",secret))
     }
-    @Synchronized fun revoke() { stop(); pairing.forget(); prefs.edit().remove("edit").remove("storage").remove("touch").remove("clip").remove("contacts").remove("send").remove("media").apply() }
+    @Synchronized fun revoke() { stop(); forgetDesktop(); pairing.forget(); prefs.edit().remove("edit").remove("storage").remove("touch").remove("clip").remove("contacts").remove("send").remove("media").apply() }
     @Volatile private var lastRead = -60000L
     fun connected() = SystemClock.elapsedRealtime() - lastRead < 16000
     @Volatile private var contactsAllowed = false
@@ -275,24 +311,29 @@ class InboxHost(private val context: Context, val ip: String) : NanoHTTPD(ip, 43
     override fun serve(request: IHTTPSession): Response {
         val route = request.uri
         val webClient = request.headers["origin"] == "https://jx3.ir" &&
-            route in setOf("/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call", "/history", "/device", "/audio", "/notices", "/notice-action", "/tools", "/shared-file", "/portrait")
-        val authorized = MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray())
+            route in setOf("/pc-offer","/pc-challenge","/pc-resume","/inbox", "/reply", "/pair", "/challenge", "/resume", "/contacts", "/ping", "/gallery", "/media", "/call", "/history", "/device", "/audio", "/notices", "/notice-action", "/tools", "/shared-file", "/portrait")
+        val isPc=webClient&&pcSecret?.let { MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(),"Bearer $it".toByteArray()) }==true
+        val authorized = isPc || MessageDigest.isEqual(request.headers["authorization"].orEmpty().toByteArray(), "Bearer $secret".toByteArray())
         val authority = request.headers["host"].orEmpty()
         val knownHost = authority == "$ip:$listeningPort" || authority == "$localName:$listeningPort"
         val response = try { when {
             webClient && request.method == Method.OPTIONS ->
                 newFixedLengthResponse(Response.Status.NO_CONTENT, "text/plain", "")
+            webClient && knownHost && route=="/pc-offer" && request.method==Method.POST -> offerDesktop(request)
+            webClient && knownHost && route=="/pc-challenge" && request.method==Method.GET && pc.remembered() -> json(pc.challenge(authority))
+            webClient && knownHost && route=="/pc-resume" && request.method==Method.POST -> resumeDesktop(request,authority)
             route == "/ping" && request.method == Method.GET -> result("pong")
             webClient && knownHost && route == "/challenge" && request.method == Method.GET -> json(pairing.challenge(authority))
             webClient && knownHost && route == "/resume" && request.method == Method.POST ->
                 if (pairing.verify(body(request), authority)) resumeVerified() else denied()
             route == "/" && request.method == Method.GET -> newFixedLengthResponse(Response.Status.OK, "text/html; charset=utf-8", page)
-            !authorized -> denied()
+            !authorized || (isPc&&!knownHost) -> denied()
+            !isPc && !verified && pcSecret!=null && route!="/pair" && route!="/inbox" -> denied()
             webClient && knownHost && approvedSession() && request.method==Method.GET && route=="/shared-file" ->
                 actions?.file(request.parameters["id"]?.firstOrNull().orEmpty())?.let {
                     newChunkedResponse(Response.Status.OK,"application/octet-stream",it)
                 } ?: denied()
-            webClient && knownHost && verified && !stopped && actions!=null &&
+            webClient && knownHost && (verified||isPc) && !stopped && actions!=null &&
                 ((request.method==Method.GET && route in setOf("/history","/device","/audio","/notices")) ||
                 (request.method==Method.POST && route in setOf("/audio","/notice-action","/tools"))) ->
                 json(actions!!.handle(route,if(request.method==Method.POST) body(request) else JSONObject()))

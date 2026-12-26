@@ -29,8 +29,8 @@ const pairing = (() => {
     if (!response.ok) throw Error(response.status === 403 ? 'revoked' : 'unavailable');
     return response.json();
   }
-  async function enroll(active, name, signal) {
-    if (!validName(name)) throw Error();
+  async function enroll(active, name, signal, desktop=false) {
+    if (!desktop && !validName(name)) throw Error();
     let device = await load();
     if (!device || device.name !== name) {
       const keys = await crypto.subtle.generateKey({...scheme,modulusLength:2048,
@@ -41,9 +41,14 @@ const pairing = (() => {
       device = {name,code,privateKey:keys.privateKey,publicKey:encode(spki),url:active.url};
     }
     if (signal.aborted) throw Error();
-    const result = await call(active.url,'/pair',signal,{key:device.publicKey},active.key);
+    const result = await call(active.url,desktop?'/pc-offer':'/pair',signal,{key:device.publicKey},active.key);
     if (!['pending','saved'].includes(result.status)) throw Error('occupied');
     if (signal.aborted) throw Error();
+    if(desktop){
+      if(!validName(result.name))throw Error();
+      device.name=result.name;
+      device.desktop=true;
+    }
     await store(s=>s.put(device,'last'));
     return result.status === 'pending' ? device.code : '';
   }
@@ -57,11 +62,11 @@ const pairing = (() => {
       signal.addEventListener('abort',cancel);
       const timeout = setTimeout(cancel,4000);
       try {
-        const {challenge} = await call(url,'/challenge',abort.signal);
+        const {challenge} = await call(url,device.desktop?'/pc-challenge':'/challenge',abort.signal);
         const prefix = 'JX-Connect/v1|'+new URL(url).host+'|';
         if (!challenge.startsWith(prefix) || !/^[\w-]{43}$/.test(challenge.slice(prefix.length))) throw Error();
         const proof = await crypto.subtle.sign(scheme,device.privateKey,new TextEncoder().encode(challenge));
-        const {key} = await call(url,'/resume',abort.signal,{challenge,signature:encode(proof)});
+        const {key} = await call(url,device.desktop?'/pc-resume':'/resume',abort.signal,{challenge,signature:encode(proof)});
         if (!/^[\w-]{43}$/.test(key)) throw Error();
         return {url,key};
       } catch (e) {

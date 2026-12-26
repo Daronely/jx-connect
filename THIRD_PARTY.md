@@ -28,3 +28,7 @@ Check [Lite](android/lite/build.gradle.kts) and [Compose](android/app/build.grad
 The localized banners and roadmap illustration in [docs/images](docs/images/) use generated product imagery. Android, Apple, iPhone and Windows names and marks identify the relevant platforms. Their owners retain their respective rights. JX Connect is an independent project.
 
 The interface screenshots use synthetic records. The transfer diagram illustrates the data flow and the cube animation previews the web interface. These documentation assets add no third-party scripts to the web app.
+
+## Windows client and setup
+
+The Windows builds use [wry](https://github.com/tauri-apps/wry) and [tao](https://github.com/tauri-apps/tao) (Apache-2.0 OR MIT) and their [locked dependencies](windows/rust/Cargo.lock). Microsoft Edge WebView2 uses the [WebView2 SDK license](https://www.nuget.org/packages/Microsoft.Web.WebView2/License). The runtime is provided by Windows or Microsoft. The USB installer downloads [Google SDK Platform Tools](https://developer.android.com/tools/releases/platform-tools) directly from Google. Their terms apply separately.

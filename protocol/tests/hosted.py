@@ -46,6 +46,10 @@ def phone(url, options):
             req=options['body']
             op=req['op']
             tools_seen.append(op)
+            if op=='cameraStart':
+                return {'data':dict(status='prompt')}
+            if op=='camera':
+                return {'data':dict(status='saved' if req['command']=='take' else 'live',rotation=90,jpeg='YQ==')}
             if op=='screen':
                 projection=True
                 return {'data':dict(status='prompt')}
@@ -58,7 +62,7 @@ def phone(url, options):
                 assert req['ticket']=='sample-frame' and 0<=req['x']<=1
                 return {'data':dict(status='submitted')}
             if op=='lines':
-                return {'data':dict(status='ok',lines=[dict(id='line2',label='SIM 2')])}
+                return {'data':dict(status='ok',lines=[dict(id='line1',label='SIM 1'),dict(id='line2',label='SIM 2')])}
             if op=='trash':
                 assert req.get('id')=='0'
                 return {'data':{'status':'cancelled'}}
@@ -89,8 +93,8 @@ def phone(url, options):
             if op=='frame':
                 return {'data':dict(status='ok',ticket='sample-frame',jpeg='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=')}
             if op=='write':assert req['text']=='sample'
-            return {'data':dict(status='ok',screen=projection,tree="folder",notes=True,text=req.get('text','test'),controls=True,flash=True,files=[dict(id='abc',name='example.txt',size=2),
-                dict(id='lossless',name='studio.FLAC',size=2),
+            return {'data':dict(status='ok',screen=projection,tree="folder",notes=True,androidClip="other text",text=req.get('text','test'),controls=True,flash=True,files=[dict(id='abc',name='example.txt',size=2),
+                dict(id='lossless',name='studio.FLAC\u200e',size=2),
                 dict(id='audio',name='demo',mime='audio/ogg',size=2,available=False)])}
         if path=='shared-file':
             assert parse_qs(urlsplit(url).query)['id']==['abc']
@@ -409,10 +413,17 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.evaluate("window.syncPhone()")
     page.click('#requestScreen')
     page.wait_for_selector('#castFrame')
+    page.click('#expandScreen')
+    page.wait_for_selector('#accessPanel.cinema #castFrame')
     page.click('#touchSwitch')
     page.click('#castFrame')
     page.wait_for_timeout(300)
     assert tools_seen.count('touch')==1
+    page.click('#expandScreen')
+    page.click('#startLens')
+    page.click('#snap')
+    expect(page.locator('#lensState')).to_contain_text('ذخیره')
+    page.click('#stopLens')
     page.click('#panelBack')
     page.click('#notesApp')
     page.wait_for_selector('#clipFiles .fileDownload')
@@ -426,6 +437,11 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.wait_for_selector('#noteCopy.copied')
     assert page.evaluate('testCopy')=='sample'
     assert page.get_attribute('#noteCopy use','href')=='#tick'
+    page.click('#clipTab')
+    expect(page.locator('#clipValue')).to_have_text('other text')
+    page.click('#copyAndroid')
+    assert page.evaluate('testCopy')=='other text'
+    page.click('#sharedTab')
     page.evaluate('delete navigator.clipboard')
     page.click('#panelBack')
     page.click('#filesApp')
@@ -525,10 +541,10 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     expect(page.locator('.callItem.outgoing')).to_contain_text('۷ دقیقه ۴۴ ثانیه')
     expect(page.locator('#callHistory .missed')).to_contain_text('Fixture')
     tabs=page.locator('#callTabs').bounding_box()
-    for start,end,pane in [(5,1,'peoplePane'),(1,5,'recentsPane')]:
+    for start,end,pane in [(7,3,'peoplePane'),(3,7,'recentsPane')]:
         y=tabs['y']+tabs['height']/2
-        x1=tabs['x']+tabs['width']*start/6
-        x2=tabs['x']+tabs['width']*end/6
+        x1=tabs['x']+tabs['width']*start/8
+        x2=tabs['x']+tabs['width']*end/8
         if os.getenv('JX_BROWSER')=='webkit':
             page.mouse.move(x1,y)
             page.mouse.down()
@@ -553,6 +569,12 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.click('#bookClose')
     page.click('[data-page=recentsPane]')
     page.click('#callHistory .missed')
+    page.wait_for_selector('#voiceLine')
+    page.click('#dialSubmit')
+    expect(page.locator('#dialResult')).to_contain_text('خط تماس')
+    assert 'prepare' not in tools_seen
+    page.fill('#dialNumber','202')
+    page.click('#suggestions button')
     page.select_option('#voiceLine','line2')
     assert page.input_value('#dialNumber')=='+12025550123'
     call_button=page.locator('#dialSubmit').bounding_box()
@@ -573,9 +595,11 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.select_option('#voiceLine','line2')
     page.once('dialog',lambda dialog:dialog.accept())
     page.click('#dialSubmit')
-    page.locator('#dialResult',has_text='سپرده').wait_for()
+    page.locator('#dialFeedback',has_text='سپرده').wait_for()
     assert page.get_attribute('#dialResult','data-state')=='done'
-    assert page.locator('#dialResult').bounding_box()['y']<300
+    assert page.is_visible('#activePane')
+    page.click('[data-page=dialPane]')
+    assert page.input_value('#voiceLine')=='line2'
     if os.getenv('JX_BROWSER')!='webkit':
         pan_on_button('#callsPage','#dialGrid button:nth-child(5)',-140)
         pan_on_button('#callsPage','#dialGrid button:nth-child(5)',140)
@@ -586,9 +610,11 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.check('#listen')
     page.wait_for_selector('#ring')
     page.once('dialog',lambda d:d.accept())
+    page.click('[data-page=activePane]')
     page.locator('#callActions button').first.click()
     expect(page.locator('#controlResult')).to_contain_text('ارسال شد')
     assert tools_seen.count('callControl')==1
+    page.click('[data-page=recentsPane]')
     page.evaluate('pollCalls()')
     assert page.locator('#recent li').count() == 1
     call_status = 'idle'
@@ -932,15 +958,13 @@ with tempfile.TemporaryDirectory() as temp, sync_playwright() as pw:
     page.wait_for_selector('#simPanel',state='hidden')
     assert page.input_value('#sim')=='102'
 
-    page.once('dialog',lambda dialog: dialog.dismiss())
-    page.click('#send')
+    expect(page.locator('#guide')).to_contain_text('هزینه')
     assert page.input_value('#draft') == 'synthetic draft'
     assert page.evaluate('document.documentElement.scrollWidth <= 375')
     page.locator('#updateStatus',has_text='آخرین').wait_for(state='attached')
     page.evaluate("document.getElementById('repair').click()")
     page.locator('#updateStatus',has_text='آماده').wait_for(state='attached')
     assert page.input_value('#draft') == 'synthetic draft'
-    page.once('dialog',lambda dialog: dialog.accept())
     page.click('#send')
     page.locator('#feedback',has_text='سپرده').wait_for()
     assert page.input_value('#draft') == ''

@@ -1,5 +1,13 @@
 # Project handoff
 
+## Lite 20, web 0.20.0, Rust desktop preview
+
+The signed APK has the same certificate as 19. The two Rust MSVC builds are from e6e93c8, Actions run 51939410566. Run cargo build --release --locked in windows/rust on Windows. The GNU cross build needs WebView2Loader.dll and is excluded from releases. Use the MSVC artifacts. The companion loads the hosted PWA with its own WebView2 profile and no native script interface. Setup only accepts fixed install modes. Keep the GitHub asset names stable and require SHA-256 metadata.
+
+Invite a PC for 120 seconds after the phone is saved. /pc-offer, /pc-challenge and /pc-resume use independent SPKI storage, challenges and a session bearer. Both share feature grants and server-side browsing state. Concurrent navigation may invalidate a previous selection. Test revocation and two active clients. The foreground camera requires tapping the Android notification. Stopping and screen locking should close it. Never synthesize projection consent. Check device-specific TelecomManager behavior with both SIMs. An explicit Send tap with the inline tariff notice now confirms SMS. Do not add send-on-enter or automatic retries.
+
+Local tests include protocol/tests/desktop.py, hosted.py on Chromium and WebKit, both Gradle variants, direct inbox and relay. Verify real phone audio, camera rotation, screen interaction, Windows USB and WebView2 LAN permission separately. No cellular audio relay is implemented. First verify real HFP downlink and uplink are available to a third-party app before attempting a WebRTC bridge.
+
 ## Web 0.19.2 · local loading states
 
 The link animation uses the app wallpaper. Wi-Fi remains a standalone glyph in both connection states. Each local indicator waits 220 ms, respects reduced motion and releases only its own pending state. Calls coalesce overlapping polls per panel visit. The hosted suite delays two history requests, leaves and reopens Calls, then releases the older response first. Verify on a paired iPhone with slow Wi-Fi. The signed Android host stays at 0.19.

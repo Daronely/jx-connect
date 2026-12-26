@@ -15,6 +15,7 @@ public final class MirrorService extends Service {
     private static volatile MirrorService current;
     private volatile String session;
     private volatile byte[] latest;
+    private volatile boolean interactive;
     private volatile long demand;
     private volatile int screenW,screenH;
     private String ticket="",previous="";
@@ -47,9 +48,10 @@ public final class MirrorService extends Service {
         MirrorService s=current;
         if(s!=null&&key.equals(s.session)){s.session=null;s.stopSelf();}
     }
-    static synchronized JSONObject frame(String key)throws JSONException{
+    static synchronized JSONObject frame(String key,boolean interactive)throws JSONException{
         MirrorService s=current;
         if(s==null||!key.equals(s.session))return new JSONObject().put("status","off");
+        s.interactive=interactive;
         s.demand=SystemClock.elapsedRealtime();
         byte[] bytes=s.latest;
         if(bytes==null)return new JSONObject().put("status","waiting");
@@ -91,7 +93,7 @@ public final class MirrorService extends Service {
                 android.graphics.Rect bounds=getSystemService(android.view.WindowManager.class).getMaximumWindowMetrics().getBounds();
                 metrics.widthPixels=bounds.width();metrics.heightPixels=bounds.height();
             }
-            float ratio=Math.min(1f,960f/Math.max(metrics.widthPixels,metrics.heightPixels));
+            float ratio=Math.min(1f,1600f/Math.max(metrics.widthPixels,metrics.heightPixels));
             int w=Math.round(metrics.widthPixels*ratio),h=Math.round(metrics.heightPixels*ratio);
             worker=new HandlerThread("preview");worker.start();
             reader=ImageReader.newInstance(w,h,PixelFormat.RGBA_8888,2);
@@ -99,7 +101,7 @@ public final class MirrorService extends Service {
             reader.setOnImageAvailableListener(source->{
                 if(scheduled||session==null)return;
                 scheduled=true;
-                frames.postDelayed(()->{scheduled=false;capture(source);},Math.max(0,280-(SystemClock.elapsedRealtime()-captured)));
+                frames.postDelayed(()->{scheduled=false;capture(source);},Math.max(0,(interactive?115:265)-(SystemClock.elapsedRealtime()-captured)));
             },frames);
             display=projection.createVirtualDisplay("JX",w,h,metrics.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,reader.getSurface(),null,null);
             if(display==null)throw new IllegalStateException();
@@ -118,7 +120,7 @@ public final class MirrorService extends Service {
             padded.copyPixelsFromBuffer(p.getBuffer());
             Bitmap view=Bitmap.createBitmap(padded,0,0,image.getWidth(),image.getHeight());
             ByteArrayOutputStream out=new ByteArrayOutputStream();
-            if(view.compress(Bitmap.CompressFormat.JPEG,66,out))latest=out.toByteArray();
+            if(view.compress(Bitmap.CompressFormat.JPEG,interactive?76:89,out))latest=out.toByteArray();
             if(view!=padded)view.recycle();
             padded.recycle();
         }catch(RuntimeException ignored){}

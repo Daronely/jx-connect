@@ -44,8 +44,14 @@ final class CallLines {
     }
     boolean select(String id){
         pending=null;
-        if(id.isEmpty())return true;
-        for(PhoneAccountHandle handle:active().keySet()){
+        Set<PhoneAccountHandle> accounts=active().keySet();
+        // Never silently submit an unspecified account on a known dual-SIM phone.
+        if(id.isEmpty()){
+            if(accounts.size()>1)return false;
+            if(accounts.size()==1)pending=accounts.iterator().next();
+            return true;
+        }
+        for(PhoneAccountHandle handle:accounts){
             if(id.equals(ids.get(handle))){pending=handle;return true;}
         }
         return false;

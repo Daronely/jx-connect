@@ -2,7 +2,7 @@
 
 ![JX Connect — Android и iPhone в одной локальной сети](docs/images/banner-ru.webp)
 
-<p align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk"><strong>Скачать для Android</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>Открыть на iPhone</strong></a>　·　<a href="docs/RELEASES.md">Релизы</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">Предложить идею</a></p>
+<p align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk"><strong>Скачать для Android</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>Открыть на iPhone</strong></a>　·　<a href="docs/RELEASES.md">Релизы</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">Предложить идею</a></p>
 
 # JX Connect
 
@@ -16,16 +16,18 @@
 
 | Загрузка | Назначение |
 | --- | --- |
-| [Android Lite 0.19](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk) | Подписанный APK для телефона с SIM-картой. [Сверить SHA-256](docs/RELEASES.md). |
-| [Веб-приложение для iPhone 0.19.2](https://jx3.ir/connect/) | Откройте в Safari и добавьте на экран «Домой». |
-| [Установщик для Windows](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-Setup-0.19-Windows.zip) | Дополнительный способ установить APK с компьютера через USB. После установки отключите отладку по USB. |
+| [Android Lite 0.20](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk) | Подписанный APK для телефона с SIM-картой. [Сверить SHA-256](docs/RELEASES.md). |
+| [Веб-приложение для iPhone 0.20.0](https://jx3.ir/connect/) | Откройте в Safari и добавьте на экран «Домой». |
+| [Установщик для Windows](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup-0.20-Windows.zip) | Дополнительный способ установить APK с компьютера через USB. После установки отключите отладку по USB. |
+| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup.exe) | Windows x64 · Android + Windows |
+| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Connect.exe) | Rust · WebView2 · [Setup](docs/RELEASES.md) |
 
 1. **Включите общий доступ.** Установите Lite на Android, разрешите чтение SMS и включите общий доступ. Подключите телефоны к одной сети. Если Android раздаёт Wi-Fi, введите в приложении адрес из поля «Маршрутизатор» в параметрах Wi-Fi на iPhone.
 2. **Проверьте сертификат.** Отсканируйте **первый QR-код** камерой iPhone. Начальная страница открывается по HTTP. Сверьте отпечаток сертификата со значением на Android. При несовпадении остановитесь. Установите проверенный профиль в «Настройки» → «Основные» → «VPN и управление устройством». В разделе «Основные» → «Об этом устройстве» → «Доверие сертификатам» включите полное доверие к этому сертификату.
 3. **Создайте пару.** Откройте [JX Connect](https://jx3.ir/connect/) в Safari. Нажмите «Поделиться» → «На экран “Домой”». Запустите приложение с нового значка и отсканируйте **второй QR-код** внутри приложения. Никому его не показывайте. Чтобы сохранить подключение, сравните коды на обоих телефонах и подтвердите действие на Android.
 4. **Откройте переписку.** Для ответа отдельно разрешите отправку SMS на Android. Если появится запрос, выберите SIM-карту и подтвердите отправку. Оператор может взимать плату за SMS и звонки.
 
-> **Уже установлена Lite 0.19?** Проверьте обновления в настройках веб-приложения и снова запустите его с того же значка. При обновлении с Lite 0.18 установите подписанный APK поверх предыдущей версии, чтобы сохранить локальный сертификат.
+> Установите Lite 0.20 поверх 0.19 и проверьте обновления в приложении iPhone. Сохраните данные и сертификат.
 
 ## Что доступно сейчас
 
@@ -63,7 +65,7 @@ Safari и приложение на экране «Домой» могут хр�
 
 ![Концепция будущего клиента Windows между Android и iPhone](docs/images/vision.webp)
 
-**На иллюстрации показана концепция.** Сейчас пакет для Windows устанавливает APK на Android. В планах — компактное приложение на Rust в области уведомлений Windows. Компьютер получит собственные разрешения. После отключения ноутбука телефоны смогут продолжить обмен напрямую.
+Клиент Rust с отдельным ключом открывает панель Android в WebView2. На рисунке показаны планы по подключению ноутбука. Звук звонка остаётся на Android.
 
 - **С iPhone** можно будет выбирать между Android и окном, которое пользователь открыл для доступа на ПК. Планируем изучить управление компьютером с согласия владельца, просмотр камеры Android и дистанционную съёмку.
 - **С Windows** хотим предоставить доступ к сообщениям, фото, файлам и уведомлениям Android, а также обмен текстом с открытым веб-приложением iPhone в рамках разрешений iOS.

@@ -131,12 +131,12 @@ button svg,button svg *{pointer-events:none}
  position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
  direction:rtl;width:100%;height:clamp(139px,22vh,183px);border-radius:32px;overflow:hidden;
  padding:14px var(--edge) 10px 36%;color:white;
- background:#144bc7 url(device-sky.svg?v=0.19.2) center/100% 100% no-repeat;
+ background:#144bc7 url(device-sky.svg?v=0.20.0) center/100% 100% no-repeat;
  box-shadow:var(--shadow),0 15px 21px -10px #183dc44a
 }
-.dark #device{background-image:linear-gradient(110deg,#14256309,#0a13324a),url(device-sky.svg?v=0.19.2)}
+.dark #device{background-image:linear-gradient(110deg,#14256309,#0a13324a),url(device-sky.svg?v=0.20.0)}
 .deviceArt{position:absolute;inset:0 auto 0 0;width:38%;pointer-events:none}
-.handset{position:absolute;inset:4% 4% 2% 2%;background:url(device.svg?v=0.19.2) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
+.handset{position:absolute;inset:4% 4% 2% 2%;background:url(device.svg?v=0.20.0) center/contain no-repeat;filter:drop-shadow(1px 8px 8px #07114166)}
 #device .signal line{display:none}
 .linkLost #device .signal line{display:block;stroke-width:4}
 .linkLost #device .signal{color:#ffefda}
@@ -948,11 +948,11 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
 #callTabs{
  display:flex;position:sticky;top:0;z-index:2;gap:0;margin:12px 0 14px;padding:5px;
  border-radius:27px;background-color:rgba(var(--ice),.59);touch-action:pan-y;
- -webkit-user-select:none;user-select:none;--selection:2
+ -webkit-user-select:none;user-select:none;--selection:3
 }
 [lang=en] #callTabs{--selection:0}
 #callTabs:before{
- content:"";position:absolute;left:5px;top:5px;bottom:5px;width:calc((100% - 10px)/3);
+ content:"";position:absolute;left:5px;top:5px;bottom:5px;width:calc((100% - 10px)/4);
  background:linear-gradient(145deg,#fff3,transparent),var(--surface);border-radius:22px;
  transform:translateX(calc(var(--selection)*100%));box-shadow:inset 0 1px 1px var(--glow),0 2px 7px #182a621f
 }
@@ -1151,10 +1151,10 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
 }
 
 /* The edge reflection never shifts content, even during a direction change. */
-#inbox:after{content:"";position:absolute;inset:0 0 auto;height:64px;z-index:5;pointer-events:none;
+#inbox:after{content:"";position:absolute;inset:0 0 auto;height:105px;z-index:5;pointer-events:none;
  background:radial-gradient(ellipse at 50% 0,#f7ffffbd,transparent 69%);opacity:0;transition:opacity .24s ease-out}
 #inbox.dragLight:after{opacity:var(--shine,0);transition:none}
-.dark #inbox:after{background:radial-gradient(ellipse at 50% 0,#9eeaff69,transparent 71%)}
+.dark #inbox:after{background:radial-gradient(ellipse at 50% 0,#efffffaa,transparent 71%)}
 #linking{position:fixed;inset:0;z-index:30;display:grid;place-items:center}
 #linking svg{width:clamp(152px,46vw,218px);height:auto;stroke:none;overflow:visible}
 #linking:not([hidden])~main,#inbox.linkFailed>:not(#diagnostics){display:none}
@@ -1205,3 +1205,36 @@ article .localCopy{display:block;min-height:38px;margin:6px 0 0;font-size:14px;b
  32%{box-shadow:-12px 6px #11bccc,9px -9px #9675fa}
  66%{box-shadow:-9px 9px #11bccc,6px -12px #9675fa}
 }
+
+/* Desktop uses the same signed LAN session and views, with wider lists. */
+.desktop #pair > :not(#pcPair,.heroWrap,h1,#error){display:none}
+#pcPair{padding:22px;line-height:2}
+#pcIp{width:100%;padding:14px;border:0;border-radius:14px;font:inherit;color:inherit;background:var(--frost)}
+@media(min-width:800px){
+ .desktop main,.desktop #inbox{max-width:1120px;width:94vw}
+ .desktop #pair{max-width:580px;margin:auto}
+ .desktop .apps{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .desktop #callsPage,.desktop #accessPanel{width:min(100%,850px);margin-inline:auto}
+ .desktop #dialPane{max-width:450px;margin:auto}
+ .desktop button{cursor:pointer}
+ .desktop button:hover{filter:brightness(1.08)}
+}
+#callTabs button{font-size:clamp(11px,3vw,14px);line-height:1.45}
+@media(max-width:430px){#callTabs button svg{display:none}}
+#suggestions{display:flex;overflow-x:auto;gap:6px}
+#suggestions button{flex:none;white-space:nowrap;font-size:12px;padding:6px 10px;border-radius:20px;background:var(--frost)}
+#activePane,#dialFeedback,#lensState{line-height:1.9;text-align:center}
+#dialFeedback{color:var(--muted);font-size:13px}
+#clipValue{white-space:pre-wrap;word-break:break-word;user-select:text;-webkit-user-select:text}
+.choice [aria-pressed=true]{background:var(--blue);color:white;border-radius:16px}
+#removeContact{color:#e14552}
+#lensImage{display:block;width:94%;height:auto;margin:24% auto;max-height:68vw;object-fit:contain}
+#accessPanel.cinema{padding:0;overflow:hidden;touch-action:auto;background:#10141b}
+.cinema>:not(#phonePanel),.cinema #phonePanel>:not(:last-child),.cinema #screenState,.cinema #viewScreen{display:none!important}
+.cinema #phonePanel,.cinema #phonePanel>.glass:last-child{height:100%;margin:0;padding:0;border:0;background:none}
+.cinema #phonePanel>.glass:last-child{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px}
+.cinema #castFrame{order:-1;flex:none;max-width:100%;width:auto;max-height:calc(var(--height,100vh) - 134px - var(--safe) - var(--bottom));height:auto;margin:0;border-radius:0}
+.cinema #phonePanel button{color:white;font-size:12px;flex:1;padding:8px;width:auto;min-height:42px}
+.cinema #phonePanel>.glass:last-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto;padding-bottom:var(--bottom)}
+.cinema #castFrame{grid-column:1/-1;grid-row:1;justify-self:center;width:min(100%,calc((var(--height,100vh) - 146px - var(--safe) - var(--bottom))*var(--aspect,0.5)));height:auto;max-height:100%}
+.cinema #phonePanel button{grid-row:2}

@@ -10,6 +10,7 @@ import java.util.*;
 
 public final class NoticeAccess extends NotificationListenerService {
     private static volatile NoticeAccess live;
+    static boolean connected(){return live!=null;}
     private static final Map<String,String> ids=new LinkedHashMap<>();
     private static final Set<String> used=new HashSet<>();
     private static long last;

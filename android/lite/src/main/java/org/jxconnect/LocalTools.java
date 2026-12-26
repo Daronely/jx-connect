@@ -20,7 +20,7 @@ final class LocalTools {
     final ContactBook directory=new ContactBook();
     final SharedTree tree=new SharedTree();
     final CallLines lines;
-    volatile String note="";
+    volatile String note="",androidClip="";
     private boolean restored;
     private String torchId, ticket, phone;
     private long expires,lastCall=-30000,lastPrompt=-3000;
@@ -94,12 +94,12 @@ final class LocalTools {
         NotificationManager m=service.getSystemService(NotificationManager.class);
         m.createNotificationChannel(new NotificationChannel("controls","درخواست آیفون",NotificationManager.IMPORTANCE_HIGH));
         if(!m.areNotificationsEnabled()||m.getNotificationChannel("controls").getImportance()==0)return result("blocked");
-        boolean wifi=op.equals("wifi"),screen=op.equals("screen");
-        Intent intent=screen?new Intent(service,ScreenConsent.class).putExtra("session",session):
+        boolean wifi=op.equals("wifi"),screen=op.equals("screen"),camera=op.equals("cameraStart");
+        Intent intent=camera?new Intent(service,CameraShare.class).putExtra("session",session):screen?new Intent(service,ScreenConsent.class).putExtra("session",session):
             new Intent(wifi?Settings.ACTION_WIFI_SETTINGS:Settings.ACTION_BLUETOOTH_SETTINGS);
         PendingIntent open=PendingIntent.getActivity(service,75,intent,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         m.notify(75,new Notification.Builder(service,"controls").setContentTitle("JX Connect")
-            .setContentText(screen?"برای تأیید اشتراک صفحه لمس کن":wifi?"برای تنظیم وای‌فای لمس کن":"برای تنظیم بلوتوث لمس کن")
+            .setContentText(camera?"برای شروع دوربین زنده و اجازهٔ عکس گرفتن لمس کن":screen?"برای تأیید اشتراک صفحه لمس کن":wifi?"برای تنظیم وای‌فای لمس کن":"برای تنظیم بلوتوث لمس کن")
             .setSmallIcon(android.R.drawable.ic_menu_preferences).setAutoCancel(true)
             .setTimeoutAfter(45000).setContentIntent(open).build());
         lastPrompt=now;return result("prompt");
@@ -171,6 +171,18 @@ final class LocalTools {
             case "callControl":return service.callControl(d);
             case "trash":return trash(d);
             case "browse":return tree.browse(service.getContentResolver(),d);
+            case "cameraStart":
+                if(Build.VERSION.SDK_INT<29||service.checkSelfPermission(android.Manifest.permission.CAMERA)!=0)return result("permission");
+                return settings(op);
+            case "camera":return CameraShare.command(this,d.optString("command"));
+            case "voiceVolume":
+                if(!prefs.getBoolean("audio",false)||service.checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE)!=0||
+                    service.getSystemService(android.telephony.TelephonyManager.class).getCallState()!=2)return result("off");
+                android.media.AudioManager mixer=service.getSystemService(android.media.AudioManager.class);
+                int delta=d.optInt("delta");
+                if(delta!=1&&delta!=-1)return result("invalid");
+                mixer.adjustStreamVolume(android.media.AudioManager.STREAM_VOICE_CALL,delta,0);
+                return result("ok").put("level",mixer.getStreamVolume(0)).put("max",mixer.getStreamMaxVolume(0));
             case "screen":return settings(op);
             case "lines":return result("ok").put("lines",dial?lines.list():new JSONArray()).put("dial",dial);
             case "prepare":
@@ -201,7 +213,7 @@ final class LocalTools {
                 if(!prefs.getBoolean("notes",false))return result("off");
                 if(d.getString("text").length()>900)return result("invalid");
                 note=d.getString("text");break;
-            case "frame":return MirrorService.frame(session);
+            case "frame":return MirrorService.frame(session,d.optBoolean("interactive"));
             case "stopScreen":MirrorService.finish(session);break;
             case "list":break;
             default:return result("invalid");
@@ -212,11 +224,11 @@ final class LocalTools {
         }
         boolean notes=prefs.getBoolean("notes",false);
         return result("ok").put("dial",dial).put("controls",controls).put("flash",flash)
-            .put("notes",notes).put("text",notes?note:"").put("files",listing).put("tree",tree.stamp())
+            .put("androidClip",notes&&service.getSharedPreferences("trusted-v1",0).getBoolean("clip",false)?androidClip:"").put("notes",notes).put("text",notes?note:"").put("files",listing).put("tree",tree.stamp())
             .put("screen",MirrorService.running(session));
     }
     synchronized void close(){
-        closed=true;tree.set(null);files.clear();note="";ticket=null;phone=null;
+        closed=true;tree.set(null);files.clear();note="";androidClip="";ticket=null;phone=null;
         MirrorService.finish(session);
         service.getSystemService(NotificationManager.class).cancel(75);
         service.getSystemService(NotificationManager.class).cancel(81);

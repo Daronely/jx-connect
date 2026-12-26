@@ -27,7 +27,10 @@ document.addEventListener('touchstart',event=>{
   if(event.touches.length>1 && !event.target.closest('.zoomable') && event.cancelable)event.preventDefault();
 },{passive:false});
 const video = document.querySelector('video');
-const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const desktop=window.__jxDesktop===true || new URLSearchParams(location.search).get('desktop')==='1';
+document.documentElement.classList.toggle('desktop',desktop);
+$('pcPair').hidden=!desktop;
+const installed = desktop || navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 const show = id => {
   document.documentElement.classList.toggle('inboxOpen',id==='inbox');
   $('gear').hidden = id === 'inbox';
@@ -253,7 +256,7 @@ function updateComposer() {
   const eligible = !!recipient();
   $('controls').hidden = !eligible || replyMode !== 'enabled';
   $('guide').textContent = !eligible ? tr('برای ارسال به این شماره، آن را از مخاطبین انتخاب کن.') :
-    replyMode === 'enabled' ? '' : replyMode === 'disabled' ?
+    replyMode === 'enabled' ? tr('با لمس ارسال، هزینهٔ پیامک اعمال می‌شود.') : replyMode === 'disabled' ?
       tr('در تنظیمات اندروید «ارسال پیامک» را فعال کن.') : tr('برای پاسخ، نسخهٔ ۰٫۳ اندروید را نصب کن.');
 }
 $('send').onclick = async () => {
@@ -262,7 +265,6 @@ $('send').onclick = async () => {
   if (!text) { $('feedback').textContent = tr('متن پاسخ را بنویس.'); return; }
   if (sending || !session || !session.key || !initialized || !row || replyMode !== 'enabled') return;
   const sim=Number($('sim').value);
-  if (!confirm(tr('ارسال پیامک با ')+$('sim').selectedOptions[0].textContent+tr(' به ') + row.sender + tr('؟ هزینهٔ پیامک اعمال می‌شود.'))) return;
   const active = session;
   const revision = conversation;
   clearTimeout(feedbackTimer);
@@ -429,6 +431,7 @@ function openActions(row) {
   $('copyItem').querySelector('span').textContent=row?tr('کپی متن پیام'):tr('کپی شماره');
   $('actionInfo').textContent=row?tr('پیام روی اندروید باقی می‌ماند.'):'';
   if (!row) {
+    $('removeContact').hidden=!contactsAllowed||!contacts.some(c=>same(c.number,thread));
     $('profileNumber').textContent=display(thread);
     $('nickname').value=labelFor(thread) || selectedName;
     previewName();
@@ -1181,6 +1184,21 @@ async function restore(manual) {
   $('status').textContent = tr('در جستجوی اندروید…');
   beginLink();
 }
+$('pcRequest').onclick=async()=>{
+  const addr=parseLink('https://'+$('pcIp').value.trim()+':43871/#'+'a'.repeat(43));
+  const msg=$('pcState');
+  if(!addr){msg.textContent=tr('IP خصوصی اندروید را وارد کن.');return;}
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+  $('pcRequest').disabled=$('pcFinish').hidden=true;
+  msg.textContent=tr('در حال بررسی اتصال…');
+  try{
+    const code=await pairing.enroll({url:addr.url},'',ctrl.signal,true);
+    msg.textContent=tr('فقط اگر کد یکی است در اندروید تأیید کن')+' · '+code;
+    $('pcFinish').hidden=false;
+  }catch{msg.textContent=tr('گواهی، IP و مهلت اتصال ویندوز را بررسی کن.');}
+  finally{clearTimeout(timer);$('pcRequest').disabled=false;}
+};
+$('pcFinish').onclick=()=>restore(true);
 $('reconnect').onclick = () => restore(true);
 $('forget').onclick = async () => {
   if (!canLeave() || !confirm(tr('کلید این مرورگر حذف شود؟ روی اندروید هم «حذف آیفون» را بزن.'))) return;
@@ -1419,7 +1437,7 @@ for(const id of ['callsPage','hub','accessPanel','messages']){
     if(e.touches.length!==1||el.scrollTop>0)return clear();
     const dy=e.touches[0].clientY-start.clientY;
     if(dy<0||Math.abs(e.touches[0].clientX-start.clientX)>Math.max(8,dy))return clear();
-    inbox.style.setProperty('--shine',String(Math.min(.68,dy/150)));
+    inbox.style.setProperty('--shine',String(Math.min(.96,dy/95)));
     inbox.classList.add('dragLight');
   },{passive:true});
   el.addEventListener('touchend',clear,{passive:true});

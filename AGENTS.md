@@ -1,11 +1,8 @@
 # Working on JX Connect
 
-## Resume from Lite 0.19 and web 0.19.2
+## Resume from Lite 0.20 and web 0.20.0
 
-Before editing, check the branch, GitHub release and hosted version. The signed Android
-release baseline is [e0a7d00](https://github.com/Daronely/jx-connect/commit/e0a7d009dd1f4b48b24bfccca91a5910698fe4ab).
-Use [the channel guide](docs/RELEASES.md) and compare the hosted version with
-[web/version.json](web/version.json). Web 0.19.2 keeps the Lite 0.19 APK.
+Before editing, check the branch, GitHub release and hosted version. For 0.20 read [release channels](docs/RELEASES.md) and [handoff](docs/HANDOFF.md). Use the same signing identity as 0.19. Run python protocol/tests/desktop.py. The explicit Send tap confirms SMS with an inline charge warning. Keep the PC credential separate. The Rust setup and companion are under windows/rust. Verify real hardware independently.
 Keep [English](README.md), [Persian](README.fa.md) and [Russian](README.ru.md)
 in sync. Product UI languages remain Persian and English. Check animated SVG
 fallbacks, localized banner typography and synthetic screenshots on narrow screens.

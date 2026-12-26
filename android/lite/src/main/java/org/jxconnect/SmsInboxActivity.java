@@ -42,6 +42,7 @@ public final class SmsInboxActivity extends Activity {
     }
     private void disconnect(boolean forget) {
         settings().edit().remove("auto").apply();
+        if(forget)getSharedPreferences("desktop-v1",0).edit().clear().apply();
         if(forget)trust().edit().remove("storage").remove("edit").remove("clip").remove("touch").apply();
         if(forget)settings().edit().remove("remoteTrash").remove("callControl").remove("dial").remove("flash").remove("notes").remove("controls").apply();
         if (forget && host != null) host.revoke();
@@ -65,9 +66,34 @@ public final class SmsInboxActivity extends Activity {
         host.setGalleryAllowed(grantsNext[2]);
         host.persistAccess();
     }
+    private boolean listenerAllowed(){
+        return getSystemService(android.app.NotificationManager.class).isNotificationListenerAccessGranted(
+            new android.content.ComponentName(this,NoticeAccess.class));
+    }
+    private String shownPermissions="";
+    private String permissionState(){
+        StringBuilder v=new StringBuilder();
+        for(String permission:new String[]{Manifest.permission.READ_SMS,Manifest.permission.READ_CONTACTS,Manifest.permission.WRITE_CONTACTS,
+            Manifest.permission.READ_CALL_LOG,Manifest.permission.SEND_SMS,Manifest.permission.READ_PHONE_STATE,Manifest.permission.ANSWER_PHONE_CALLS,
+            Manifest.permission.CALL_PHONE,Manifest.permission.CAMERA,Manifest.permission.READ_MEDIA_IMAGES,Manifest.permission.READ_MEDIA_VIDEO,
+            Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED,Manifest.permission.READ_EXTERNAL_STORAGE})
+            v.append(granted(permission)?'1':'0');
+        return v.append(listenerAllowed()).append(NoticeAccess.connected()).append(RemoteTouch.ready())
+          .append(android.os.Build.VERSION.SDK_INT>=30&&android.os.Environment.isExternalStorageManager())
+          .append(android.os.Build.VERSION.SDK_INT>=31&&android.provider.MediaStore.canManageMedia(this))
+          .append(LocalTools.active()!=null).toString();
+    }
+    private void syncPermissions(){
+        if(foreground==this&&!shownPermissions.equals(permissionState()))render(showingCertificate);
+    }
+    private boolean showingCertificate;
+    private String shownDesktop;
     private void access(int i,String name,String... permissions){
-        button((grantsNext[i]?"✓  ":"○  ")+name,()->{
-            if(grantsNext[i]){grantsNext[i]=false;applyAccess();render(false);return;}
+        boolean granted=false;
+        for(String perm:permissions)if(granted(perm))granted=true;
+        final boolean enabled=granted&&grantsNext[i];
+        button((enabled?"✓  ":"○  ")+name+(granted&&!enabled?" · مجوز سیستم فعال":!granted&&grantsNext[i]?" · مجوز لازم است":""),()->{
+            if(enabled){grantsNext[i]=false;applyAccess();render(false);return;}
             new android.app.AlertDialog.Builder(this).setTitle(name)
               .setMessage("این دسترسی برای آیفون ذخیره‌شده در اتصال‌های بعدی هم فعال بماند؟ ارسال پیامک هزینه دارد.")
               .setNegativeButton("لغو",null).setPositiveButton("فعال کن",(d,w)->requestPermissions(permissions,20+i)).show();
@@ -160,7 +186,7 @@ public final class SmsInboxActivity extends Activity {
             if(clip==null||clip.getItemCount()==0)return;
             CharSequence text=clip.getItemAt(0).getText();
             lastClip=desc.getTimestamp();
-            if(text!=null&&text.length()<=900&&LocalTools.active()==t)t.note=text.toString();
+            if(text!=null&&text.length()<=900&&LocalTools.active()==t)t.androidClip=text.toString();
         }catch(RuntimeException ignored){}
     }
     @Override public void onWindowFocusChanged(boolean focus){super.onWindowFocusChanged(focus);if(focus)readClip();}
@@ -188,10 +214,6 @@ public final class SmsInboxActivity extends Activity {
             });
             if(direct){
                 label("دسترسی همهٔ فایل‌ها امکان تغییر مستقیم رسانه را می‌دهد. در صورت محدودیت سیستم، درخواست اندروید نمایش داده می‌شود. این مجوز به‌تنهایی مرور پوشه‌ها را فعال نمی‌کند.",14);
-                if(!android.os.Environment.isExternalStorageManager())
-                    button("اجازهٔ مدیریت فایل‌ها",()->specialAccess(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION));
-                if(android.os.Build.VERSION.SDK_INT>=31&&!android.provider.MediaStore.canManageMedia(this))
-                    button("اجازهٔ مدیریت رسانه",()->specialAccess(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA));
             }
         }
         boolean edit=trust().getBoolean("edit",false)&&granted(Manifest.permission.WRITE_CONTACTS);
@@ -213,6 +235,14 @@ public final class SmsInboxActivity extends Activity {
             });
         }
         label("گوشی و اعلان‌ها",19);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            boolean files=android.os.Environment.isExternalStorageManager();
+            button((files?"✓ ":"○ ")+"مدیریت فایل‌ها"+(files&&trust().getBoolean("storage",false)?" · ماندگار":""),
+                ()->specialAccess(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION));
+        }
+        if(android.os.Build.VERSION.SDK_INT>=31)
+            button((android.provider.MediaStore.canManageMedia(this)?"✓ ":"○ ")+"مدیریت رسانه",
+                ()->specialAccess(android.provider.Settings.ACTION_REQUEST_MANAGE_MEDIA));
         boolean history=settings().getBoolean("history",false)&&checkSelfPermission(Manifest.permission.READ_CALL_LOG)==0;
         button((history?"✓ ":"○ ")+"۵۰۰ تماس اخیر",()->{
             if(history){settings().edit().putBoolean("history",false).apply();render(false);}
@@ -224,7 +254,7 @@ public final class SmsInboxActivity extends Activity {
             if(audio && host!=null && host.getActions()!=null)host.getActions().handle("/audio",new org.json.JSONObject());
             render(false);
         });
-        button("مجوز خواندن اعلان‌ها در اندروید",()->startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        button((listenerAllowed()?"✓ ":"○ ")+"دسترسی اعلان‌ها"+(listenerAllowed()?(NoticeAccess.connected()?" · متصل":" · در انتظار سرویس"):""),()->startActivity(new Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         boolean all=settings().getBoolean("allNotices",false);
         button((all?"✓ ":"○ ")+"اعلان همهٔ برنامه‌ها",()->{
             if(all){setAllNotices(false);return;}
@@ -237,7 +267,7 @@ public final class SmsInboxActivity extends Activity {
         toolsPanel();
         label("پیامک و تماس",19);
         button("ارسال با "+settings().getString("simLabel","پیش‌فرض اندروید"),this::chooseSim);
-        boolean local=settings().getBoolean("callsLocal",false);
+        boolean local=settings().getBoolean("callsLocal",false)&&granted(Manifest.permission.READ_PHONE_STATE);
         button((local?"✓ ":"○ ")+"هشدار تماس روی آیفون",()->{
             if(!local)requestPermissions(new String[]{Manifest.permission.READ_PHONE_STATE},23);
             else setCall(false);
@@ -262,7 +292,7 @@ public final class SmsInboxActivity extends Activity {
         try{startActivityForResult(new Intent(action,android.net.Uri.parse("package:"+getPackageName())),43);}
         catch(RuntimeException e){android.widget.Toast.makeText(this,"این تنظیم در دستگاه موجود نیست",1).show();}
     }
-    @Override protected void onResume(){super.onResume();foreground=this;getSystemService(android.content.ClipboardManager.class).addPrimaryClipChangedListener(clipListener);}
+    @Override protected void onResume(){super.onResume();foreground=this;syncPermissions();getSystemService(android.content.ClipboardManager.class).addPrimaryClipChangedListener(clipListener);}
     @Override protected void onPause(){foreground=null;getSystemService(android.content.ClipboardManager.class).removePrimaryClipChangedListener(clipListener);super.onPause();}
     static volatile SmsInboxActivity foreground;
     private void setCall(boolean on){
@@ -276,6 +306,7 @@ public final class SmsInboxActivity extends Activity {
     }
     private boolean wasConnected, fresh;
     private void tick() {
+        syncPermissions();
         SharingService service = SharingService.current;
         InboxHost active = service == null ? null : service.host;
         if (active != host || (starting && android.os.SystemClock.elapsedRealtime()-requested>4800)
@@ -303,7 +334,7 @@ public final class SmsInboxActivity extends Activity {
             if(local!=null&&displayedScreen!=MirrorService.running(local.session))render(false);
             if (host.connected() != wasConnected) { wasConnected=host.connected(); render(false); }
             if (botLine!=null && service!=null) botLine.setText("تلگرام   ·   "+(service.bot==null?"غیرفعال":service.bot.check));
-            if (!java.util.Objects.equals(shownCode,host.pendingCode())) render(false);
+            if (!java.util.Objects.equals(shownDesktop,host.desktopCode())||!java.util.Objects.equals(shownCode,host.pendingCode())) render(false);
             if(connection!=null)connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
         }
         handler.postDelayed(this::tick,900);
@@ -430,8 +461,15 @@ public final class SmsInboxActivity extends Activity {
         TextView text = new TextView(this); text.setText(value); text.setTextSize(size); text.setGravity(Gravity.CENTER);
         text.setTextColor(dark ? 0xffe6efff : 0xff173153);
         text.setPadding(dp(6),dp(6),dp(6),dp(6));
-        if (size >= 23) text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        panel.addView(text);
+        if(size>=19){
+            text.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            text.setGravity(Gravity.START);
+            text.setPadding(dp(8),dp(19),dp(8),dp(6));
+            text.setTextColor(dark?0xff93d7ff:0xff244777);
+        }else if(size<=14){
+            text.setGravity(Gravity.START);text.setTextColor(dark?0xffabc2de:0xff506580);
+        }
+        panel.addView(text,-1,-2);
     }
     private void button(String value, Runnable action) {
         Button b = new Button(this); b.setText(value); b.setOnClickListener(v -> action.run());
@@ -448,6 +486,7 @@ public final class SmsInboxActivity extends Activity {
         else if(danger)b.setTextColor(dark?0xffff99aa:0xffb12343);
         android.graphics.drawable.GradientDrawable surface = new android.graphics.drawable.GradientDrawable();
         surface.setCornerRadius(dp(18)); surface.setColor(dark ? 0xff213651 : 0xffffffff);
+        if(enabled)surface.setColor(dark?0xff123934:0xffe3faf3);
         if(primary)surface.setColors(new int[]{0xff1762df,0xff3946c7});
         else surface.setStroke(dp(1),enabled?0x6606b188:0x183784bf);
         surface.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TL_BR);
@@ -472,8 +511,22 @@ public final class SmsInboxActivity extends Activity {
         panel.addView(row,first,new LinearLayout.LayoutParams(-1,-2));
     }
     private void render(boolean certificate) {
+        showingCertificate=certificate;
+        shownPermissions=permissionState();
         ScrollView scroll = new ScrollView(this);
-        panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(20),dp(28),dp(20),dp(32)); panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            scroll.setOnApplyWindowInsetsListener((v,insets)->{
+                android.graphics.Insets safe=insets.getInsets(android.view.WindowInsets.Type.systemBars()|
+                    android.view.WindowInsets.Type.displayCutout()|android.view.WindowInsets.Type.ime());
+                v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+                return insets;
+            });
+            scroll.setClipToPadding(true);
+        }
+        panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(16),dp(12),dp(16),dp(24)); panel.setGravity(Gravity.CENTER_HORIZONTAL);
         android.view.View previous=getWindow().getDecorView().findViewWithTag("jx-options");
         int position=previous==null?0:previous.getScrollY();
         if(options)scroll.setTag("jx-options");
@@ -492,6 +545,9 @@ public final class SmsInboxActivity extends Activity {
         summary.setSpan(new android.text.style.RelativeSizeSpan(.52f),title.length()+1,summary.length(),0);
         summary.setSpan(new android.text.style.ForegroundColorSpan(0xffbce6ff),title.length()+1,summary.length(),0);
         title.setText(summary);
+        android.graphics.drawable.Drawable brand=getDrawable(org.jxconnect.inbox.R.mipmap.launcher);
+        brand.setBounds(0,0,dp(50),dp(50));title.setCompoundDrawablePadding(dp(12));
+        title.setCompoundDrawablesRelative(brand,null,null,null);
         title.setTextSize(27);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setTextColor(0xffffffff);
         title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
@@ -501,6 +557,7 @@ public final class SmsInboxActivity extends Activity {
         button("همهٔ دسترسی‌ها",this::requestAll);
         button(options?"بازگشت به اتصال":"تنظیمات",()->{options=!options;render(false);});
         pairTiles(1,android.R.drawable.ic_lock_lock,options?android.R.drawable.ic_menu_revert:android.R.drawable.ic_menu_preferences);
+        shownDesktop=host==null?null:host.desktopCode();
         shownCode = host==null?null:host.pendingCode();
         if(options){preferences();return;}
 
@@ -524,6 +581,23 @@ public final class SmsInboxActivity extends Activity {
         connection.setTextColor(dark ? 0xff79e6c6 : 0xff00765d);
         connection.setText(host.connected() ? "●  صندوق متصل است" : "○  آمادهٔ اتصال آیفون");
         if(!host.connected())panel.addView(connection);
+        if(host.hasBrowser()){
+            InboxHost target=host;
+            if(shownDesktop!=null){
+                String expected=shownDesktop;
+                button("تأیید ویندوز · "+expected,()->new android.app.AlertDialog.Builder(this)
+                    .setTitle(expected).setMessage("کد را با JX Connect ویندوز مقایسه کن. رایانه به ابزارهای فعال همین گوشی دسترسی خواهد داشت.")
+                    .setNegativeButton("رد",(d,w)->{target.forgetDesktop();render(false);})
+                    .setPositiveButton("تأیید رایانه",(d,w)->{if(target==host)target.approveDesktop(expected);render(false);}).show());
+            }else if(host.hasDesktop())button("قطع دسترسی رایانهٔ ذخیره‌شده",()->{target.forgetDesktop();render(false);});
+            else button("اتصال ویندوز",()->{
+                target.inviteDesktop();
+                new android.app.AlertDialog.Builder(this).setTitle("اتصال رایانه · دو دقیقه")
+                  .setMessage("روی ویندوز نشانی زیر را باز کن، گواهی را با اثر انگشت مقایسه کن و فقط در صورت تطابق اعتماد کن. سپس IP را در برنامه وارد کن.\n"+
+                    target.getCheckLink().replace("/check","/jx.cer")+"\nSHA-256\n"+target.getFingerprint()+"\nIP   "+target.getIp())
+                  .setPositiveButton("بستن",null).show();
+            });
+        }
         if(LocalTools.active()!=null){
             label("دسترسی سریع",19);
             shareShortcuts();
@@ -746,7 +820,7 @@ public final class SmsInboxActivity extends Activity {
         if(tools.count()>0)button("لغو اشتراک فایل‌ها",()->{tools.select(Collections.emptyList());render(false);});
         button((notes?"✓ ":"○ ")+"متن و لینک مشترک",()->{
             settings().edit().putBoolean("notes",!notes).apply();
-            synchronized(tools){tools.note="";}
+            synchronized(tools){tools.note="";tools.androidClip="";}
             render(false);
         });
         if(notes){

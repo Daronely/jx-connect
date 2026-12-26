@@ -2,7 +2,7 @@
 
 ![اتصال اندروید و آیفون روی یک شبکه با JX Connect](docs/images/banner-fa.webp)
 
-<p dir="rtl" align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk"><strong>دانلود برنامهٔ اندروید</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>باز کردن روی آیفون</strong></a>　·　<a href="docs/SMS-FA.md">راهنمای نصب</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">پیشنهاد قابلیت</a></p>
+<p dir="rtl" align="center"><a href="https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk"><strong>دانلود برنامهٔ اندروید</strong></a>　·　<a href="https://jx3.ir/connect/"><strong>باز کردن روی آیفون</strong></a>　·　<a href="docs/SMS-FA.md">راهنمای نصب</a>　·　<a href="https://github.com/Daronely/jx-connect/issues/new?template=idea.yml">پیشنهاد قابلیت</a></p>
 
 <div dir="rtl">
 
@@ -18,9 +18,11 @@
 
 | دریافت | کاربرد |
 | --- | --- |
-| [اندروید لایت ۰٫۱۹](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-SMS-Inbox-0.19.apk) | فایل امضاشدهٔ APK را روی گوشی سیم‌کارت‌دار نصب کن. [بررسی اصالت فایل](docs/RELEASES.md) |
-| [وب‌اپ آیفون ۰٫۱۹٫۲](https://jx3.ir/connect/) | با سافاری باز کن و روی صفحهٔ اصلی بگذار. |
-| [نصب‌کنندهٔ ویندوز](https://github.com/Daronely/jx-connect/releases/download/v0.19.0/JX-Setup-0.19-Windows.zip) | گزینهٔ کمکی برای نصب APK با کابل USB است. بعد از نصب، اشکال‌زدایی USB را خاموش کن. |
+| [اندروید لایت ۰٫۲۰](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-SMS-Inbox-0.20.apk) | فایل امضاشدهٔ APK را روی گوشی سیم‌کارت‌دار نصب کن. [بررسی اصالت فایل](docs/RELEASES.md) |
+| [وب‌اپ آیفون ۰٫۲۰٫۰](https://jx3.ir/connect/) | با سافاری باز کن و روی صفحهٔ اصلی بگذار. |
+| [نصب‌کنندهٔ ویندوز](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup-0.20-Windows.zip) | گزینهٔ کمکی برای نصب APK با کابل USB است. بعد از نصب، اشکال‌زدایی USB را خاموش کن. |
+| [JX-Setup.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Setup.exe) | Windows x64 · Android + Windows |
+| [JX-Connect.exe](https://github.com/Daronely/jx-connect/releases/download/v0.20.0/JX-Connect.exe) | Rust · WebView2 · [Setup](docs/RELEASES.md) |
 
 ۱. **اشتراک را شروع کن.** در اندروید مجوز خواندن پیامک را بده و اشتراک را روشن کن. هر دو گوشی را به یک شبکه وصل کن. اگر از هات‌اسپات اندروید استفاده می‌کنی، نشانی **Router** را از جزئیات وای‌فای آیفون بردار و در برنامهٔ اندروید وارد کن.
 
@@ -37,7 +39,7 @@
 
 ۴. **اولین گفت‌وگو را باز کن.** برای پاسخ، مجوز ارسال را جداگانه روی اندروید فعال کن. اگر برنامه خواست سیم‌کارت را انتخاب کن و ارسال را تأیید کن. پیامک و تماس ممکن است هزینهٔ اپراتور داشته باشند.
 
-> **اگر لایت ۰٫۱۹ نصب است** در تنظیمات آیفون «بررسی به‌روزرسانی» را بزن و وب‌اپ را دوباره از همان آیکون باز کن. برای ارتقا از ۰٫۱۸ فایل امضاشده را روی نسخهٔ قبلی نصب کن تا گواهی محلی حفظ شود.
+> لایت ۰٫۲۰ را روی ۰٫۱۹ نصب کن. در تنظیمات آیفون بررسی به‌روزرسانی را بزن. برنامه، داده و گواهی را حذف نکن.
 
 ## داخل برنامه
 
@@ -75,7 +77,7 @@
 
 ![طرح مفهومی برنامهٔ آیندهٔ ویندوز در کنار اندروید و آیفون](docs/images/vision.webp)
 
-**این تصویر طرح آینده است.** فایل فعلی ویندوز برای نصب برنامهٔ اندروید است. برنامهٔ پیشنهادی ویندوز با Rust در کنار ساعت اجرا می‌شود و مجوز مستقل دارد. در این طرح می‌توانی دسترسی لپ‌تاپ را لغو کنی و اتصال دو گوشی را نگه داری.
+برنامهٔ Rust ویندوز با کلید مجزا داشبورد اندروید را در WebView2 باز می‌کند. تصویر، اشتراک لپ‌تاپ در آینده را نشان می‌دهد. صدای تماس روی اندروید می‌ماند.
 
 - **از آیفون** بین اندروید و پنجرهٔ اشتراکی رایانه انتخاب کنی. کنترل رایانه با تأیید کاربر، پیش‌نمایش دوربین اندروید و شاتر از راه دور هم در برنامهٔ بررسی هستند.
 - **از ویندوز** به پیام‌ها، عکس‌ها، فایل‌ها و اعلان‌های مجاز اندروید دسترسی داشته باشی و در محدودهٔ مجوزهای وب‌اپ باز روی آیفون متن جابه‌جا کنی.

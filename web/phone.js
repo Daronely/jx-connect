@@ -43,7 +43,10 @@
     $('dialSubmit').disabled=false;
     $('filesPanel').hidden=$('notesPanel').hidden=$('directory').hidden=$('requestScreen').hidden=$('voiceLine').hidden=$('noteSend').hidden=true;
     generation++;
-    stopPreview();
+    stopPreview();endLens();
+    $('suggestions').replaceChildren();
+    $('clipValue').textContent=$('dialFeedback').textContent='';
+    $('sharedTab').click();
     noteChanged=false;filesKey='';pendingTool=0;toolId++;
     for(const id of ['noteText','dialNumber','callSearch'])$(id).value='';
     for(const id of ['toolsInfo','noteState','clipFiles','sharedFiles','dialResult','callPeople'])$(id).replaceChildren();
@@ -312,7 +315,7 @@
   const ascii=s=>s.replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16)).replace(/[ ()-]/g,'');
   let linesRevision=0,historyRevision=0,lastHistory='';
   function positionSelection(index){
-    $('callTabs').style.setProperty('--selection',english?index:2-index);
+    $('callTabs').style.setProperty('--selection',english?index:3-index);
   }
   function selectCallPage(id){
     if(id!=="peoplePane"&&!$("book").hidden)closeBook();
@@ -325,7 +328,7 @@
       $(tab.dataset.page).hidden=!on;
     }
     $('callsPage').scrollTop=0;
-    if(id==='dialPane')loadLines();
+    if(id==='dialPane'){loadLines();suggest();if(contactsAllowed&&!contacts.length)loadContacts().then(suggest);}
     else linesRevision++;
     if(id==='peoplePane'){
       showPeople();
@@ -355,9 +358,9 @@
       strip.setPointerCapture(e.pointerId);
       strip.classList.add('sliding');
     }
-    const box=strip.getBoundingClientRect(), w=(box.width-10)/3;
-    const x=Math.min(2,Math.max(0,(e.clientX-box.left-5)/w-.5));
-    sliding.tab=callTabs[english?Math.round(x):2-Math.round(x)];
+    const box=strip.getBoundingClientRect(), w=(box.width-10)/4;
+    const x=Math.min(3,Math.max(0,(e.clientX-box.left-5)/w-.5));
+    sliding.tab=callTabs[english?Math.round(x):3-Math.round(x)];
     strip.style.setProperty('--drag-tab',x);
   };
   strip.onpointerup=strip.onpointercancel=strip.onlostpointercapture=e=>{
@@ -488,19 +491,42 @@
   for(const [i,key] of [...'1234567890'].entries()){
     const btn=element('button',key);
     btn.append(element('small',['','ABC','DEF','GHI','JKL','MNO','PQRS','TUV','WXYZ',''][i]));
-    btn.onclick=()=>{tone(key);if(number.value.length<16)number.value+=key;$('dialResult').textContent='';};
+    btn.onclick=()=>{tone(key);if(number.value.length<16)number.value+=key;suggest();$('dialResult').textContent='';};
     if(key==='0')$('dialGrid').append($('plusKey'),btn,$('eraseKey'));else $('dialGrid').append(btn);
   }
-  number.oninput=$('voiceLine').onchange=()=>{$('dialResult').textContent='';};
+  function suggest(){
+    const box=$('suggestions'),q=ascii(number.value).replace(/^\+/,'');
+    box.replaceChildren();
+    if(!contactsAllowed||q.length<2||$('dialPane').hidden)return;
+    for(const c of contacts.filter(c=>ascii(c.number).includes(q)&&ascii(c.number)!==ascii(number.value)).slice(0,3)){
+      const b=element('button',c.name+' · '+c.number);
+      b.onclick=()=>pickNumber(c.number);
+      box.append(b);
+    }
+  }
+  for(const [btn,field] of [['eraseKey','dialNumber'],['erase','number']]){
+    let hold;
+    const el=$(btn);
+    el.addEventListener('pointerdown',e=>{
+      if(e.button===0)hold=setTimeout(()=>{$(field).value='';$(field).dispatchEvent(new Event('input'));el.click();},550);
+    });
+    for(const event of ['pointerup','pointerleave','pointercancel'])el.addEventListener(event,()=>clearTimeout(hold));
+  }
+  number.oninput=$('voiceLine').onchange=()=>{suggest();$('dialResult').textContent='';};
   $('plusKey').onclick=()=>{
     if(!number.value.startsWith('+')){tone('+');number.value='+'+number.value;number.oninput();}
   };
-  $('eraseKey').onclick=()=>{number.value=number.value.slice(0,-1);$('dialResult').textContent='';};
+  $('eraseKey').onclick=()=>{number.value=number.value.slice(0,-1);suggest();$('dialResult').textContent='';};
   const tool=(op,extra={})=>api('/tools',{op,...extra});
   window.requestMediaTrash=fields=>tool('trash',fields);
   let shownToken;
   window.showCallActions=({status,token})=>{
+    const ended=!$('ongoing').hidden&&status==='idle';
     $('ongoing').hidden=!['ringing','active'].includes(status);
+    $('noActive').hidden=!$('ongoing').hidden;
+    $('noActive').textContent=tr(status==='idle'?'تماس فعالی ندارید.':'وضعیت تماس در دسترس نیست.');
+    $('voiceLevels').hidden=status!=='active';
+    if(ended){$('dialFeedback').textContent='';window.fetchHistory();}
     $('callPhase').textContent=tr(status==='ringing'?'تماس ورودی':'تماس روی اندروید');
     const bar=$('callActions'),result=$('controlResult');
     if(token===shownToken)return;
@@ -522,6 +548,14 @@
       bar.append(b);
     }
   };
+  for(const [id,delta] of [['voiceUp',1],['voiceDown',-1]])$(id).onclick=async()=>{
+    const epoch=generation;
+    try{
+      const data=await tool('voiceVolume',{delta});
+      if(data.status!=='ok')throw Error();
+      $('controlResult').textContent=digits(data.level)+' / '+digits(data.max);
+    }catch{if(epoch===generation)$('controlResult').textContent=tr('دسترسی صدا و وضعیت تماس را بررسی کن.');}
+  };
   $('dialSubmit').onclick=async()=>{
     const n=ascii(number.value), info=$('dialResult'), epoch=generation;
     const line=$('voiceLine').value, lineName=$('voiceLine').selectedOptions[0]?.textContent||'';
@@ -533,6 +567,7 @@
       if(!$('dialPane').hidden)$('callsPage').scrollTop=0;
     }
     number.blur();
+    if(!line&&$('voiceLine').options.length>2){report(tr('خط تماس را انتخاب کن.'));return;}
     if(!/^[+]?[0-9]{8,15}$/.test(n)){report(tr('شمارهٔ عادی ۸ تا ۱۵ رقمی وارد کن.'));return;}
     $('dialSubmit').disabled=true;
     report(tr('در حال بررسی خط…'),'busy');
@@ -545,7 +580,13 @@
       report(tr('در حال ارسال درخواست تماس…'),'busy');
       const d=await tool('dial',{ticket:data.ticket});
       if(d.status==='unavailable'){report(tr('خط انتخابی در دسترس نیست.'));return;}
-      if(d.status==='submitted')report(tr('درخواست به اندروید سپرده شد.'),'done');
+      if(d.status==='submitted'){
+        report(tr('درخواست به اندروید سپرده شد.'),'done');
+        if(current()&&!$('dialPane').hidden){
+          $('dialFeedback').textContent=info.textContent+' '+lineName+' · '+tr('ممکن است شماره‌گیر اندروید دوباره خط را بپرسد.');
+          selectCallPage('activePane');
+        }
+      }
       else report(d.status==='wait'?tr('کمی صبر کن و دوباره تلاش کن.'):tr('اندروید درخواست را نپذیرفت.'));
     }catch{report(tr('نتیجه نامشخص است. وضعیت گوشی را بررسی کن.'));}
     finally{if(generation===epoch)$('dialSubmit').disabled=false;}
@@ -560,6 +601,7 @@
   }
   let screenTimer,screenRev=0,lastTicket='',gesture,interactive=false,resumeFrames=false;
   const image=$('castFrame'),touch=$('touchSwitch');
+  image.addEventListener('load',()=>{if(image.naturalHeight)image.style.setProperty('--aspect',String(image.naturalWidth/image.naturalHeight));});
   function cancelScreenWait(){clearTimeout(screenTimer);screenRev++;waitingScreen=0;resumeFrames=false;}
   function setTouch(on){
     interactive=on;gesture=null;
@@ -584,7 +626,13 @@
       if(d.status!=='submitted')throw Error();
     }catch{if(watching)$('screenState').textContent=tr('لمس انجام نشد. اشتراک کل صفحه را بررسی کن.');}
   };
+  function expand(on){
+    panel.classList.toggle('cinema',on);
+    $('expandScreen').textContent=tr(on?'خروج از تمام صفحه':'تمام صفحه');
+  }
+  $('expandScreen').onclick=()=>expand(!panel.classList.contains('cinema'));
   function stopPreview(){
+    expand(false);$('expandScreen').hidden=true;
     setTouch(false);lastTicket='';touch.hidden=true;
     stream++;watching=false;clearTimeout(frameTimer);
     $('castFrame').hidden=true;$('castFrame').removeAttribute('src');
@@ -617,23 +665,103 @@
   }
   async function frame(id){
     try{
-      const data=await tool('frame');
+      const data=await tool('frame',{interactive});
       if(id!==stream)return;
       if(data.jpeg){
         lastTicket=data.ticket||'';touch.hidden=!lastTicket;
         if(!lastTicket)setTouch(false);
         showImage($('castFrame'),data.jpeg,'image/jpeg');
-        $('castFrame').hidden=false;
+        $('expandScreen').hidden=$('castFrame').hidden=false;
       }else if(data.status!=='waiting')throw Error();
-      frameTimer=setTimeout(()=>frame(id),350);
+      frameTimer=setTimeout(()=>frame(id),interactive?110:255);
     }catch{if(id===stream){stopPreview();$('screenState').textContent=tr('دریافت تصویر متوقف شد.');}}
   }
   $('viewScreen').onclick=()=>{
     if(watching)return stopPreview();
     startFrames();
   };
+  $('sharedTab').onclick=$('clipTab').onclick=e=>{
+    const clip=e.currentTarget===$('clipTab');
+    $('sharedPane').hidden=clip;$('clipPane').hidden=!clip;
+    $('sharedTab').setAttribute('aria-pressed',String(!clip));
+    $('clipTab').setAttribute('aria-pressed',String(clip));
+  };
+  $('copyAndroid').onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText($('clipValue').textContent);
+      $('copyAndroid').textContent=tr('کپی شد');
+      setTimeout(()=>$('copyAndroid').textContent=tr('کپی'),1500);
+    }catch{$('noteState').textContent=tr('متن را دستی کپی کن.');}
+  };
+  $('removeContact').onclick=async()=>{
+    const button=$('removeContact'),target=thread,epoch=generation;
+    button.disabled=true;
+    const matches=[];
+    const current=()=>epoch===generation&&target===thread&&!$('actions').hidden;
+    try{
+      let offset=0;
+      do{
+        const data=await tool('directory',{offset});
+        if(!current())return;
+        if(!data.edit||!data.rows?.length)throw Error();
+        matches.push(...data.rows.filter(c=>c.numbers.some(n=>same(n,target))));
+        if(matches.length>1)throw Error();
+        if(!data.more)break;
+        offset+=data.rows.length;
+      }while(offset<50000);
+      if(offset>=50000||!matches[0]?.key)throw Error();
+      const c=matches[0];
+      if(!confirm(tr('حذف مخاطب از اندروید؟')+'\n'+c.name+'\n'+c.numbers.join(' · ')))return;
+      if((await tool('deleteContact',{key:c.key})).status!=='ok')throw Error();
+      contactsDue=0;loadContacts();
+      if(current())hideSheet();
+    }catch{if(current())$('actionInfo').textContent=tr('مخاطب یکتا و مجوز ویرایش لازم است.');}
+    finally{button.disabled=false;}
+  };
+  let lensTimer,lensID=0,lensUntil=0;
+  function endLens(){
+    if(!$('stopLens').hidden)tool('camera',{command:'stop'}).catch(()=>{});
+    clearTimeout(lensTimer);lensID++;
+    $('lens').hidden=$('stopLens').hidden=true;
+    $('startLens').hidden=false;$('lensImage').removeAttribute('src');$('lensState').textContent='';
+  }
+  async function readLens(command=''){
+    clearTimeout(lensTimer);
+    const id=++lensID;
+    try{
+      const d=await tool('camera',{command});
+      if(id!==lensID)return;
+      if(d.status==='off'&&Date.now()>lensUntil)throw Error();
+      if(d.jpeg){
+        lensUntil=0;
+        $('lens').hidden=false;
+        $('lensImage').style.transform='rotate('+(Number(d.rotation)||0)+'deg)';
+        showImage($('lensImage'),d.jpeg,'image/jpeg');
+        $('lensState').textContent=tr(({saved:'عکس ذخیره شد.',failed:'ثبت عکس انجام نشد.',pending:'در حال ثبت…'})[d.status]||'دوربین زنده');
+      }
+      $('snap').disabled=$('flipLens').disabled=d.status==='pending';
+      lensTimer=setTimeout(()=>readLens(),d.jpeg?250:850);
+    }catch{if(id===lensID)endLens();}
+  }
+  $('startLens').onclick=async()=>{
+    const id=++lensID;
+    $('startLens').hidden=false;$('startLens').disabled=true;
+    try{
+      const d=await tool('cameraStart');
+      if(id!==lensID)return;
+      if(d.status!=='prompt')throw Error();
+      $('startLens').hidden=true;$('stopLens').hidden=false;
+      $('lensState').textContent=tr('اعلان دوربین را در اندروید لمس کن.');
+      lensUntil=Date.now()+60000;readLens();
+    }catch{if(id===lensID)$('lensState').textContent=tr('مجوز دوربین و اعلان اندروید را بررسی کن.');}
+    finally{$('startLens').disabled=false;}
+  };
+  $('snap').onclick=()=>readLens('take');
+  $('flipLens').onclick=()=>readLens('flip');
+  $('stopLens').onclick=endLens;
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)endLens();});
   const audioTypes={
-    flac:'audio/flac',alac:'audio/mp4',m4a:'audio/mp4',m4b:'audio/mp4',mp3:'audio/mpeg',
+    flac:'audio/flac',fla:'audio/flac',alac:'audio/mp4',m4a:'audio/mp4',m4b:'audio/mp4',mp3:'audio/mpeg',
     mp2:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',
     aac:'audio/aac',aif:'audio/aiff',aiff:'audio/aiff',amr:'audio/amr',wma:'audio/x-ms-wma',
     caf:'audio/x-caf',mka:'audio/x-matroska',weba:'audio/webm',mid:'audio/midi',midi:'audio/midi'
@@ -641,7 +769,7 @@
   function audioMime(f){
     const mime=String(f.mime||f.mimeType||f.type||'').split(';')[0].trim().toLowerCase();
     if(mime.startsWith('audio/'))return mime;
-    const ext=/\.([a-z0-9]+)$/i.exec(f.name?.trim())?.[1].toLowerCase();
+    const ext=/\.([a-z0-9]+)$/i.exec(f.name?.replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').normalize('NFKC').trim())?.[1].toLowerCase();
     return Object.prototype.hasOwnProperty.call(audioTypes,ext)?audioTypes[ext]:'';
   }
   function fileRow(f){
@@ -798,7 +926,7 @@
       else if(dir==='up'){folderScroll.pop();folderNames.pop();}
       else if(dir){
         const index=Array.from(rows.children).findIndex(row=>row.dataset.folder===dir);
-        folderScroll.push({top:currentTop,count:index+1});
+        folderScroll.push({top:currentTop,count:Math.max(index+1,rows.childElementCount)});
         folderNames.push(label);
       }
       $('folderPath').textContent=folderNames.join(' / ')||tr('پوشهٔ مشترک');
@@ -812,7 +940,13 @@
         requestAnimationFrame(moreFiles);
       }
       status.textContent=rows.childElementCount?'':tr('پوشه خالی است.');
-      if(!append)panel.scrollTop=parent?.top||0;
+      if(!append){
+        panel.scrollTop=parent?.top||0;
+        const restored=panel.scrollTop;
+        if(parent&&restored!==parent.top)requestAnimationFrame(()=>{
+          if(revision===folderRequest&&panel.scrollTop===restored)panel.scrollTop=parent.top;
+        });
+      }
     }catch{
       if(epoch===generation&&revision===folderRequest){folderKey='';status.textContent=tr('دریافت پوشه انجام نشد.');}
     }finally{
@@ -853,6 +987,7 @@
   }
   async function loadLines(){
     const el=$('voiceLine'), revision=++linesRevision;
+    $('dialSubmit').disabled=true;
     try{
       const d=await tool('lines');
       if(revision!==linesRevision || $('callsPage').hidden || $('dialPane').hidden)return;
@@ -860,11 +995,13 @@
       el.replaceChildren(new Option(tr('خط پیش‌فرض اندروید'),''));
       for(const line of d.lines||[])el.add(new Option(line.label,line.id));
       if([...el.options].some(o=>o.value===old))el.value=old;
+      if(el.options.length===2)el.selectedIndex=1;
+      if(el.options.length>2){el.options[0].text=tr('خط تماس را انتخاب کن.');el.options[0].disabled=true;}
       $('linePicker').hidden=el.hidden=el.options.length<2;
     }catch{
       if(revision!==linesRevision)return;
       $('linePicker').hidden=el.hidden=true;el.replaceChildren();
-    }
+    }finally{if(revision===linesRevision)$('dialSubmit').disabled=false;}
   }
   $('requestScreen').onclick=async()=>{
     cancelScreenWait();waitingScreen=Date.now()+90000;
@@ -902,6 +1039,8 @@
       $(active==='notes'?'clipFiles':'sharedFiles').replaceChildren(...(d.files||[]).map(fileRow));
     }
     $('noteArea').hidden=!d.notes;
+    $('clipValue').textContent=d.notes&&d.androidClip||tr('هنوز متنی از اندروید دریافت نشده است.');
+    $('copyAndroid').disabled=!d.androidClip;
     if(!d.notes){clearTimeout(saveTimer);noteChanged=false;$('noteText').value='';$('noteState').textContent=tr('متن مشترک را در تنظیمات اندروید فعال کن.');}
     else if(!noteChanged&&document.activeElement!==$('noteText')){
       $('noteText').value=d.text||'';
@@ -964,7 +1103,7 @@
       $('noteCopy').classList.add('copied');
       $('noteCopy').querySelector('use').setAttribute('href','#tick');
       copiedTimer=setTimeout(clearCopied,1600);
-      $('noteState').textContent=tr('کپی شد');
+      $('noteState').textContent='';
     }catch{
       if(epoch!==generation)return;
       $('noteText').select();
